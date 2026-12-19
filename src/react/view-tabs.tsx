@@ -93,6 +93,17 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
     [fields],
   )
   const show = (view: SavedView): void => void api.apply(stateOf(view))
+  /** Does what would leave the open view, asking first if that loses changes. */
+  const leave = (go: () => unknown): void => {
+    if (!current || !modified || current.autosave) return void go()
+    ask({
+      title: t("tabs.unsavedTitle", { name: current.name }),
+      description: t("tabs.unsavedDescription"),
+      confirmLabel: t("tabs.dontSave"),
+      run: () => void go(),
+      save: () => void store.set(current.id, { params }).then(reload).then(go),
+    })
+  }
 
   // Without any parameter, the default view (Q13). Only as the page arrives.
   const arriving = useRef(serializeState(state).toString() === "")
@@ -178,10 +189,17 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
           const actions: Record<ViewAction, () => unknown> = {
             // Rendered at once, so the field takes the focus before the menu would give it back.
             rename: () => flushSync(() => startRename(view.id)),
-            duplicate: () => duplicate(view),
+            // A copy of the open view carries its changes along; another one's would drop them.
+            duplicate: () => (view === current ? duplicate(view) : leave(() => duplicate(view))),
             save: () => store.set(view.id, { params }).then(reload),
             "save-as": () => add({ name: newName(), params }, view.id),
-            discard: () => show(view),
+            discard: () =>
+              ask({
+                title: t("tabs.discardTitle", { name: view.name }),
+                description: t("tabs.unsavedDescription"),
+                confirmLabel: t("tabs.discard"),
+                run: () => show(view),
+              }),
             left: () => move(view.id, index - 1),
             right: () => move(view.id, index + 1),
             delete: () =>
@@ -195,90 +213,101 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
         }
         return (
           <>
-            {/* The browser's own scrollbar, as GitHub has it. */}
-            <div data-slot="dv-strip-scroller" className="overflow-x-auto">
-              <div className="flex w-max min-w-full items-center">
-                <Tabs
-                  controller={tabs}
-                  value={current?.id ?? null}
-                  onValueChange={(id) => show(byId.get(id as string) as SavedView)}
-                >
-                  <TabsList
-                    variant="line"
-                    aria-label={t("tabs.label")}
-                    className="h-auto gap-0 p-0 group-data-horizontal/tabs:h-auto"
+            {/* The tabs scroll; "New view" follows them and stays in sight. The line under the row is
+                drawn inside, so that the open tab covers it and the scrollbar runs below it. */}
+            <div className="flex items-start">
+              <div
+                data-slot="dv-strip-scroller"
+                className="peer min-w-0 overflow-x-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
+              >
+                <div className="w-max shadow-[inset_0_-1px_0_var(--border)]">
+                  <Tabs
+                    controller={tabs}
+                    value={current?.id ?? null}
+                    onValueChange={(id) => leave(() => show(byId.get(id as string) as SavedView))}
                   >
-                    {order
-                      .filter((id) => byId.has(id))
-                      .map((id) => {
-                        const view = byId.get(id) as SavedView
-                        const open = view === current
-                        const Icon =
-                          LAYOUT_ICONS[
-                            open
-                              ? state.layout
-                              : parseState(new URLSearchParams(view.params), fields).layout
-                          ]
-                        return (
-                          <parts.Item
-                            key={id}
-                            value={id}
-                            className="group/tab relative flex shrink-0 items-center after:mx-0.5 after:h-4 after:w-px after:bg-border data-[dragging]:opacity-60"
-                          >
-                            <TabsTrigger
+                    <TabsList
+                      variant="line"
+                      aria-label={t("tabs.label")}
+                      className="h-auto gap-0 p-0 group-data-horizontal/tabs:h-auto"
+                    >
+                      {order
+                        .filter((id) => byId.has(id))
+                        .map((id) => {
+                          const view = byId.get(id) as SavedView
+                          const open = view === current
+                          const Icon =
+                            LAYOUT_ICONS[
+                              open
+                                ? state.layout
+                                : parseState(new URLSearchParams(view.params), fields).layout
+                            ]
+                          return (
+                            <parts.Item
+                              key={id}
                               value={id}
-                              className="h-9 flex-none gap-2 rounded-b-none border border-b-0 border-transparent ps-3 pe-7 font-normal text-muted-foreground group-data-[editing]/tab:hidden after:hidden data-[selected]:border-border! data-[selected]:font-medium data-[selected]:text-foreground"
+                              // A separator follows each tab, unseen around the open one.
+                              className="group/tab relative flex shrink-0 items-center after:h-4 after:w-px after:bg-border has-[+*_[aria-selected=true]]:after:opacity-0 has-[[aria-selected=true]]:after:opacity-0 last:after:hidden data-[dragging]:opacity-60"
                             >
-                              <TabsTabIcon>
-                                <Icon />
-                              </TabsTabIcon>
-                              {view.name}
-                              {open && modified ? (
-                                <span className="size-2 rounded-full bg-primary">
-                                  <span className="sr-only"> {t("tabs.modified")}</span>
-                                </span>
+                              <TabsTrigger
+                                value={id}
+                                className="h-9 flex-none gap-2 rounded-b-none border border-b-0 border-transparent px-6 font-normal text-muted-foreground group-data-[editing]/tab:hidden after:hidden data-[selected]:border-border! data-[selected]:bg-background! data-[selected]:font-medium data-[selected]:text-foreground"
+                              >
+                                <TabsTabIcon>
+                                  <Icon />
+                                </TabsTabIcon>
+                                {view.name}
+                                {open && modified ? (
+                                  <span className="size-2 rounded-full bg-primary">
+                                    <span className="sr-only"> {t("tabs.modified")}</span>
+                                  </span>
+                                ) : null}
+                              </TabsTrigger>
+                              {editing === id ? (
+                                <parts.Input
+                                  render={<Input />}
+                                  aria-label={t("common.rename")}
+                                  className="h-9 w-48"
+                                />
                               ) : null}
-                            </TabsTrigger>
-                            {editing === id ? (
-                              <parts.Input
-                                render={<Input />}
-                                aria-label={t("common.rename")}
-                                className="h-9 w-48"
-                              />
-                            ) : null}
-                            <DropdownMenuTrigger
-                              controller={menu}
-                              payload={id}
-                              data-no-drag=""
-                              // One tab stop more, for the open view only.
-                              tabIndex={open ? 0 : -1}
-                              aria-label={t("tabs.optionsFor", { name: view.name })}
-                              render={<Button variant="ghost" size="icon-xs" />}
-                              className="absolute end-1.5 opacity-0 group-focus-within/tab:opacity-100 group-[:hover]/tab:opacity-100 group-data-[editing]/tab:hidden data-[popup-open]:opacity-100 pointer-coarse:opacity-100"
-                            >
-                              <EllipsisIcon aria-hidden="true" />
-                            </DropdownMenuTrigger>
-                          </parts.Item>
-                        )
-                      })}
-                  </TabsList>
-                </Tabs>
+                              <DropdownMenuTrigger
+                                controller={menu}
+                                payload={id}
+                                data-no-drag=""
+                                // One tab stop more, for the open view only.
+                                tabIndex={open ? 0 : -1}
+                                aria-label={t("tabs.optionsFor", { name: view.name })}
+                                render={<Button variant="ghost" size="icon-xs" />}
+                                className="absolute end-0.5 opacity-0 group-focus-within/tab:opacity-100 group-[:hover]/tab:opacity-100 group-data-[editing]/tab:hidden data-[popup-open]:opacity-100 pointer-coarse:opacity-100"
+                              >
+                                <EllipsisIcon aria-hidden="true" />
+                              </DropdownMenuTrigger>
+                            </parts.Item>
+                          )
+                        })}
+                    </TabsList>
+                  </Tabs>
+                </div>
+              </div>
+              {/* Set apart from a tab cut off by the scroll. */}
+              <div className="flex h-9 shrink-0 items-center gap-1 pe-1 shadow-[inset_0_-1px_0_var(--border)] before:hidden before:h-4 before:w-px before:bg-border peer-has-[[role=tab]]:before:block">
                 <DropdownMenu
                   onAction={(value) => {
                     if (value === "duplicate") void duplicate(current as SavedView)
                     else {
                       const layout = value as Layout
                       const params = viewParams({ ...defaultState(), layout })
-                      void add({ name: newName(), params })
+                      leave(() => add({ name: newName(), params }))
                     }
                   }}
                 >
                   <DropdownMenuTrigger
                     render={<Button variant="ghost" />}
-                    className="ms-1 shrink-0 font-normal text-muted-foreground"
+                    className="font-normal text-muted-foreground"
                   >
                     <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                    {t("tabs.new")}
+                    {/* On a narrow screen the sign is enough, and the tabs keep the room. */}
+                    <span className="max-sm:sr-only">{t("tabs.new")}</span>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent className="w-52">
                     <DropdownMenuGroup>
@@ -303,6 +332,7 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+              <div className="h-9 flex-1 shadow-[inset_0_-1px_0_var(--border)]" />
             </div>
             {/* One menu for every tab, outside the strip: its keys and presses stay its own. */}
             <DropdownMenu
@@ -453,7 +483,7 @@ function Strip({
     {},
     {
       ref: rootRef,
-      className: "min-w-0 border-b",
+      className: "min-w-0",
       children: ({ order, editing }: { order: string[]; editing: string | null }) =>
         children({ order, editing, move: handle.api.move, startRename: handle.api.startRename }),
     },

@@ -1,7 +1,7 @@
 "use client"
 
 import { type ReactNode, useState } from "react"
-/** The question asked before something is deleted. */
+/** The question asked before something is lost. */
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,8 +17,12 @@ import { useViewer } from "./viewer.tsx"
 export interface Question {
   title: string
   description: string
+  /** The word on the button that loses it. "Delete" by default. */
+  confirmLabel?: string
   /** Runs on a yes. */
   run: () => void
+  /** Offers to save first: a second way to say yes. */
+  save?: () => void
 }
 
 /** `ask` opens the dialog; render `dialog` anywhere inside the viewer. */
@@ -46,8 +50,18 @@ export function useConfirm(): { ask: (question: Question) => void; dialog: React
               question?.run()
             }}
           >
-            {t("common.delete")}
+            {question?.confirmLabel ?? t("common.delete")}
           </AlertDialogAction>
+          {question?.save ? (
+            <AlertDialogAction
+              onClick={() => {
+                setOpen(false)
+                question.save?.()
+              }}
+            >
+              {t("common.save")}
+            </AlertDialogAction>
+          ) : null}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

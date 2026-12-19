@@ -150,6 +150,10 @@ export const en = {
   "toolbar.view": "View",
   "toolbar.zoom": "Zoom",
   "toolbar.results": "{n} results",
+  "tabs.unsavedTitle": "Save changes to {name}?",
+  "tabs.unsavedDescription": "This view has changes that are not saved.",
+  "tabs.dontSave": "Don't save",
+  "tabs.discardTitle": "Discard the changes to {name}?",
 } as const
 
 export type MessageKey = keyof typeof en
@@ -305,6 +309,10 @@ export const fr: Messages = {
   "toolbar.view": "Vue",
   "toolbar.zoom": "Zoom",
   "toolbar.results": "{n} résultats",
+  "tabs.unsavedTitle": "Enregistrer les modifications de {name} ?",
+  "tabs.unsavedDescription": "Cette vue a des modifications non enregistrées.",
+  "tabs.dontSave": "Ne pas enregistrer",
+  "tabs.discardTitle": "Annuler les modifications de {name} ?",
 }
 
 export type MessageParams = Record<string, string | number>

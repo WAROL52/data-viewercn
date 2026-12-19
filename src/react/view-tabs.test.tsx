@@ -51,7 +51,9 @@ test("discard goes back to the saved state", async () => {
   const { adapter, user } = await setup("view=v1&layout=board&q=bug")
   await user.click(options())
   await user.click(screen.getByRole("menuitem", { name: "Discard changes" }))
-  expect(adapter.read().get("q")).toBeNull()
+  const dialog = await screen.findByRole("alertdialog")
+  await user.click(within(dialog).getByRole("button", { name: "Discard changes" }))
+  await waitFor(() => expect(adapter.read().get("q")).toBeNull())
 })
 
 test("a new view saves the current state and becomes the current one", async () => {
@@ -125,6 +127,8 @@ test("the options of another tab act on that view, without opening it", async ()
   expect(adapter.read().get("view")).toBe("v1")
   await plan()
   await user.click(screen.getByRole("menuitem", { name: "Duplicate" }))
+  // Moving to the copy would drop the unsaved search of the open view.
+  await answer(user, "Don't save")
   await waitFor(() => expect(adapter.read().get("view")).toBe("v3"))
   expect((await store.list())[2]).toMatchObject({ name: "Plan (copy)", params: "layout=roadmap" })
 })
@@ -332,4 +336,68 @@ test("a drag shows the new order as it goes, and stores it on release", async ()
   expect((await store.list()).map((v) => v.id)).toEqual(["v1", "v2"])
   await user.pointer("[/MouseLeft]")
   await waitFor(async () => expect((await store.list()).map((v) => v.id)).toEqual(["v2", "v1"]))
+})
+
+test("New view stays out of the scrolling tabs, so it is always in sight", async () => {
+  await setup()
+  const scroller = document.querySelector('[data-slot="dv-strip-scroller"]') as HTMLElement
+  expect(within(scroller).queryAllByRole("tab")).toHaveLength(2)
+  expect(scroller.contains(screen.getByRole("button", { name: "New view" }))).toBe(false)
+})
+
+type User = ReturnType<typeof userEvent.setup>
+
+/** Answers the question about unsaved changes. */
+async function answer(user: User, button: string) {
+  const dialog = await screen.findByRole("alertdialog")
+  await user.click(within(dialog).getByRole("button", { name: button }))
+  await waitFor(() => expect(screen.queryByRole("alertdialog") === null).toBe(true))
+}
+
+const leaving: [string, (user: User) => Promise<void>, string][] = [
+  ["another tab", (user) => user.click(screen.getByRole("tab", { name: "Plan" })), "v2"],
+  [
+    "a new view",
+    async (user) => {
+      await user.click(screen.getByRole("button", { name: "New view" }))
+      await user.click(screen.getByRole("menuitem", { name: "Chart" }))
+    },
+    "v3",
+  ],
+  [
+    "a copy of another view",
+    async (user) => {
+      await user.click(screen.getByRole("button", { name: "Options for Plan" }))
+      await user.click(screen.getByRole("menuitem", { name: "Duplicate" }))
+    },
+    "v3",
+  ],
+]
+
+test.each(leaving)("unsaved changes are asked about before %s", async (_, leave, next) => {
+  const { adapter, store, user } = await setup("view=v1&layout=board&q=bug")
+  await leave(user)
+  await answer(user, "Cancel")
+  expect(adapter.read().get("view")).toBe("v1")
+  expect(adapter.read().get("q")).toBe("bug")
+  expect(await store.list()).toHaveLength(2)
+  await leave(user)
+  await answer(user, "Don't save")
+  await waitFor(() => expect(adapter.read().get("view")).toBe(next))
+  expect((await store.list())[0]?.params).toBe("layout=board")
+})
+
+test("saving from the question stores the changes, then moves on", async () => {
+  const { adapter, store, user } = await setup("view=v1&layout=board&q=bug")
+  await user.click(screen.getByRole("tab", { name: "Plan" }))
+  await answer(user, "Save")
+  await waitFor(() => expect(adapter.read().get("view")).toBe("v2"))
+  expect((await store.list())[0]?.params).toContain("q=bug")
+})
+
+test("a view without changes is left without a question", async () => {
+  const { adapter, user } = await setup("view=v1&layout=board")
+  await user.click(screen.getByRole("tab", { name: "Plan" }))
+  expect(screen.queryByRole("alertdialog") === null).toBe(true)
+  expect(adapter.read().get("view")).toBe("v2")
 })

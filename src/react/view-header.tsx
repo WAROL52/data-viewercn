@@ -19,7 +19,7 @@ export function ViewHeader({ title, icon: Icon = LockIcon, children }: ViewHeade
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate">{title}</span>
       </h2>
-      {children ? <div className="flex items-center gap-2">{children}</div> : null}
+      {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </header>
   )
 }

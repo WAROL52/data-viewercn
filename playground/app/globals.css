@@ -94,9 +94,12 @@
     font-family: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
   }
 
-  /* Thin, with the arrows the system draws. */
-  [data-slot="dv-strip-scroller"] {
-    scrollbar-color: var(--border) transparent;
+  nav.top {
+    @apply mb-3;
+  }
+
+  main h1 {
+    @apply mb-2 text-xs text-muted-foreground;
   }
 
   nav.top a {
