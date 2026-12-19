@@ -8,3 +8,4 @@ Un fichier par décision, numéroté, avec : contexte, décision, conséquences.
 - [0004 — data-viewercn est construit sur UI SDK](0004-le-coeur-repose-sur-ui-sdk.md)
 - [0005 — Structure en trois couches : model, core, react](0005-structure-model-core-react.md)
 - [0006 — Vitest, JSX et seuils de couverture standard](0006-outillage-vitest-jsx.md)
+- [0007 — L'état de la vue est une option contrôlée de la primitive `viewer`](0007-etat-de-la-vue-option-controlee.md)

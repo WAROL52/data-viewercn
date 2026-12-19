@@ -5,7 +5,7 @@ export default function Page() {
   return (
     <main>
       <h1>CSR</h1>
-      <Viewer mode="csr" fields={fields} data={items} search="" basePath="/csr" />
+      <Viewer mode="csr" fields={fields} data={items} search="" />
     </main>
   )
 }

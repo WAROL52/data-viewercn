@@ -11,8 +11,8 @@ export default async function Page({
     for (const x of [v ?? []].flat()) params.append(k, x)
   return (
     <main>
-      <h1>SSR</h1>
-      <Viewer mode="ssr" fields={fields} data={items} search={params.toString()} basePath="/ssr" />
+      <h1>ssr</h1>
+      <Viewer mode="ssr" fields={fields} data={items} search={params.toString()} />
     </main>
   )
 }

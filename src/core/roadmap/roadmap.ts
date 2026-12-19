@@ -1,86 +1,164 @@
-/** Roadmap interaction (Q19) as a ui-sdk primitive: bars on tracks, moved and resized by pointer, keyboard or agent. */
+/**
+ * Roadmap interaction (Q19): bars on tracks, moved and resized by pointer, keyboard or agent.
+ * Built on `createSpans`; the model layer turns items into spans and spans back into item patches.
+ */
 import {
+  type ChangeDetails,
   createChange,
   createSpans,
   definePrimitive,
   type Span,
+  type SpanAction,
   type SpansDraft,
+  stackSpans,
 } from "@ui-sdk/core"
 
+/** A bar on a track, in days. `end` is exclusive. */
 export interface RoadmapSpan extends Span {
   title: string
 }
 
-export interface RoadmapOptions {
-  spans?: RoadmapSpan[]
-  defaultSpans?: RoadmapSpan[]
-  /** First and last day of the scale, as day numbers. */
-  min?: number
-  max?: number
-  onSpansChange?: (
-    spans: RoadmapSpan[],
-    details: { id?: string; action?: string; reason: string },
-  ) => void
+/** Why the bars changed. */
+export type RoadmapChangeReason = "drag" | "move-key" | "remove-press" | "imperative"
+
+export type RoadmapChangeDetails = ChangeDetails<RoadmapChangeReason> & {
+  /** The bar that changed. */
+  id: string
+  action: SpanAction
 }
 
-export const roadmapPrimitive = definePrimitive({
+/**
+ * The options `roadmap` takes. A component takes them as props on its root.
+ * @experimental
+ */
+export interface RoadmapOptions {
+  /** The bars. Pass them to control the roadmap. */
+  spans?: RoadmapSpan[]
+  /** The bars at first, when uncontrolled. */
+  defaultSpans?: RoadmapSpan[]
+  /** Runs when a bar wants to change. `details.cancel()` refuses it. */
+  onSpansChange?: (spans: RoadmapSpan[], details: RoadmapChangeDetails) => void
+  /** First and last day of the scale, as day numbers. `max` is exclusive. */
+  min?: number
+  max?: number
+  /** The tracks, in the order the arrow keys go through them. */
+  tracks?: string[]
+  /** Names the roadmap for screen readers. */
+  label?: string
+  /** What screen readers call a bar, like "Login, Ana, Mar 1 to Mar 10". */
+  describe?: (span: RoadmapSpan) => string
+  /** Bars that can't be changed. */
+  readOnly?: boolean
+}
+
+type RoadmapState = {
+  spans: RoadmapSpan[]
+  draft: SpansDraft<RoadmapSpan> | null
+  min: number
+  max: number
+  tracks: string[]
+  label: string | undefined
+  describe: ((span: RoadmapSpan) => string) | undefined
+  readOnly: boolean
+}
+
+const KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete", "Backspace"]
+
+/**
+ * A roadmap: tracks hold bars. Arrow keys move the focused bar, Shift with an arrow
+ * resizes its end, Delete removes it, and a drag moves it or pulls an edge.
+ * @experimental
+ */
+export const roadmap = definePrimitive({
   name: "roadmap",
   options: {
     spans: "value",
     defaultSpans: "value",
+    onSpansChange: "callback",
     min: "number",
     max: "number",
-    onSpansChange: "callback",
+    tracks: "value",
+    label: "string",
+    describe: "value",
+    readOnly: "boolean",
   },
   controlled: ["spans"],
-  state: (options: RoadmapOptions) => ({
-    spans: options.spans ?? options.defaultSpans ?? ([] as RoadmapSpan[]),
-    draft: null as SpansDraft<RoadmapSpan> | null,
+  state: (options: RoadmapOptions): RoadmapState => ({
+    spans: options.spans ?? options.defaultSpans ?? [],
+    draft: null,
     min: options.min ?? 0,
     max: options.max ?? 0,
+    tracks: options.tracks ?? [],
+    label: options.label,
+    describe: options.describe,
+    readOnly: options.readOnly ?? false,
   }),
   sync: (options) => ({
     ...(options.spans === undefined ? {} : { spans: options.spans }),
     ...(options.min === undefined ? {} : { min: options.min }),
     ...(options.max === undefined ? {} : { max: options.max }),
+    ...(options.tracks === undefined ? {} : { tracks: options.tracks }),
+    label: options.label,
+    describe: options.describe,
+    readOnly: options.readOnly ?? false,
   }),
   api: (context) => {
     const change = createChange(context)
-    const spans = createSpans<
-      { spans: RoadmapSpan[]; draft: SpansDraft<RoadmapSpan> | null; min: number; max: number },
-      RoadmapSpan
-    >(context, {
+    const spans = createSpans<RoadmapState, RoadmapSpan>(context, {
       key: "spans",
       draft: "draft",
       set: (value, details) => change("spans", value, details),
       axis: "x",
       min: () => context.store.get().min,
       max: () => context.store.get().max,
+      tracks: () => context.store.get().tracks,
       step: () => 1,
-      label: (span) => `${span.title}, ${span.track}`,
+      disabled: () => context.store.get().readOnly,
+      label: (span) => context.store.get().describe?.(span) ?? span.title,
     })
     return {
       spans,
-      /** An agent or a form sets both dates of a bar at once. */
+      /** Sets both ends of a bar at once, for a form, a menu or an agent. */
       setDates: (id: string, start: number, end: number): boolean =>
         spans.update(id, { start, end }),
+      /** Removes a bar. */
+      remove: (id: string): boolean => spans.remove(id),
     }
   },
   slots: (slot) => ({
-    root: slot({ attrs: () => ({ "aria-label": "Roadmap" }) }),
+    root: slot({
+      role: "group",
+      attrs: (state) => ({ "aria-label": state.label }),
+    }),
     track: slot<{ value: string }>({
       props: { value: "string" },
-      attrs: () => ({ style: "position:relative;touch-action:none;user-select:none" }),
+      attrs: (state, { key, api }) => ({
+        "data-lanes": String(
+          Math.max(
+            1,
+            ...[...stackSpans(api.spans.spansOn(state, key)).values()].map((l) => l.lanes),
+          ),
+        ),
+        style: "position:relative;touch-action:none;user-select:none",
+      }),
       on: { pointerdown: (event, { api, key }) => api.spans.trackPointerdown(event, key) },
       bind: (el, { api, key }) => api.spans.bindTrack(el, key),
     }),
     bar: slot<{ value: string }>({
+      role: "group",
+      keys: KEYS,
       props: { value: "string" },
       attrs: (state, { api, key }) => {
         const span = api.spans.spans(state).find((other) => other.id === key)
-        return span
-          ? { tabindex: "0", ...api.spans.spanAttrs(state, key), style: api.spans.spanStyle(span) }
-          : {}
+        if (!span) return {}
+        const lane = stackSpans(api.spans.spansOn(state, span.track)).get(key)
+        return {
+          ...api.spans.spanAttrs(state, key),
+          tabindex: "0",
+          "aria-roledescription": "roadmap bar",
+          "aria-label": state.describe?.(span) ?? span.title,
+          style: api.spans.spanStyle(span, lane),
+        }
       },
       on: {
         pointerdown: (event, { api, key }) => api.spans.spanPointerdown(event, key),
@@ -88,6 +166,11 @@ export const roadmapPrimitive = definePrimitive({
       },
       bind: (el, { api, key }) => api.spans.bindSpan(el, key),
     }),
+    /** The edge of a bar that resizes it: `edge` is `start` or `end`, and `value` is unique, like `a-start`. */
+    handle: slot<{ value: string; edge: string }>({
+      props: { value: "string", edge: "string" },
+      attrs: (_state, { props }) => ({ "data-span-edge": props.edge }),
+    }),
   }),
-  agent: { actions: ["setDates"] },
+  agent: { actions: ["setDates", "remove"] },
 })

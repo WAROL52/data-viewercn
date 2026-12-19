@@ -11,6 +11,7 @@
     "biome": "biome ci .",
     "coverage": "vitest run --coverage",
     "check": "pnpm run typecheck && pnpm run biome && pnpm run coverage",
+    "registry": "node scripts/build-registry.mjs",
     "test:install": "node scripts/check-install.mjs",
     "playground": "pnpm run playground:dev",
     "playground:dev": "pnpm --filter data-viewercn-playground dev",

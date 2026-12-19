@@ -11,14 +11,8 @@ export default async function Page({
     for (const x of [v ?? []].flat()) params.append(k, x)
   return (
     <main>
-      <h1>Hybrid</h1>
-      <Viewer
-        mode="hybrid"
-        fields={fields}
-        data={items}
-        search={params.toString()}
-        basePath="/hybrid"
-      />
+      <h1>hybrid</h1>
+      <Viewer mode="hybrid" fields={fields} data={items} search={params.toString()} />
     </main>
   )
 }

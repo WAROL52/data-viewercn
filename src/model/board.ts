@@ -56,6 +56,32 @@ export function buildBoard(items: Item[], fields: Fields, state: ViewState): Boa
   return { columnKey, laneKey, columns, lanes }
 }
 
+/** Separates lane and column in a list key. A control character no value can contain. */
+const SEPARATOR = "\u001f"
+
+/** The key of the list that holds the cards of one lane and column. */
+export function boardListKey(lane: string, column: string): string {
+  return `${lane}${SEPARATOR}${column}`
+}
+
+/** The lane and column a list key stands for. */
+export function parseBoardListKey(key: string): { lane: string; column: string } {
+  const at = key.indexOf(SEPARATOR)
+  return { lane: key.slice(0, at), column: key.slice(at + 1) }
+}
+
+/** Every list of the board with the ids of its cards, in the order lists are navigated: lane by lane. */
+export function boardLists(board: Board): Record<string, string[]> {
+  const lists: Record<string, string[]> = {}
+  for (const lane of board.lanes)
+    board.columns.forEach((column, index) => {
+      lists[boardListKey(lane.key, column.key)] = (lane.cells[index] as Item[]).map((i) =>
+        String(i.id),
+      )
+    })
+  return lists
+}
+
 /** The patch to send to `onItemChange` after a card is dropped on a column (and lane). */
 export function boardPatch(
   board: Board,

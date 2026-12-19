@@ -293,11 +293,12 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 
 ## Mise en œuvre (v0.0.0)
 
-- **Interaction (ADR 0004)** : le cœur d'interaction passe par des primitives UI SDK, la roadmap en premier (`src/core/roadmap-primitive.ts`).
-
-
-- **Registry (Q11)** : 8 items. `data-viewercn` (cœur, sans dépendance), `data-viewercn-react` (adaptateur), puis un item par brique : `-table`, `-board`, `-roadmap`, `-chart`, `-dashboard` (dépend de `-chart`), `-tabs`. `pnpm run test:install` installe chacun dans un projet vide avec le CLI shadcn et compile.
-- **Charts (Q5)** : rendu en SVG sans dépendance, voir ADR 0003. Le modèle du cœur est inchangé.
-- **React (Q1)** : composants en `.ts` avec `createElement`, voir ADR 0002.
-- **SSR / CSR** : sans `onStateChange`, `DataViewer` rend des liens et un `<form method="get">` (fonctionne sans JavaScript, noms de champs = clés d'URL). Avec `onStateChange`, les mêmes contrôles interceptent le clic et écrivent l'URL via `createHistoryAdapter`. Le dossier `playground/` (Next 16, App Router) expose `/ssr`, `/csr` et `/hybrid`.
+- **Couches (ADR 0005)** : `src/model/` (données pures), `src/core/<composant>/` (primitives UI SDK : `viewer`, `table`, `board`, `roadmap`, `chart`, `dashboard`) et `src/react/` (adaptateur `.tsx`, `@ui-sdk/react`).
+- **Interaction (ADR 0004, 0007)** : tout passe par des primitives UI SDK ; l'état de la vue est l'option contrôlée `value` de la primitive `viewer`, écrite dans l'URL par `useViewState`. Les agents pilotent l'interface par `createAgent` (`snapshot`, `act`).
+- **Registry (Q11)** : 8 items, générés par `pnpm run registry` (`scripts/build-registry.mjs`) : `data-viewercn-model`, `data-viewercn-react` (viewer, `useViewState`, barre d'outils, détail, onglets de vues), `-table`, `-board`, `-roadmap`, `-chart`, `-dashboard` (dépend de `-chart`) et `data-viewercn` (les layouts, dépend de tous). Chaque brique copie sa primitive et son composant. `pnpm run test:install` les installe dans un projet vide avec le CLI shadcn et compile.
+- **Charts (Q5)** : rendu en SVG sans dépendance (ADR 0003), chaque repère est une partie de la primitive `chart` (bouton, flèches, Entrée) ; appuyer sur un repère filtre la vue par cette valeur (Q15).
+- **Édition** : sans `onItemChange`, les vues sont en lecture seule et ouvrir un item ouvre le détail. Avec lui, une cellule de table, une carte de board ou une barre de roadmap modifie l'item ; la valeur invalide ou refusée montre son message à l'endroit de la saisie.
+- **SSR / CSR** : `DataViewer` se rend côté serveur à partir de `search` ; sur le navigateur `useViewState` lit et écrit l'URL. Le dossier `playground/` (Next 16, App Router) expose `/ssr`, `/csr` et `/hybrid`.
 - **Syntaxe de tri dans l'URL** : `sort=<champ>:<asc|desc>`, plusieurs règles séparées par une virgule.
+- **Tests (ADR 0006)** : Vitest, jsdom, Testing Library ; chaque primitive a un test `mount`, `checkServer` et `createAgent`, et a passé une vérification par mutation.
+- **Reste à faire** : feuille de style de référence pour les composants (UI SDK ne fournit que `layer.css` et `web.css`), vérification des couleurs dans un vrai navigateur, glisser-déposer testé en navigateur.

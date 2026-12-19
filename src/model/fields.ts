@@ -92,3 +92,12 @@ export function compareValues(def: FieldDef | undefined, a: string, b: string): 
   }
   return a < b ? -1 : a > b ? 1 : 0
 }
+
+/** The text that names an item: its first text field with a value, else its id. */
+export function itemTitle(item: Item, fields: Fields): string {
+  for (const [key, def] of Object.entries(fields)) {
+    const value = item[key]
+    if (def.type === "text" && typeof value === "string" && value !== "") return value
+  }
+  return String(item.id)
+}

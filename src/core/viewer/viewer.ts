@@ -1,0 +1,152 @@
+/**
+ * The view hub (Q6, Q13): the whole state of a data viewer as one controlled value. The URL, a saved
+ * view or an agent all go through its change callback, so every way of changing the view reports a
+ * `reason` and a `source`.
+ */
+import { type ChangeDetails, createChange, definePrimitive } from "@ui-sdk/core"
+import {
+  defaultState,
+  LAYOUTS,
+  type Layout,
+  type ViewState,
+  ZOOMS,
+  type Zoom,
+} from "../../model/state.ts"
+import { nextSort } from "../../model/table.ts"
+
+/** Why the view changed. */
+export type ViewerChangeReason =
+  | "layout-press"
+  | "query-submit"
+  | "sort-press"
+  | "zoom-press"
+  | "group-change"
+  | "slice-change"
+  | "item-open"
+  | "item-close"
+  | "view-select"
+  | "imperative"
+
+export type ViewerChangeDetails = ChangeDetails<ViewerChangeReason>
+
+/**
+ * The options `viewer` takes. A component takes them as props on its root.
+ * @experimental
+ */
+export interface ViewerOptions {
+  /** The view. Pass it to control the viewer, for example from the URL. */
+  value?: ViewState
+  /** The view at first, when uncontrolled. */
+  defaultValue?: ViewState
+  /** Runs when the view wants to change. `details.cancel()` refuses it. */
+  onValueChange?: (value: ViewState, details: ViewerChangeDetails) => void
+  /** Names the viewer for screen readers. */
+  label?: string
+}
+
+type ViewerState = {
+  value: ViewState
+  label: string | undefined
+}
+
+type Reasoned = { reason?: ViewerChangeReason; event?: Event }
+
+/**
+ * The state of a data viewer: layout, search, sort, group, slice, the open item and the saved view.
+ * @experimental
+ */
+export const viewer = definePrimitive({
+  name: "viewer",
+  options: {
+    value: "value",
+    defaultValue: "value",
+    onValueChange: "callback",
+    label: "string",
+  },
+  controlled: ["value"],
+  state: (options: ViewerOptions): ViewerState => ({
+    value: options.value ?? options.defaultValue ?? defaultState(),
+    label: options.label,
+  }),
+  sync: (options) => ({
+    ...(options.value === undefined ? {} : { value: options.value }),
+    label: options.label,
+  }),
+  api: (context) => {
+    const change = createChange(context)
+    const read = (): ViewState => context.store.get().value
+    const set = (
+      next: ViewState,
+      details: Required<Pick<Reasoned, "reason">> & Reasoned,
+    ): boolean => change("value", next, details)
+    const update =
+      (patch: (current: ViewState) => ViewState, reason: ViewerChangeReason) =>
+      (options: Reasoned = {}): boolean =>
+        set(patch(read()), { ...options, reason: options.reason ?? reason })
+    return {
+      /** Replaces the whole view, as selecting a saved view does. */
+      apply: (next: ViewState, options: Reasoned = {}): boolean =>
+        set(next, { ...options, reason: options.reason ?? "view-select" }),
+      /** Shows one of the layouts. Anything else is refused. */
+      setLayout: (layout: string, options: Reasoned = {}): boolean =>
+        LAYOUTS.includes(layout as Layout) &&
+        update((v) => ({ ...v, layout: layout as Layout }), "layout-press")(options),
+      /** Sets the search and filter text. */
+      setQuery: (q: string, options: Reasoned = {}): boolean =>
+        update((v) => ({ ...v, q }), "query-submit")(options),
+      /** Sorts by a field, cycling ascending, descending and off, as a header press does. */
+      sortBy: (field: string, options: Reasoned = {}): boolean =>
+        update((v) => ({ ...v, sort: nextSort(v.sort, field) }), "sort-press")(options),
+      /** Sorts by one field in a direction, or removes the sort with an empty field. */
+      setSort: (field: string, dir: "asc" | "desc" = "asc", options: Reasoned = {}): boolean =>
+        update((v) => ({ ...v, sort: field ? [{ field, dir }] : [] }), "sort-press")(options),
+      /** Sets the roadmap's time scale. Anything else is refused. */
+      setZoom: (zoom: string, options: Reasoned = {}): boolean =>
+        ZOOMS.includes(zoom as Zoom) &&
+        update((v) => ({ ...v, zoom: zoom as Zoom }), "zoom-press")(options),
+      /** Groups by a field, or by none with an empty string. */
+      setGroup: (field: string, options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { group: _, ...rest } = v
+          return field ? { ...rest, group: field } : rest
+        }, "group-change")(options),
+      /** Slices by a field and one of its values, or clears the slice with no field. */
+      setSlice: (field: string, value = "", options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { slice: _s, sliceValue: _v, ...rest } = v
+          return field ? { ...rest, slice: field, sliceValue: value } : rest
+        }, "slice-change")(options),
+      /** Opens an item in the detail panel. */
+      openItem: (id: string, options: Reasoned = {}): boolean =>
+        update((v) => ({ ...v, item: id }), "item-open")(options),
+      /** Closes the detail panel. */
+      closeItem: (options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { item: _, ...rest } = v
+          return rest
+        }, "item-close")(options),
+    }
+  },
+  slots: (slot) => ({
+    root: slot({
+      role: "region",
+      attrs: (state) => ({
+        "aria-label": state.label,
+        "data-layout": state.value.layout,
+      }),
+    }),
+  }),
+  agent: {
+    actions: [
+      "setLayout",
+      "setQuery",
+      "sortBy",
+      "setSort",
+      "setZoom",
+      "setGroup",
+      "setSlice",
+      "openItem",
+      "closeItem",
+    ],
+  },
+})

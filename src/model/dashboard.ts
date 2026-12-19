@@ -256,3 +256,25 @@ export function shiftSection(def: DashboardDef, id: string, dir: -1 | 1): Dashbo
   ;[sections[a], sections[b]] = [other, section]
   return { ...def, sections }
 }
+
+/** The section ids of every row, in order: the lists a drag and drop works on. */
+export function dashboardLists(def: DashboardDef): Record<string, string[]> {
+  return Object.fromEntries(
+    def.rows.map((row) => [row.id, def.sections.filter((s) => s.row === row.id).map((s) => s.id)]),
+  )
+}
+
+/** The dashboard after sections moved between rows or inside one, from the lists a drag and drop made. */
+export function applyDashboardLists(
+  def: DashboardDef,
+  lists: Record<string, string[]>,
+): DashboardDef {
+  const byId = new Map(def.sections.map((s) => [s.id, s]))
+  const sections = def.rows.flatMap((row) =>
+    (lists[row.id] ?? []).flatMap((id) => {
+      const section = byId.get(id)
+      return section ? [{ ...section, row: row.id }] : []
+    }),
+  )
+  return normalize({ ...def, sections })
+}

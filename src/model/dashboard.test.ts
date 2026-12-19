@@ -3,7 +3,10 @@ import { test } from "vitest"
 import {
   addRow,
   addSection,
+  applyDashboardLists,
   type DashboardDef,
+  type DashSection,
+  dashboardLists,
   defaultDashboard,
   duplicateSection,
   moveRow,
@@ -130,4 +133,26 @@ test("sections move between rows and swap inside a row", () => {
   assert.equal(shiftSection(def, "s1", -1), def)
   assert.equal(shiftSection(def, "s2", 1), def)
   assert.equal(shiftSection(def, "zz", 1), def)
+})
+
+test("dashboardLists holds the section ids of each row, and applyDashboardLists moves them back", () => {
+  const def = defaultDashboard()
+  const lists = dashboardLists(def)
+  assert.deepEqual(
+    Object.keys(lists),
+    def.rows.map((r) => r.id),
+  )
+  assert.deepEqual(Object.values(lists).flat().sort(), def.sections.map((s) => s.id).sort())
+  assert.deepEqual(applyDashboardLists(def, lists), def)
+  const first = def.sections[0] as DashSection
+  const moved = applyDashboardLists(def, {
+    ...lists,
+    [first.row]: (lists[first.row] ?? []).filter((id) => id !== first.id),
+    r2: [first.id, ...(lists.r2 ?? [])],
+  })
+  assert.equal(moved.sections.find((s) => s.id === first.id)?.row, "r2")
+  assert.equal(moved.sections.length, def.sections.length)
+  const unknown = applyDashboardLists(def, { r1: ["nope"], r2: [] })
+  assert.equal(unknown.sections.length, 0)
+  assert.equal(applyDashboardLists(def, {}).sections.length, 0)
 })

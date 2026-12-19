@@ -1,7 +1,16 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 import { field } from "./fields.ts"
-import { addDays, buildRoadmap, dateFieldKeys, roadmapPatch } from "./roadmap.ts"
+import {
+  addDays,
+  buildRoadmap,
+  dateFieldKeys,
+  fromDay,
+  roadmapScale,
+  spanItemPatch,
+  spanPatch,
+  toDay,
+} from "./roadmap.ts"
 import { defaultState, type Zoom } from "./state.ts"
 
 const fields = {
@@ -40,8 +49,6 @@ test("bars are placed on the time scale", () => {
     ],
   )
   assert.equal(r.unscheduled.length, 2)
-  assert.ok(Math.abs((bars[0]?.left ?? 0) - (1 / 22) * 100) < 1e-9)
-  assert.ok(Math.abs((bars[0]?.width ?? 0) - (10 / 22) * 100) < 1e-9)
   assert.notEqual(r.today, null)
   assert.equal(r.ticks.length, 22)
 })
@@ -88,16 +95,59 @@ test("with no scheduled item the range is around today; with no date field nothi
   assert.equal(single.endKey, "d")
 })
 
-test("roadmapPatch moves and resizes", () => {
+test("day numbers round-trip with dates", () => {
+  assert.equal(fromDay(toDay("2026-03-10")), "2026-03-10")
+  assert.equal(toDay("2026-03-11") - toDay("2026-03-10"), 1)
+})
+
+test("the scale gives spans in days, with an exclusive end, per track", () => {
+  const r = buildRoadmap(
+    items,
+    fields,
+    { ...defaultState(), zoom: "day", group: "team" },
+    "2026-03-10",
+  )
+  const scale = roadmapScale(r)
+  assert.deepEqual(scale.tracks, ["a", "b"])
+  assert.equal(scale.min, toDay("2026-02-28"))
+  assert.equal(scale.max, toDay("2026-03-21") + 1)
+  const first = scale.spans[0]
+  assert.deepEqual(first, {
+    id: "1",
+    track: "a",
+    start: toDay("2026-03-01"),
+    end: toDay("2026-03-10") + 1,
+  })
+  assert.equal(scale.spans.find((s) => s.id === "2")?.end, toDay("2026-03-05") + 1)
+})
+
+test("spanPatch writes both date fields, and nothing without a date field", () => {
   const r = buildRoadmap(items, fields, defaultState(), "2026-03-10")
-  const bar = { start: "2026-03-01", end: "2026-03-10" }
-  assert.deepEqual(roadmapPatch(r, bar, "move", 2), { start: "2026-03-03", end: "2026-03-12" })
-  assert.deepEqual(roadmapPatch(r, bar, "start", -1), { start: "2026-02-28" })
-  assert.deepEqual(roadmapPatch(r, bar, "end", 3), { end: "2026-03-13" })
-  assert.deepEqual(roadmapPatch(r, bar, "start", 20), { start: "2026-03-10" })
-  assert.deepEqual(roadmapPatch(r, bar, "end", -20), { end: "2026-03-01" })
+  const patch = spanPatch(r, { start: toDay("2026-03-03"), end: toDay("2026-03-12") + 1 })
+  assert.deepEqual(patch, { start: "2026-03-03", end: "2026-03-12" })
   const bare = buildRoadmap([], { t: field.text() }, defaultState(), "2026-03-10")
-  assert.deepEqual(roadmapPatch(bare, bar, "move", 1), {})
-  assert.deepEqual(roadmapPatch(bare, bar, "start", 20), {})
-  assert.deepEqual(roadmapPatch(bare, bar, "end", -20), {})
+  assert.deepEqual(spanPatch(bare, { start: 1, end: 2 }), {})
+})
+
+test("spanItemPatch writes the dates, the group when the track changed, and unschedules a deleted bar", () => {
+  const r = buildRoadmap(items, fields, defaultState(), "2026-03-10")
+  const item = { id: 1, team: "a" }
+  const span = { start: toDay("2026-03-03"), end: toDay("2026-03-05") + 1, track: "a" }
+  assert.deepEqual(spanItemPatch(r, fields, item, span, "team"), {
+    start: "2026-03-03",
+    end: "2026-03-05",
+  })
+  assert.deepEqual(spanItemPatch(r, fields, item, { ...span, track: "b" }, "team"), {
+    start: "2026-03-03",
+    end: "2026-03-05",
+    team: "b",
+  })
+  assert.deepEqual(spanItemPatch(r, fields, item, { ...span, track: "" }, "team").team, null)
+  assert.deepEqual(spanItemPatch(r, fields, item, span, undefined), {
+    start: "2026-03-03",
+    end: "2026-03-05",
+  })
+  assert.deepEqual(spanItemPatch(r, fields, item, undefined, "team"), { start: null, end: null })
+  const bare = buildRoadmap([], { t: field.text() }, defaultState(), "2026-03-10")
+  assert.deepEqual(spanItemPatch(bare, fields, item, undefined, undefined), {})
 })

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { boardPatch, buildBoard, defaultColumnKey } from "./board.ts"
+import {
+  boardListKey,
+  boardLists,
+  boardPatch,
+  buildBoard,
+  defaultColumnKey,
+  parseBoardListKey,
+} from "./board.ts"
 import { field } from "./fields.ts"
 import { defaultState } from "./state.ts"
 
@@ -70,4 +77,22 @@ test("columns can use a field without options", () => {
     board.columns.map((c) => c.key),
     ["x"],
   )
+})
+
+test("list keys join and split a lane and a column, including empty ones", () => {
+  const key = boardListKey("a", "todo")
+  assert.deepEqual(parseBoardListKey(key), { lane: "a", column: "todo" })
+  assert.deepEqual(parseBoardListKey(boardListKey("", "")), { lane: "", column: "" })
+})
+
+test("boardLists holds the card ids of each lane and column, lane by lane", () => {
+  const board = buildBoard(items, fields, { ...defaultState(), group: "team" })
+  const lists = boardLists(board)
+  assert.deepEqual(Object.keys(lists).slice(0, 2), [
+    boardListKey("a", "todo"),
+    boardListKey("a", "done"),
+  ])
+  assert.deepEqual(lists[boardListKey("a", "todo")], ["1"])
+  assert.deepEqual(lists[boardListKey("b", "done")], ["2"])
+  assert.deepEqual(lists[boardListKey("a", "")], ["3"])
 })

@@ -6,6 +6,7 @@ import {
   field,
   fieldLabel,
   fieldsFromSchema,
+  itemTitle,
   optionLabel,
   valueKey,
 } from "./fields.ts"
@@ -101,4 +102,16 @@ test("compareValues orders by type", () => {
   assert.ok(compareValues(field.text(), "a", "b") < 0)
   assert.ok(compareValues(undefined, "b", "a") > 0)
   assert.equal(compareValues(field.select([]), "a", "a"), 0)
+})
+
+test("itemTitle is the first text field with a value, else the id", () => {
+  const fields = defineFields({
+    status: field.select([{ value: "a" }]),
+    title: field.text(),
+    note: field.text(),
+  })
+  assert.equal(itemTitle({ id: 1, title: "Login", note: "x" }, fields), "Login")
+  assert.equal(itemTitle({ id: 2, title: "", note: "n" }, fields), "n")
+  assert.equal(itemTitle({ id: 3, title: 4 }, fields), "3")
+  assert.equal(itemTitle({ id: 4 }, {}), "4")
 })

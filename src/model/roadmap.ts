@@ -5,11 +5,11 @@ import { valueKey } from "./fields.ts"
 import type { ViewState, Zoom } from "./state.ts"
 
 const DAY = 86_400_000
-const toDays = (iso: string): number => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY)
-const fromDays = (days: number): string => new Date(days * DAY).toISOString().slice(0, 10)
+export const toDay = (iso: string): number => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY)
+export const fromDay = (days: number): string => new Date(days * DAY).toISOString().slice(0, 10)
 
 export function addDays(iso: string, n: number): string {
-  return fromDays(toDays(iso) + n)
+  return fromDay(toDay(iso) + n)
 }
 
 const validDay = (s: string): boolean =>
@@ -19,9 +19,6 @@ export interface RoadmapBar {
   item: Item
   start: string
   end: string
-  /** Percent of the time scale. */
-  left: number
-  width: number
 }
 export interface RoadmapRow {
   key: string
@@ -51,7 +48,7 @@ export function dateFieldKeys(fields: Fields): string[] {
 function tickDates(from: string, to: string, zoom: Zoom): string[] {
   const out: string[] = []
   let d = new Date(`${from}T00:00:00Z`)
-  const end = toDays(to)
+  const end = toDay(to)
   const step = (): void => {
     if (zoom === "day") d = new Date(d.getTime() + DAY)
     else if (zoom === "week") d = new Date(d.getTime() + 7 * DAY)
@@ -106,25 +103,18 @@ export function buildRoadmap(
   const pad = { day: 1, week: 7, month: 30, quarter: 90, year: 365 }[state.zoom]
   const rangeStart = addDays(minStart, -pad)
   const rangeEnd = addDays(maxEnd, pad)
-  const span = toDays(rangeEnd) - toDays(rangeStart) + 1
-  const pct = (iso: string): number => ((toDays(iso) - toDays(rangeStart)) / span) * 100
+  const span = toDay(rangeEnd) - toDay(rangeStart) + 1
+  const pct = (iso: string): number => ((toDay(iso) - toDay(rangeStart)) / span) * 100
 
-  const barOf = (s: { item: Item; start: string; end: string }): RoadmapBar => ({
-    ...s,
-    left: pct(s.start),
-    width: ((toDays(s.end) - toDays(s.start) + 1) / span) * 100,
-  })
   const byItem = new Map(scheduled.map((s) => [s.item, s]))
   const scheduledItems = scheduled.map((s) => s.item)
   const rows: RoadmapRow[] = state.group
     ? groupItems(scheduledItems, fields, state.group, { op: "count" }).map((g) => ({
         key: g.key,
         label: g.label,
-        bars: g.items.map((i) =>
-          barOf(byItem.get(i) as { item: Item; start: string; end: string }),
-        ),
+        bars: g.items.map((i) => byItem.get(i) as RoadmapBar),
       }))
-    : [{ key: "", label: "", bars: scheduled.map(barOf) }]
+    : [{ key: "", label: "", bars: scheduled }]
 
   const inRange = today >= rangeStart && today <= rangeEnd
   return {
@@ -139,21 +129,67 @@ export function buildRoadmap(
   }
 }
 
-export type RoadmapDrag = "move" | "start" | "end"
+/** A bar as a span on a track, in days. `end` is exclusive: a one-day bar is `end === start + 1`. */
+export interface RoadmapSpanData {
+  id: string
+  track: string
+  start: number
+  end: number
+}
 
-/** The patch after dragging a bar (`move`) or one of its ends by `days`. */
-export function roadmapPatch(
-  roadmap: Roadmap,
-  bar: Pick<RoadmapBar, "start" | "end">,
-  drag: RoadmapDrag,
-  days: number,
+export interface RoadmapScale {
+  /** First and last day of the scale, `max` exclusive. */
+  min: number
+  max: number
+  tracks: string[]
+  spans: RoadmapSpanData[]
+}
+
+/** The roadmap in the units the roadmap primitive works with. */
+export function roadmapScale(roadmap: Roadmap): RoadmapScale {
+  return {
+    min: toDay(roadmap.rangeStart),
+    max: toDay(roadmap.rangeEnd) + 1,
+    tracks: roadmap.rows.map((r) => r.key),
+    spans: roadmap.rows.flatMap((row) =>
+      row.bars.map((bar) => ({
+        id: String(bar.item.id),
+        track: row.key,
+        start: toDay(bar.start),
+        end: toDay(bar.end) + 1,
+      })),
+    ),
+  }
+}
+
+/** The item patch for a span that moved or was resized. Empty when the roadmap has no date field. */
+export function spanPatch(
+  roadmap: Pick<Roadmap, "startKey" | "endKey">,
+  span: Pick<RoadmapSpanData, "start" | "end">,
 ): Record<string, unknown> {
   const patch: Record<string, unknown> = {}
-  const start = drag === "end" ? bar.start : addDays(bar.start, days)
-  const end = drag === "start" ? bar.end : addDays(bar.end, days)
-  if (drag === "move" || drag === "start") if (roadmap.startKey) patch[roadmap.startKey] = start
-  if (drag === "move" || drag === "end") if (roadmap.endKey) patch[roadmap.endKey] = end
-  if (drag === "start" && end < start && roadmap.startKey) patch[roadmap.startKey] = end
-  if (drag === "end" && end < start && roadmap.endKey) patch[roadmap.endKey] = start
+  if (roadmap.startKey) patch[roadmap.startKey] = fromDay(span.start)
+  if (roadmap.endKey) patch[roadmap.endKey] = fromDay(span.end - 1)
+  return patch
+}
+
+/**
+ * The patch for an item after its bar changed: the two dates, and the group field when the bar moved to
+ * another track. A bar that is gone (deleted) unschedules the item.
+ */
+export function spanItemPatch(
+  roadmap: Pick<Roadmap, "startKey" | "endKey">,
+  fields: Fields,
+  item: Item,
+  span: Pick<RoadmapSpanData, "start" | "end" | "track"> | undefined,
+  group: string | undefined,
+): Record<string, unknown> {
+  if (!span)
+    return Object.fromEntries(
+      [roadmap.startKey, roadmap.endKey].flatMap((key) => (key ? [[key, null]] : [])),
+    )
+  const patch = spanPatch(roadmap, span)
+  if (group && span.track !== valueKey(fields[group], item[group]))
+    patch[group] = span.track === "" ? null : span.track
   return patch
 }

@@ -106,10 +106,12 @@ async function creerProjetVide(dossier) {
     JSON.stringify({ name: "projet-vide", private: true, type: "module" }, null, 2),
   )
   await cp(join(racine, "components.json"), join(dossier, "components.json"))
-  const tsconfig = JSON.parse(await readFile(join(racine, "tsconfig.json"), "utf8"))
+  // The same strict options as this repository (tsconfig.base.json), with React's JSX.
+  const tsconfig = JSON.parse(await readFile(join(racine, "tsconfig.base.json"), "utf8"))
+  tsconfig.compilerOptions.jsx = "react-jsx"
   tsconfig.compilerOptions.types = []
   tsconfig.compilerOptions.lib = ["ES2022", "ESNext.Disposable", "DOM", "DOM.Iterable"]
-  tsconfig.include = ["**/*.ts"]
+  tsconfig.include = ["**/*.ts", "**/*.tsx"]
   await writeFile(join(dossier, "tsconfig.json"), JSON.stringify(tsconfig, null, 2))
 }
 
