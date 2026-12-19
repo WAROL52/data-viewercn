@@ -12,7 +12,9 @@
     "coverage": "node scripts/check-coverage.mjs",
     "check": "pnpm run typecheck && pnpm run biome && pnpm run test && pnpm run coverage",
     "test:install": "node scripts/check-install.mjs",
-    "playground": "pnpm --filter data-viewercn-playground dev",
+    "playground": "pnpm run playground:dev",
+    "playground:dev": "pnpm --filter data-viewercn-playground dev",
+    "playground:test": "node scripts/playground-test.mjs",
     "playground:build": "pnpm --filter data-viewercn-playground build"
   },
   "devDependencies": {
