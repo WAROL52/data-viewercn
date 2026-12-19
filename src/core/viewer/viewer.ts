@@ -139,8 +139,34 @@ export const viewer = definePrimitive({
       /** Chooses the board's columns, or their default with an empty string. */
       setColumns: (field: string, options: Reasoned = {}): boolean =>
         update((v) => {
-          const { columns: _, ...rest } = v
+          const { columns: _, limits: _l, hidden: _h, columnOrder: _o, ...rest } = v
           return field ? { ...rest, columns: field } : rest
+        }, "columns-change")(options),
+      /** Sets how many cards a column of the board should hold at most, or removes it with 0. */
+      setColumnLimit: (column: string, limit: number, options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { limits: all, ...rest } = v
+          const { [column]: _, ...others } = all ?? {}
+          const limits = limit > 0 ? { ...others, [column]: Math.floor(limit) } : others
+          return Object.keys(limits).length > 0 ? { ...rest, limits } : rest
+        }, "columns-change")(options),
+      /** Orders the board's columns by their keys, or restores the field's order with none. */
+      setColumnOrder: (keys: string[], options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { columnOrder: _, ...rest } = v
+          return keys.length > 0 ? { ...rest, columnOrder: keys } : rest
+        }, "columns-change")(options),
+      /** Hides these columns of the board and shows the others. */
+      setHiddenColumns: (keys: string[], options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { hidden: _, ...rest } = v
+          return keys.length > 0 ? { ...rest, hidden: keys } : rest
+        }, "columns-change")(options),
+      /** Chooses the fields on the board's cards, or their default with none. */
+      setCardFields: (keys: string[], options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { cardFields: _, ...rest } = v
+          return keys.length > 0 ? { ...rest, cardFields: keys } : rest
         }, "columns-change")(options),
       /** Sums a number field in the counters, or counts items with an empty string. */
       setSum: (field: string, options: Reasoned = {}): boolean =>
@@ -189,6 +215,10 @@ export const viewer = definePrimitive({
       "setGroup",
       "setClosed",
       "setColumns",
+      "setColumnLimit",
+      "setHiddenColumns",
+      "setColumnOrder",
+      "setCardFields",
       "setFields",
       "setSum",
       "setSlice",

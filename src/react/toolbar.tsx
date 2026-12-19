@@ -41,6 +41,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { cardFieldKeys } from "../model/board.ts"
 import { fieldLabel, titleField } from "../model/fields.ts"
 import { LAYOUTS, TABLE_LINES, ZOOMS } from "../model/state.ts"
 import { SearchBox } from "./filter-box.tsx"
@@ -125,13 +126,16 @@ function Choose({
 /** The columns of the table: any of them, but the first text field, which names the items. */
 function FieldsRow(): ReactNode {
   const { fields, state, api, t } = useViewer()
-  const all = Object.keys(fields)
-  const shown = state.fields ?? all
   const title = titleField(fields)
+  const board = state.layout === "board"
+  // The cards of the board have their own list, without the title they always show.
+  const all = Object.keys(fields).filter((key) => !board || key !== title)
+  const shown = board ? cardFieldKeys(fields, state) : (state.fields ?? all)
   const show = (key: string, on: boolean): void => {
     // The columns keep the order they were given; one shown again comes last.
     const next = on ? [...shown, key] : shown.filter((k) => k !== key)
-    void api.setFields(next.join() === all.join() ? [] : next)
+    if (board) void api.setCardFields(next)
+    else void api.setFields(next.join() === all.join() ? [] : next)
   }
   return (
     <Row
@@ -209,6 +213,7 @@ export function ViewOptions(): ReactNode {
           })}
         </DropdownMenuRadioGroup>
         <DropdownMenuGroup className="mt-3">
+          {state.layout === "board" ? <FieldsRow /> : null}
           {state.layout === "table" ? (
             <>
               <FieldsRow />

@@ -8,15 +8,13 @@
 import { createVirtualizer, type VirtualItem } from "@ui-sdk/core"
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TableRow } from "../model/table.ts"
+import { useFillHeight } from "./use-fill-height.ts"
 
 /** Rows rendered before the table is measured: on the server, and on the first pass. */
 const FIRST = 50
 /** Heights a row starts from, in pixels, until it is measured. The header is one item row. */
 const ITEM = 37
 const GROUP = 41
-/** The space kept under the table, and the least height it takes. */
-const BELOW = 16
-const LEAST = 256
 const NONE: VirtualItem[] = []
 
 export function useTableRows(rows: TableRow[]) {
@@ -42,7 +40,7 @@ export function useTableRows(rows: TableRow[]) {
   )
   const items = useSyncExternalStore(virtual.subscribe, virtual.items, () => NONE)
   const [sized, setSized] = useState(false)
-  const [height, setHeight] = useState<number>()
+  const [height, fill] = useFillHeight()
   // The group whose rows are under the header row: the ones before it are left behind.
   const [current, setCurrent] = useState(-1)
   const scrolled = useRef(0)
@@ -64,15 +62,7 @@ export function useTableRows(rows: TableRow[]) {
     (node: HTMLElement | null) => {
       // React calls a ref that returns its cleanup with an element only.
       const el = node as HTMLElement
-      const resize = () => {
-        const top = el.getBoundingClientRect().top + window.scrollY
-        setHeight(Math.max(LEAST, window.innerHeight - top - BELOW))
-      }
-      resize()
-      // What is above the table may grow or shrink, which moves it.
-      const above = new ResizeObserver(resize)
-      above.observe(document.body)
-      window.addEventListener("resize", resize)
+      const unfill = fill(el)
       const disconnect = virtual.connect(el)
       setSized(el.clientHeight > 0)
       const scroll = () => {
@@ -82,12 +72,11 @@ export function useTableRows(rows: TableRow[]) {
       el.addEventListener("scroll", scroll, { passive: true })
       return () => {
         el.removeEventListener("scroll", scroll)
-        above.disconnect()
-        window.removeEventListener("resize", resize)
+        unfill()
         disconnect()
       }
     },
-    [virtual, follow],
+    [virtual, follow, fill],
   )
 
   // The rows to render, with the space the others would take before each.

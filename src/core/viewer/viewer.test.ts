@@ -259,3 +259,45 @@ test("setLines chooses the table's separators, rows being the default", () => {
     view.unmount()
   }
 })
+
+test("the board's columns are limited, hidden and forgotten when the column field changes", () => {
+  const view = open()
+  try {
+    expect(view.api.setColumnLimit("todo", 3)).toBe(true)
+    expect(view.api.setColumnLimit("done", 2)).toBe(true)
+    expect(view.api.setColumnLimit("done", 0)).toBe(true)
+    expect(view.state.value.limits).toEqual({ todo: 3 })
+    expect(view.api.setColumnLimit("todo", -1)).toBe(true)
+    expect(view.state.value.limits).toBeUndefined()
+    view.api.setColumnLimit("todo", 3)
+    view.api.setHiddenColumns(["done"])
+    view.api.setCardFields(["points"])
+    expect(view.state.value.hidden).toEqual(["done"])
+    view.api.setColumns("team")
+    expect(view.state.value.limits).toBeUndefined()
+    expect(view.state.value.hidden).toBeUndefined()
+    expect(view.state.value.cardFields).toEqual(["points"])
+    view.api.setHiddenColumns(["a"])
+    view.api.setHiddenColumns([])
+    view.api.setCardFields([])
+    expect(view.state.value.hidden).toBeUndefined()
+    expect(view.state.value.cardFields).toBeUndefined()
+  } finally {
+    view.unmount()
+  }
+})
+
+test("setColumnOrder orders the board's columns, forgotten with the column field", () => {
+  const view = open()
+  try {
+    expect(view.api.setColumnOrder(["done", "todo"])).toBe(true)
+    expect(view.state.value.columnOrder).toEqual(["done", "todo"])
+    view.api.setColumnOrder([])
+    expect(view.state.value.columnOrder).toBeUndefined()
+    view.api.setColumnOrder(["done"])
+    view.api.setColumns("team")
+    expect(view.state.value.columnOrder).toBeUndefined()
+  } finally {
+    view.unmount()
+  }
+})

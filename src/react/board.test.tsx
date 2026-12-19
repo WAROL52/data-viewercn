@@ -43,7 +43,7 @@ test("with a group the board has lanes, and moving a card patches its column and
       <BoardView />
     </Harness>,
   )
-  expect(screen.getByRole("heading", { name: "a" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: /^a/ })).toBeTruthy()
   const agent = createAgent()
   await act(async () => {
     const result = await agent.act({
@@ -64,7 +64,7 @@ test("a card with no value in its lane's field is reachable, and a lane without 
       <BoardView />
     </Harness>,
   )
-  expect(screen.getByRole("heading", { name: "No value" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: /^No value/ })).toBeTruthy()
 })
 
 test("pressing a card opens its item", async () => {

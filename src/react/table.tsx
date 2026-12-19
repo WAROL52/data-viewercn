@@ -4,7 +4,6 @@ import { createParts } from "@ui-sdk/react/primitive"
 import {
   ArrowDownWideNarrowIcon,
   ArrowUpNarrowWideIcon,
-  ChevronRightIcon,
   EllipsisIcon,
   Rows2Icon,
   TableColumnsSplitIcon,
@@ -16,17 +15,11 @@ import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cellId, parseCellId, table } from "../core/table/table.ts"
 import { type FieldDef, fieldLabel, type Item, titleField, valueKey } from "../model/fields.ts"
 import { toggleFilter } from "../model/query.ts"
-import {
-  buildTable,
-  cellText,
-  formatAggregate,
-  type GroupShare,
-  isEditable,
-  parseCell,
-  type TableRow,
-} from "../model/table.ts"
-import { ColumnMenu, useMenus } from "./column-menu.tsx"
+import { buildTable, cellText, isEditable, parseCell, type TableRow } from "../model/table.ts"
+import { ColumnMenu } from "./column-menu.tsx"
+import { GroupLine } from "./group-line.tsx"
 import { RowMenu } from "./row-menu.tsx"
+import { useMenus } from "./use-menus.ts"
 import { useTableRows } from "./use-table-rows.ts"
 import { useViewer } from "./viewer.tsx"
 
@@ -75,37 +68,6 @@ function CellValue({ field, item }: { field: string; item: Item }): ReactNode {
   )
 }
 
-/** How the items of a group spread over another field: a bar, and the same counts in words. */
-function Spread({ field, shares }: { field: string; shares: GroupShare[] }): ReactNode {
-  const { fields, t } = useViewer()
-  // A value without a color of its own gets a step of gray: its place among the values keeps it.
-  // A choice field, so it has options.
-  const order = (fields[field] as Required<FieldDef>).options.map((o) => o.value)
-  const tint = (share: GroupShare) => {
-    const step = 85 - 22 * (Math.max(order.indexOf(share.value), 0) % 3)
-    const color =
-      share.color ?? `color-mix(in oklab, var(--foreground) ${step}%, var(--background))`
-    return { "--dv-color": color }
-  }
-  return (
-    <span data-slot="dv-breakdown">
-      <span data-slot="dv-spread" aria-hidden="true">
-        {shares.map((share) => (
-          <span key={share.value} style={{ ...tint(share), flexGrow: share.count }} />
-        ))}
-      </span>
-      <span data-slot="dv-legend">
-        <span data-slot="dv-legend-field">{fieldLabel(field, fields[field])}</span>
-        {shares.map((share) => (
-          <span key={share.value} data-type="select" style={tint(share) as object}>
-            {share.label || t("common.noValue")} {share.count}
-          </span>
-        ))}
-      </span>
-    </span>
-  )
-}
-
 /**
  * A column's width, by what it holds: fixed, so it doesn't move as rows scroll in and out. On a
  * narrow screen none is wider than what is left between the pinned first and last columns.
@@ -118,7 +80,7 @@ const TRACKS: Partial<Record<FieldDef["type"], string>> = {
 }
 
 export function TableView(): ReactNode {
-  const { fields, state, result, t, locale, api, commit, editable } = useViewer()
+  const { fields, state, result, t, api, commit, editable } = useViewer()
   const model = useMemo(() => buildTable(result, fields, state), [result, fields, state])
   const menuOf = useMenus()
   const rowMenuOf = useMenus()
@@ -132,7 +94,6 @@ export function TableView(): ReactNode {
     key === titleField(fields)
       ? "minmax(min(18rem, 40%), 3fr)"
       : (TRACKS[fields[key]?.type as FieldDef["type"]] ?? "minmax(min(10rem, 38%), 1fr)")
-  const aggLabel = state.aggregate.op === "count" ? "" : `${t(`agg.${state.aggregate.op}`)}: `
   const groups = result.groups?.map((g) => g.key) ?? []
   return (
     <>
@@ -238,25 +199,13 @@ export function TableView(): ReactNode {
                   className="dv-row dv-group"
                 >
                   <parts.Group value={row.key} row={at} col={0} expanded={!row.closed}>
-                    <span data-slot="dv-group-line">
-                      <ChevronRightIcon aria-hidden="true" data-slot="dv-chevron" />
-                      <span
-                        data-type={color ? "select" : undefined}
-                        style={color ? ({ "--dv-color": color } as object) : undefined}
-                      >
-                        {row.label || t("common.noValue")}
-                      </span>
-                      <span data-slot="dv-group-badge">{t("common.items", { n: row.count })}</span>
-                      {state.aggregate.op === "count" ? null : (
-                        <span data-slot="dv-group-badge">
-                          {aggLabel}
-                          {formatAggregate(row.aggregate, locale)}
-                        </span>
-                      )}
-                      {row.spread === undefined ? null : (
-                        <Spread field={row.spread.field} shares={row.spread.shares} />
-                      )}
-                    </span>
+                    <GroupLine
+                      color={color}
+                      label={row.label}
+                      count={row.count}
+                      aggregate={row.aggregate}
+                      spread={row.spread}
+                    />
                   </parts.Group>
                 </parts.Row>
               </Fragment>

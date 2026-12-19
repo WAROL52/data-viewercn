@@ -190,3 +190,130 @@ test("Enter opens a card instead of picking it up, and still drops a card picked
     view.unmount()
   }
 })
+
+test("Shift+F10 and the context menu key ask for a card's menu, and its own button is left alone", async () => {
+  const menus: string[] = []
+  const opened: string[] = []
+  const withButton = markup.replace(">Login<", "><span data-card-menu></span>Login<")
+  const view = mount(
+    board,
+    options({ onMenu: (id) => void menus.push(id), onOpen: (id) => void opened.push(id) }),
+    withButton,
+  )
+  try {
+    expect(view.part("card", "1")?.getAttribute("aria-keyshortcuts")).toBe("Shift+F10")
+    await view.keys("Tab", "Shift+F10", "ArrowDown", "ContextMenu", "F10")
+    expect(menus).toEqual(["1", "2"])
+    const button = view.root.querySelector("[data-card-menu]") as HTMLElement
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    button.click()
+    expect(opened).toEqual([])
+  } finally {
+    view.unmount()
+  }
+})
+
+test("without a menu to show, its keys are left to the page", () => {
+  const view = open()
+  try {
+    const card = view.part("card", "1") as HTMLElement
+    const event = new KeyboardEvent("keydown", {
+      key: "ContextMenu",
+      bubbles: true,
+      cancelable: true,
+    })
+    card.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+  } finally {
+    view.unmount()
+  }
+})
+
+const columns = `<root><column value="todo">To do<button data-no-drag></button></column><column value="done">Done</column></root>`
+
+test("a column is carried by its head with Space and the arrows, and its own button is left alone", async () => {
+  const seen: [string[], string][] = []
+  const view = mount(
+    board,
+    options({
+      defaultColumns: ["todo", "done"],
+      columnLabels: { todo: "To do column" },
+      onColumnsChange: (value, details) => void seen.push([value, details.reason]),
+    }),
+    columns,
+  )
+  try {
+    const head = view.part("column", "todo") as HTMLElement
+    expect(head.getAttribute("role")).toBe("group")
+    expect(head.getAttribute("aria-label")).toBe("To do column")
+    expect(view.part("column", "done")?.getAttribute("aria-label")).toBe("done")
+    expect(head.getAttribute("tabindex")).toBe("0")
+    const space = () => new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true })
+    const onButton = space()
+    head.querySelector("button")?.dispatchEvent(onButton)
+    expect(onButton.defaultPrevented).toBe(false)
+    head
+      .querySelector("button")
+      ?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    head.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    head.focus()
+    await view.keys("Space", "ArrowRight", "Space")
+    expect(seen).toEqual([[["done", "todo"], "move-key"]])
+  } finally {
+    view.unmount()
+  }
+})
+
+test("an agent places a column, on a controlled board too", () => {
+  const seen: string[][] = []
+  const view = mount(
+    board,
+    options({ columns: ["todo", "done"], onColumnsChange: (v) => void seen.push(v) }),
+    columns,
+  )
+  try {
+    expect(view.api.moveColumn("done", 0)).toBe(true)
+    expect(seen).toEqual([["done", "todo"]])
+  } finally {
+    view.unmount()
+  }
+})
+
+test("a column dragged by the pointer says so until it is dropped", () => {
+  const view = mount(board, options({ defaultColumns: ["todo", "done"] }), columns)
+  try {
+    const head = view.part("column", "todo") as HTMLElement
+    const at = (type: string, x: number) =>
+      new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: 0 })
+    head.dispatchEvent(at("pointerdown", 0))
+    document.dispatchEvent(at("pointermove", 40))
+    expect(head.getAttribute("data-dragging")).toBe("")
+    document.dispatchEvent(at("pointerup", 40))
+    expect(head.hasAttribute("data-dragging")).toBe(false)
+  } finally {
+    view.unmount()
+  }
+})
+
+test("each change to the column order goes through columnStep, so it can be rendered at once", async () => {
+  let steps = 0
+  const view = mount(
+    board,
+    options({
+      defaultColumns: ["todo", "done"],
+      columnStep: (commit) => {
+        steps++
+        commit()
+      },
+    }),
+    columns,
+  )
+  try {
+    ;(view.part("column", "todo") as HTMLElement).focus()
+    await view.keys("Space", "ArrowRight", "Space")
+    expect(view.state.columns).toEqual(["done", "todo"])
+    expect(steps).toBeGreaterThan(0)
+  } finally {
+    view.unmount()
+  }
+})

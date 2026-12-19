@@ -1,6 +1,6 @@
 /** Board model (Q16): columns by one field, optional swimlanes by the shared `group` key. */
 import { orderedKeys } from "./engine.ts"
-import { type Fields, type Item, optionLabel, valueKey } from "./fields.ts"
+import { type Fields, type Item, optionLabel, titleField, valueKey } from "./fields.ts"
 import type { ViewState } from "./state.ts"
 
 export interface BoardColumn {
@@ -17,8 +17,21 @@ export interface BoardLane {
 export interface Board {
   columnKey: string | undefined
   laneKey: string | undefined
+  /** The columns shown. */
   columns: BoardColumn[]
+  /** Every column of the column field, hidden or not. */
+  options: BoardColumn[]
   lanes: BoardLane[]
+}
+
+/** The fields on a card: the ones chosen, or the first two that say something short. */
+export function cardFieldKeys(fields: Fields, state: ViewState): string[] {
+  const column = state.columns ?? defaultColumnKey(fields)
+  const title = titleField(fields)
+  if (state.cardFields) return state.cardFields.filter((k) => k !== title)
+  return Object.keys(fields)
+    .filter((k) => k !== column && fields[k]?.type !== "text")
+    .slice(0, 2)
 }
 
 export function defaultColumnKey(fields: Fields): string | undefined {
@@ -36,7 +49,7 @@ export function buildBoard(items: Item[], fields: Fields, state: ViewState): Boa
   const columnKeys = columnKey
     ? orderedKeys(fields, columnKey, [...optionValues, ...seenColumns])
     : [""]
-  const columns = columnKeys.map((key) => {
+  const options = columnKeys.map((key) => {
     const color = columnKey
       ? fields[columnKey]?.options?.find((o) => o.value === key)?.color
       : undefined
@@ -47,13 +60,21 @@ export function buildBoard(items: Item[], fields: Fields, state: ViewState): Boa
     }
   })
 
+  // The order the view asks for first, then the columns it does not name, as the field has them.
+  const place = (column: BoardColumn): number => {
+    const at = state.columnOrder?.indexOf(column.key) ?? -1
+    return at === -1 ? options.length : at
+  }
+  options.sort((a, b) => place(a) - place(b))
+  const columns = options.filter((c) => !state.hidden?.includes(c.key))
+
   const laneKeys = laneKey ? orderedKeys(fields, laneKey, items.map(laneValue)) : [""]
   const lanes = laneKeys.map((key) => ({
     key,
     label: key === "" ? "" : optionLabel(fields[laneKey as string], key),
     cells: columns.map((c) => items.filter((i) => laneValue(i) === key && colValue(i) === c.key)),
   }))
-  return { columnKey, laneKey, columns, lanes }
+  return { columnKey, laneKey, columns, options, lanes }
 }
 
 /** Separates lane and column in a list key. A control character no value can contain. */

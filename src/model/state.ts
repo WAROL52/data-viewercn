@@ -73,6 +73,14 @@ export interface ViewState {
   /** The keys of the groups that are closed. */
   closed?: string[]
   columns?: string
+  /** How many cards each column of the board should hold at most, by column key. */
+  limits?: Record<string, number>
+  /** The keys of the board's columns in the order to show them; those left out come after. */
+  columnOrder?: string[]
+  /** The keys of the board's columns that are not shown. */
+  hidden?: string[]
+  /** The fields on the board's cards. */
+  cardFields?: string[]
   slice?: string
   sliceValue?: string
   aggregate: Aggregate
@@ -173,6 +181,20 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   if (group && closed.length) state.closed = closed
   const columns = known(get("columns"), fields)
   if (columns) state.columns = columns
+  const limits = list(get("limits")).flatMap((entry) => {
+    const at = entry.lastIndexOf(":")
+    const limit = Number(entry.slice(at + 1))
+    return at > 0 && Number.isInteger(limit) && limit > 0
+      ? [[groupKey(entry.slice(0, at)), limit] as const]
+      : []
+  })
+  if (limits.length) state.limits = Object.fromEntries(limits)
+  const columnOrder = list(get("order")).map(groupKey)
+  if (columnOrder.length) state.columnOrder = columnOrder
+  const hidden = list(get("hidden")).map(groupKey)
+  if (hidden.length) state.hidden = hidden
+  const cardFields = list(get("card")).filter((k) => k in fields)
+  if (cardFields.length) state.cardFields = cardFields
   const slice = known(get("slice"), fields)
   if (slice) {
     state.slice = slice
@@ -230,6 +252,15 @@ export function serializeState(state: ViewState): URLSearchParams {
   set("group", state.group)
   set("closed", state.closed?.map(groupParam).join(","))
   set("columns", state.columns)
+  set(
+    "limits",
+    Object.entries(state.limits ?? {})
+      .map(([key, limit]) => `${groupParam(key)}:${limit}`)
+      .join(","),
+  )
+  set("order", state.columnOrder?.map(groupParam).join(","))
+  set("hidden", state.hidden?.map(groupParam).join(","))
+  set("card", state.cardFields?.join(","))
   set("slice", state.slice)
   // An empty value is a value: the items without one.
   if (state.slice && state.sliceValue !== undefined) p.set("sliceValue", state.sliceValue)
@@ -264,6 +295,10 @@ export const STATE_KEYS = [
   "group",
   "closed",
   "columns",
+  "limits",
+  "order",
+  "hidden",
+  "card",
   "slice",
   "sliceValue",
   "agg",

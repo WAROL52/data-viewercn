@@ -58,6 +58,26 @@ export function nextSort(sort: SortRule[], field: string): SortRule[] {
   return current.dir === "asc" ? [{ field, dir: "desc" }] : []
 }
 
+/** How the items of a group spread over the first other choice field, when there is one. */
+export function groupSpread(
+  items: Item[],
+  fields: Fields,
+  group: string,
+): { field: string; shares: GroupShare[] } | undefined {
+  const field = Object.keys(fields).find((k) => k !== group && fields[k]?.type === "select")
+  if (field === undefined) return undefined
+  const shares = groupItems(items, fields, field, { op: "count" }).map((share) => {
+    const color = fields[field]?.options?.find((o) => o.value === share.key)?.color
+    return {
+      value: share.key,
+      label: share.label,
+      ...(color ? { color } : {}),
+      count: share.items.length,
+    }
+  })
+  return { field, shares }
+}
+
 export function buildTable(result: ViewResult, fields: Fields, state: ViewState): Table {
   const keys = state.fields ?? Object.keys(fields)
   const columns = keys.map((key) => ({
@@ -66,22 +86,10 @@ export function buildTable(result: ViewResult, fields: Fields, state: ViewState)
     sort: state.sort[0]?.field === key ? (state.sort[0].dir as "asc" | "desc") : ("none" as const),
   }))
   const asRow = (item: Item): TableItemRow => ({ kind: "item", id: String(item.id), item })
-  const by = Object.keys(fields).find(
-    (key) => key !== state.group && fields[key]?.type === "select",
-  )
-  const shares = (list: Item[], field: string): GroupShare[] =>
-    groupItems(list, fields, field, { op: "count" }).map((share) => {
-      const color = fields[field]?.options?.find((o) => o.value === share.key)?.color
-      return {
-        value: share.key,
-        label: share.label,
-        ...(color ? { color } : {}),
-        count: share.items.length,
-      }
-    })
   const rows: TableRow[] = result.groups
     ? result.groups.flatMap((g) => {
         const closed = state.closed?.includes(g.key) ?? false
+        const spread = groupSpread(g.items, fields, state.group as string)
         const header: TableGroupRow = {
           kind: "group",
           key: g.key,
@@ -89,7 +97,7 @@ export function buildTable(result: ViewResult, fields: Fields, state: ViewState)
           count: g.items.length,
           aggregate: g.aggregate,
           closed,
-          ...(by === undefined ? {} : { spread: { field: by, shares: shares(g.items, by) } }),
+          ...(spread === undefined ? {} : { spread }),
         }
         return closed ? [header] : [header, ...g.items.map(asRow)]
       })

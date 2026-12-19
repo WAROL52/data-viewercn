@@ -2,7 +2,6 @@
 
 /** The menu of a column header, as GitHub Projects has it. */
 
-import { createMenuController } from "@ui-sdk/react/menu"
 import {
   ArrowDownNarrowWideIcon,
   ArrowLeftIcon,
@@ -19,7 +18,7 @@ import {
   TableColumnsSplitIcon,
   XIcon,
 } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -35,22 +34,8 @@ import { sliceValues } from "../model/engine.ts"
 import { titleField } from "../model/fields.ts"
 import { filterValues, setFilterValues } from "../model/query.ts"
 import { type ColumnMove, moveColumn } from "../model/table.ts"
+import type { MenuController } from "./use-menus.ts"
 import { useViewer } from "./viewer.tsx"
-
-type ColumnMenuController = ReturnType<typeof createMenuController<string>>
-
-/**
- * Where a button and its menu meet. One per column header and one per row: a menu opened from code
- * takes the first trigger of its controller for its own.
- */
-export function useMenus(): (key: string) => ColumnMenuController {
-  const [menus] = useState(() => new Map<string, ColumnMenuController>())
-  return (key) => {
-    const menu = menus.get(key) ?? createMenuController<string>()
-    menus.set(key, menu)
-    return menu
-  }
-}
 
 const MOVES: [ColumnMove, LucideIcon][] = [
   ["left", ArrowLeftIcon],
@@ -64,7 +49,7 @@ export function ColumnMenu({
   controller,
 }: {
   column: string
-  controller: ColumnMenuController
+  controller: MenuController
 }): ReactNode {
   return (
     <DropdownMenu controller={controller}>

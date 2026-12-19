@@ -189,3 +189,25 @@ test("the table's separators are part of the view, rows by default", () => {
   assert.equal(serializeState({ ...defaultState(), lines: "columns" }).get("lines"), "columns")
   assert.equal(serializeState(defaultState()).has("lines"), false)
 })
+
+test("the board's limits, hidden columns and card fields are part of the view", () => {
+  const fields = { title: { type: "text" }, points: { type: "number" } } as const
+  const state = parseState(
+    new URLSearchParams("limits=todo:3,a%3Ab:2,bad,no:0&hidden=done,%&card=points,nope"),
+    fields,
+  )
+  assert.deepEqual(state.limits, { todo: 3, "a:b": 2 })
+  assert.deepEqual(state.hidden, ["done", ""])
+  assert.deepEqual(state.cardFields, ["points"])
+  const out = serializeState(state)
+  assert.equal(out.get("limits"), "todo:3,a:b:2")
+  assert.equal(out.get("hidden"), "done,%")
+  assert.equal(out.get("card"), "points")
+})
+
+test("the board's column order is part of the view", () => {
+  const fields = { title: { type: "text" } } as const
+  const state = parseState(new URLSearchParams("order=done,%,todo"), fields)
+  assert.deepEqual(state.columnOrder, ["done", "", "todo"])
+  assert.equal(serializeState(state).get("order"), "done,%,todo")
+})

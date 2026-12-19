@@ -6,9 +6,11 @@
 import {
   type ChangeDetails,
   createChange,
+  createReorder,
   createRovingFocus,
   createTransfer,
   definePrimitive,
+  type ReorderDraft,
   selects,
   spatialMove,
   type TransferDraft,
@@ -16,6 +18,12 @@ import {
   type TransferMessage,
   transferMessage,
 } from "@ui-sdk/core"
+
+const onControl = (event: Event): boolean =>
+  (event.target as Element).closest("[data-no-drag]") !== null
+
+const inMenuButton = (event: Event): boolean =>
+  (event.target as Element).closest("[data-card-menu]") !== null
 
 /** Why the cards changed list. */
 export type BoardChangeReason = "drag" | "move-key" | "imperative"
@@ -39,8 +47,23 @@ export interface BoardOptions {
   defaultLists?: TransferLists
   /** Runs when a card wants to change list. `details.cancel()` refuses it. */
   onListsChange?: (lists: TransferLists, details: BoardChangeDetails) => void
+  /** The column keys in order. Pass them to control the order. */
+  columns?: string[]
+  /** The order of the columns at first, when uncontrolled. */
+  defaultColumns?: string[]
+  /** Runs when a column wants to move. `details.cancel()` refuses it. */
+  onColumnsChange?: (columns: string[], details: ColumnChangeDetails) => void
+  /**
+   * Runs each change to the column order while one is carried; call `commit` before returning. In
+   * React, pass it to `flushSync`, so a dragged column is placed against the new layout.
+   */
+  columnStep?: (commit: () => void) => void
+  /** What each column is called, by key. */
+  columnLabels?: Record<string, string>
   /** Runs when a card is pressed or Enter is pressed on it while it is not picked up. */
   onOpen?: (id: string) => void
+  /** Runs on Shift+F10 or the context menu key, to show what can be done with a card. */
+  onMenu?: (id: string, details: { event: Event }) => void
   /** The lists in the order Left and Right go through them. */
   order?: string[]
   /** What each card is called, by id. */
@@ -55,7 +78,13 @@ export interface BoardOptions {
   readOnly?: boolean
 }
 
+/** Why the columns changed order. */
+export type ColumnChangeDetails = ChangeDetails<BoardChangeReason>
+
 type BoardState = {
+  columns: string[]
+  movingColumn: ReorderDraft | null
+  columnLabels: Record<string, string>
   lists: TransferLists
   focused: string | null
   moving: TransferDraft | null
@@ -63,6 +92,8 @@ type BoardState = {
   listLabels: Record<string, string>
   label: string | undefined
   readOnly: boolean
+  /** Whether cards have a menu. */
+  menus: boolean
 }
 
 /**
@@ -77,7 +108,13 @@ export const board = definePrimitive({
     lists: "value",
     defaultLists: "value",
     onListsChange: "callback",
+    columns: "value",
+    defaultColumns: "value",
+    onColumnsChange: "callback",
+    columnLabels: "value",
+    columnStep: "callback",
     onOpen: "callback",
+    onMenu: "callback",
     order: "value",
     labels: "value",
     listLabels: "value",
@@ -85,8 +122,11 @@ export const board = definePrimitive({
     message: "value",
     readOnly: "boolean",
   },
-  controlled: ["lists"],
+  controlled: ["lists", "columns"],
   state: (options: BoardOptions): BoardState => ({
+    columns: options.columns ?? options.defaultColumns ?? [],
+    movingColumn: null,
+    columnLabels: options.columnLabels ?? {},
     lists: options.lists ?? options.defaultLists ?? {},
     focused: null,
     moving: null,
@@ -94,13 +134,17 @@ export const board = definePrimitive({
     listLabels: options.listLabels ?? {},
     label: options.label,
     readOnly: options.readOnly ?? false,
+    menus: options.onMenu !== undefined,
   }),
   sync: (options) => ({
     ...(options.lists === undefined ? {} : { lists: options.lists }),
+    ...(options.columns === undefined ? {} : { columns: options.columns }),
+    columnLabels: options.columnLabels ?? {},
     labels: options.labels ?? {},
     listLabels: options.listLabels ?? {},
     label: options.label,
     readOnly: options.readOnly ?? false,
+    menus: options.onMenu !== undefined,
   }),
   api: (context) => {
     const change = createChange(context)
@@ -121,17 +165,62 @@ export const board = definePrimitive({
       message: (m) => (context.options().message ?? transferMessage)(m),
       createAutoScroll: false,
     })
+    const reorder = createReorder<BoardState>(context, {
+      slot: "column",
+      key: "columns",
+      draft: "movingColumn",
+      orientation: () => "horizontal",
+      step: (commit) => {
+        const { columnStep } = context.options()
+        if (columnStep) columnStep(commit)
+        else commit()
+      },
+      set: (value, details) => change("columns", value, details),
+      label: (key) => context.store.get().columnLabels[key],
+    })
     return {
       roving,
       transfer,
+      reorder,
+      /** Puts a column at a place, counting from 0, as a menu or an agent does. */
+      moveColumn: (key: string, index: number): boolean => reorder.move(key, index),
       /** Moves a card to a list at once, for a menu or an agent. */
       move: (id: string, list: string, index = 0): boolean => transfer.move(id, list, index),
       /** Opens a card. */
       open: (id: string): void => context.options().onOpen?.(id),
+      /** Shows the menu of a card, if the board has one. */
+      menu: (id: string, details: { event: Event }): boolean => {
+        const { onMenu } = context.options()
+        onMenu?.(id, details)
+        return onMenu !== undefined
+      },
     }
   },
   slots: (slot) => ({
-    root: slot({ role: "group", attrs: (state) => ({ "aria-label": state.label }) }),
+    root: slot<object, { order: string[] }>({
+      role: "group",
+      // The order to show, which follows a column while it is carried.
+      state: (state, { api }) => ({ order: api.reorder.order(state) }),
+      attrs: (state) => ({ "aria-label": state.label }),
+    }),
+    // The head of a column, which carries it to another place.
+    column: slot<{ value: string }>({
+      role: "group",
+      props: { value: "string" },
+      attrs: (state, { key, api }) => ({
+        "aria-label": state.columnLabels[key] ?? key,
+        tabindex: "0",
+        "data-dragging": api.reorder.dragging(state, key) ? "" : undefined,
+      }),
+      on: {
+        // A control on the head, marked data-no-drag, keeps its keys and its presses.
+        keydown: (event, { el, api, key }) =>
+          event.target === el && api.reorder.keydown(event, key),
+        pointerdown: (event, { api, key }) =>
+          !onControl(event) && api.reorder.pointerdown(event, key),
+      },
+      bind: (el, part) => part.api.reorder.bind(el, part),
+    }),
     list: slot<{ value: string }>({
       role: "listbox",
       keys: { none: "The cards handle them." },
@@ -149,14 +238,23 @@ export const board = definePrimitive({
       selects: selects({ focused: ({ key }) => [key, null] }),
       attrs: (state, part) => ({
         "aria-selected": String(part.api.transfer.moving(state, part.key)),
+        "aria-keyshortcuts": state.menus ? "Shift+F10" : undefined,
         "aria-label": state.labels[part.key],
         tabindex: part.api.roving.tabIndex(state, part),
         "data-dragging": part.api.transfer.dragging(state, part.key) ? "" : undefined,
         style: "touch-action:none;user-select:none",
       }),
-      press: ({ api, key }) => api.open(key),
+      // The card's own button, marked data-card-menu, is not a press on the card.
+      press: ({ api, key }, event) => {
+        if (!inMenuButton(event as Event)) api.open(key)
+      },
       on: {
         keydown: (event, { el, api, key, store }) => {
+          if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+            if (!api.menu(key, { event })) return false
+            event.preventDefault()
+            return true
+          }
           // Enter opens, unless the card is picked up and Enter drops it. Space picks it up.
           if (event.key === "Enter" && !store.get().moving) {
             event.preventDefault()
@@ -165,7 +263,8 @@ export const board = definePrimitive({
           }
           return api.transfer.keydown(event, key) || api.roving.keydown(event, el as HTMLElement)
         },
-        pointerdown: (event, { api, key }) => api.transfer.pointerdown(event, key),
+        pointerdown: (event, { api, key }) =>
+          !inMenuButton(event) && api.transfer.pointerdown(event, key),
       },
       bind: (el, part) => {
         const cleanups = [part.api.roving.bind(el, part), part.api.transfer.bindItem(el, part.key)]
@@ -175,5 +274,5 @@ export const board = definePrimitive({
       },
     }),
   }),
-  agent: { actions: ["move", "open"] },
+  agent: { actions: ["move", "open", "moveColumn"] },
 })
