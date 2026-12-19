@@ -122,7 +122,8 @@ const checks = {
   "table: a cell is edited from the keyboard, and the grid is one tab stop": async () => {
     await open("/hybrid")
     browser("focus", "[data-slot=table-cell]")
-    press("Enter", "Control+a")
+    // Enter opens the item from its title: F2 renames it in place.
+    press("F2", "Control+a")
     browser("keyboard", "type", "Signin")
     press("Enter")
     await becomes(

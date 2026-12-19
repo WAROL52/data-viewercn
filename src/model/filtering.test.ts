@@ -3,7 +3,16 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 import { field } from "./fields.ts"
-import { matchQuery, parseQuery, toggleFilter, tokenizeQuery } from "./query.ts"
+import {
+  filterValues,
+  matchQuery,
+  parseQuery,
+  setFilterValues,
+  toggleFilter,
+  tokenizeQuery,
+} from "./query.ts"
+import { defaultState, parseState, serializeState } from "./state.ts"
+import { viewParams } from "./store.ts"
 
 const fields = {
   title: field.text({ label: "Title" }),
@@ -171,4 +180,22 @@ test("what is missing matches nothing", () => {
   assert.equal(match("done:maybe"), false)
   assert.equal(match("assignee:@me"), false)
   assert.equal(matchQuery(parseQuery("title:@me"), { id: 1, title: "@me" }, bare), true)
+})
+
+test("the values chosen for a field are one qualifier, read back and replaced", () => {
+  const q = 'login status:"In progress",Done -status:Todo points:3'
+  assert.deepEqual(filterValues(q, "status"), ["In progress", "Done"])
+  assert.equal(setFilterValues(q, "status", ["Todo"]), "login -status:Todo points:3 status:Todo")
+  assert.equal(setFilterValues(q, "status", []), "login -status:Todo points:3")
+  assert.equal(setFilterValues("", "status", ["In progress", "Done"]), 'status:"In progress",Done')
+  assert.deepEqual(filterValues("status:>Todo", "status"), [])
+  assert.equal(setFilterValues("a OR b", "status", []), "a OR b")
+})
+
+test("closed groups are in the URL, whatever their keys hold", () => {
+  const fields = { tag: field.text({ label: "Tag" }) }
+  const state = { ...defaultState(), group: "tag", closed: ["", "a,b", "50%"] }
+  assert.deepEqual(parseState(serializeState(state), fields).closed, ["", "a,b", "50%"])
+  assert.equal(parseState(new URLSearchParams(), fields).closed, undefined)
+  assert.equal(viewParams(state), viewParams({ ...state, closed: undefined }))
 })

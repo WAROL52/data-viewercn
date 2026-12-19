@@ -29,6 +29,8 @@ export interface ViewerContextValue {
   items: Item[]
   /** Who `@me` is in a filter. */
   me?: string | undefined
+  /** What the app adds to the menu of an item. */
+  itemActions?: ((item: Item) => ReactNode) | undefined
   /** The open saved view, which `ViewTabs` publishes for the filter line and the View menu. */
   openView: OpenView | undefined
   setOpenView: (view: OpenView | undefined) => void
@@ -76,6 +78,11 @@ export interface DataViewerProps extends Omit<PartProps<"section">, "children" |
   today?: string
   /** Who `@me` is in a filter. */
   me?: string
+  /**
+   * What can be done with an item, as `DropdownMenuItem`s for its menu (the last column of the
+   * table). The menu always offers to open the item.
+   */
+  itemActions?: (item: Item) => ReactNode
   children?: ReactNode
 }
 
@@ -91,6 +98,7 @@ export function DataViewer({
   t,
   today,
   me,
+  itemActions,
   children,
   ...props
 }: DataViewerProps): ReactNode {
@@ -126,6 +134,7 @@ export function DataViewer({
       editable: onItemChange !== undefined,
       items,
       me,
+      itemActions,
       openView,
       setOpenView,
     }),
@@ -141,6 +150,7 @@ export function DataViewer({
       onItemChange,
       items,
       me,
+      itemActions,
       openView,
     ],
   )

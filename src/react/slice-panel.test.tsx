@@ -13,6 +13,7 @@ const fields = {
   status: field.select([{ value: "todo", label: "To do", color: "red" }, { value: "done" }], {
     label: "Status",
   }),
+  points: field.number({ label: "Points" }),
 }
 const items = [
   { id: 1, title: "Login", status: "todo" },
@@ -70,4 +71,14 @@ test("an agent presses a value", async () => {
     await userEvent.setup().click(value(/done/))
   })
   expect(adapter.read().get("sliceValue")).toBe("done")
+})
+
+test("the menu at the top changes the field", async () => {
+  const adapter = show("slice=status&sliceValue=todo")
+  const user = userEvent.setup()
+  await user.click(screen.getByRole("button", { name: "Slice by: Status" }))
+  expect(screen.queryByRole("menuitemradio", { name: "Title" }) === null).toBe(true)
+  await user.click(await screen.findByRole("menuitemradio", { name: "Points" }))
+  expect(adapter.read().get("slice")).toBe("points")
+  expect(adapter.read().has("sliceValue")).toBe(false)
 })

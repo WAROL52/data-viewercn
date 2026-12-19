@@ -3,7 +3,15 @@ import { test } from "vitest"
 import { runView } from "./engine.ts"
 import { field } from "./fields.ts"
 import { defaultState } from "./state.ts"
-import { buildTable, cellText, formatAggregate, isEditable, nextSort, parseCell } from "./table.ts"
+import {
+  buildTable,
+  cellText,
+  formatAggregate,
+  isEditable,
+  moveColumn,
+  nextSort,
+  parseCell,
+} from "./table.ts"
 
 const fields = {
   title: field.text({ label: "Title" }),
@@ -66,6 +74,7 @@ test("rows are items, or group headers followed by their items", () => {
     label: "To do",
     count: 1,
     aggregate: 3,
+    closed: false,
   })
   assert.equal((grouped.rows[1] as { id: string }).id, "1")
 })
@@ -115,4 +124,26 @@ test("typed text becomes a value, or an error to show", () => {
   })
   assert.deepEqual(parseCell(fields.ok, "Yes"), { ok: true, value: true })
   assert.deepEqual(parseCell(fields.ok, "no"), { ok: true, value: false })
+})
+
+test("a column moves among the others, the title staying first", () => {
+  const keys = ["title", "a", "b", "c"]
+  assert.deepEqual(moveColumn(keys, "b", "left", "title"), ["title", "b", "a", "c"])
+  assert.deepEqual(moveColumn(keys, "b", "right", "title"), ["title", "a", "c", "b"])
+  assert.deepEqual(moveColumn(keys, "c", "start", "title"), ["title", "c", "a", "b"])
+  assert.deepEqual(moveColumn(keys, "a", "end", "title"), ["title", "b", "c", "a"])
+  assert.deepEqual(moveColumn(keys, "a", "left", "title"), keys)
+  assert.deepEqual(moveColumn(keys, "title", "right", "title"), keys)
+  assert.deepEqual(moveColumn(["a", "b"], "b", "left"), ["b", "a"])
+})
+
+test("a closed group keeps its header alone, and each group says what it holds", () => {
+  const state = { ...defaultState(), group: "status" }
+  const open = buildTable(runView(items, fields, state), fields, state)
+  const [first] = open.rows
+  assert.ok(first?.kind === "group")
+  const closedState = { ...state, closed: [first.key] }
+  const shut = buildTable(runView(items, fields, closedState), fields, closedState)
+  assert.equal(shut.rows.length, open.rows.length - first.count)
+  assert.ok(shut.rows[0]?.kind === "group" && shut.rows[0].closed && !first.closed)
 })

@@ -1,5 +1,5 @@
 /** Table model (Q14): columns, rows with group headers, the sort cycle and cell text and input. */
-import type { ViewResult } from "./engine.ts"
+import { groupItems, type ViewResult } from "./engine.ts"
 import {
   type FieldDef,
   type Fields,
@@ -25,6 +25,17 @@ export interface TableGroupRow {
   label: string
   count: number
   aggregate: number | string | null
+  closed: boolean
+  /** How the items spread over the first other choice field, when there is one. */
+  spread?: { field: string; shares: GroupShare[] }
+}
+
+export interface GroupShare {
+  /** "" is the share of items with no value. */
+  value: string
+  label: string
+  color?: string
+  count: number
 }
 
 export interface TableItemRow {
@@ -55,17 +66,33 @@ export function buildTable(result: ViewResult, fields: Fields, state: ViewState)
     sort: state.sort[0]?.field === key ? (state.sort[0].dir as "asc" | "desc") : ("none" as const),
   }))
   const asRow = (item: Item): TableItemRow => ({ kind: "item", id: String(item.id), item })
+  const by = Object.keys(fields).find(
+    (key) => key !== state.group && fields[key]?.type === "select",
+  )
+  const shares = (list: Item[], field: string): GroupShare[] =>
+    groupItems(list, fields, field, { op: "count" }).map((share) => {
+      const color = fields[field]?.options?.find((o) => o.value === share.key)?.color
+      return {
+        value: share.key,
+        label: share.label,
+        ...(color ? { color } : {}),
+        count: share.items.length,
+      }
+    })
   const rows: TableRow[] = result.groups
-    ? result.groups.flatMap((g) => [
-        {
-          kind: "group" as const,
+    ? result.groups.flatMap((g) => {
+        const closed = state.closed?.includes(g.key) ?? false
+        const header: TableGroupRow = {
+          kind: "group",
           key: g.key,
           label: g.label,
           count: g.items.length,
           aggregate: g.aggregate,
-        },
-        ...g.items.map(asRow),
-      ])
+          closed,
+          ...(by === undefined ? {} : { spread: { field: by, shares: shares(g.items, by) } }),
+        }
+        return closed ? [header] : [header, ...g.items.map(asRow)]
+      })
     : result.items.map(asRow)
   return { columns, rows }
 }
@@ -124,4 +151,18 @@ export function parseCell(def: FieldDef, text: string): CellInput {
   if (def.type === "boolean")
     return { ok: true, value: ["true", "1", "yes", "oui", "✓"].includes(raw.toLowerCase()) }
   return { ok: true, value: raw }
+}
+
+export type ColumnMove = "left" | "right" | "start" | "end"
+
+/** The columns with one moved. `pinned`, the titles, stays first and neither moves nor is passed. */
+export function moveColumn(keys: string[], key: string, to: ColumnMove, pinned?: string): string[] {
+  if (key === pinned) return keys
+  const free = keys.filter((k) => k !== pinned)
+  const from = free.indexOf(key)
+  const at = { left: from - 1, right: from + 1, start: 0, end: free.length - 1 }[to]
+  if (at < 0 || at >= free.length) return keys
+  free.splice(from, 1)
+  free.splice(at, 0, key)
+  return pinned !== undefined && keys.includes(pinned) ? [pinned, ...free] : free
 }

@@ -12,6 +12,7 @@ import {
   ChevronDownIcon,
   Columns3Icon,
   CopyIcon,
+  Grid3x3Icon,
   ListIcon,
   ListOrderedIcon,
   type LucideIcon,
@@ -40,8 +41,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { fieldLabel } from "../model/fields.ts"
-import { LAYOUTS, ZOOMS } from "../model/state.ts"
+import { fieldLabel, titleField } from "../model/fields.ts"
+import { LAYOUTS, TABLE_LINES, ZOOMS } from "../model/state.ts"
 import { SearchBox } from "./filter-box.tsx"
 import { LAYOUT_ICONS } from "./layout-icons.ts"
 import { type OpenView, useViewer } from "./viewer.tsx"
@@ -126,10 +127,11 @@ function FieldsRow(): ReactNode {
   const { fields, state, api, t } = useViewer()
   const all = Object.keys(fields)
   const shown = state.fields ?? all
-  const title = all.find((key) => fields[key]?.type === "text")
+  const title = titleField(fields)
   const show = (key: string, on: boolean): void => {
-    const next = all.filter((k) => (k === key ? on : shown.includes(k)))
-    void api.setFields(next.length === all.length ? [] : next)
+    // The columns keep the order they were given; one shown again comes last.
+    const next = on ? [...shown, key] : shown.filter((k) => k !== key)
+    void api.setFields(next.join() === all.join() ? [] : next)
   }
   return (
     <Row
@@ -167,6 +169,13 @@ export function ViewOptions(): ReactNode {
       .filter(([, def]) => !type || def.type === type)
       .map(([value, def]) => ({ value, label: fieldLabel(value, def) })),
   ]
+  /** For grouping and slicing, which titles are not for. */
+  const byValue = (off: string): Choice[] => [
+    ...choices()
+      .slice(1)
+      .filter((c) => c.value !== titleField(fields)),
+    { value: "", label: off },
+  ]
   const sort = state.sort[0]
   const sortLabel = sort ? fieldLabel(sort.field, fields[sort.field]) : none.label
   const SortIcon = sort?.dir === "desc" ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon
@@ -200,7 +209,19 @@ export function ViewOptions(): ReactNode {
           })}
         </DropdownMenuRadioGroup>
         <DropdownMenuGroup className="mt-3">
-          {state.layout === "table" ? <FieldsRow /> : null}
+          {state.layout === "table" ? (
+            <>
+              <FieldsRow />
+              <Choose
+                icon={Grid3x3Icon}
+                name="lines"
+                label={t("toolbar.lines")}
+                value={state.lines ?? "rows"}
+                choices={TABLE_LINES.map((lines) => ({ value: lines, label: t(`lines.${lines}`) }))}
+                onChange={(lines) => void api.setLines(lines)}
+              />
+            </>
+          ) : null}
           {state.layout === "board" ? (
             <Choose
               icon={Columns3Icon}
@@ -216,7 +237,7 @@ export function ViewOptions(): ReactNode {
             name="group"
             label={t("toolbar.group")}
             value={state.group ?? ""}
-            choices={choices()}
+            choices={byValue(t("toolbar.noGrouping"))}
             onChange={(field) => void api.setGroup(field)}
           />
           <Row
@@ -240,11 +261,13 @@ export function ViewOptions(): ReactNode {
               value={sort?.field ?? ""}
               onValueChange={(field) => void api.setSort(String(field), sort?.dir)}
             >
-              {choices().map((choice) => (
-                <DropdownMenuRadioItem key={choice.value} value={choice.value}>
-                  {choice.label}
-                </DropdownMenuRadioItem>
-              ))}
+              {[...choices().slice(1), { value: "", label: t("toolbar.noSorting") }].map(
+                (choice) => (
+                  <DropdownMenuRadioItem key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </DropdownMenuRadioItem>
+                ),
+              )}
             </DropdownMenuRadioGroup>
             {sort ? (
               <>
@@ -273,7 +296,7 @@ export function ViewOptions(): ReactNode {
             name="slice"
             label={t("toolbar.slice")}
             value={state.slice ?? ""}
-            choices={choices()}
+            choices={byValue(t("toolbar.noSlicing"))}
             onChange={(field) => void api.setSlice(field)}
           />
           {state.layout === "roadmap" ? (

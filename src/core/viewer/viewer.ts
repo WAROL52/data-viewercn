@@ -8,6 +8,8 @@ import {
   defaultState,
   LAYOUTS,
   type Layout,
+  TABLE_LINES,
+  type TableLines,
   type ViewState,
   ZOOMS,
   type Zoom,
@@ -20,6 +22,7 @@ export type ViewerChangeReason =
   | "query-submit"
   | "sort-press"
   | "zoom-press"
+  | "lines-press"
   | "group-change"
   | "columns-change"
   | "query-input"
@@ -114,11 +117,24 @@ export const viewer = definePrimitive({
       setZoom: (zoom: string, options: Reasoned = {}): boolean =>
         ZOOMS.includes(zoom as Zoom) &&
         update((v) => ({ ...v, zoom: zoom as Zoom }), "zoom-press")(options),
+      /** Draws the table's separators between rows, columns or both. Anything else is refused. */
+      setLines: (lines: string, options: Reasoned = {}): boolean =>
+        TABLE_LINES.includes(lines as TableLines) &&
+        update((v) => {
+          const { lines: _, ...rest } = v
+          return lines === "rows" ? rest : { ...rest, lines: lines as TableLines }
+        }, "lines-press")(options),
       /** Groups by a field, or by none with an empty string. */
       setGroup: (field: string, options: Reasoned = {}): boolean =>
         update((v) => {
-          const { group: _, ...rest } = v
+          const { group: _, closed: _c, ...rest } = v
           return field ? { ...rest, group: field } : rest
+        }, "group-change")(options),
+      /** Closes these groups and opens the others. */
+      setClosed: (keys: string[], options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { closed: _, ...rest } = v
+          return keys.length > 0 ? { ...rest, closed: keys } : rest
         }, "group-change")(options),
       /** Chooses the board's columns, or their default with an empty string. */
       setColumns: (field: string, options: Reasoned = {}): boolean =>
@@ -169,7 +185,9 @@ export const viewer = definePrimitive({
       "sortBy",
       "setSort",
       "setZoom",
+      "setLines",
       "setGroup",
+      "setClosed",
       "setColumns",
       "setFields",
       "setSum",

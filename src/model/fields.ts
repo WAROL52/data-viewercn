@@ -97,6 +97,10 @@ export function compareValues(def: FieldDef | undefined, a: string, b: string): 
 }
 
 /** The text that names an item: its first text field with a value, else its id. */
+/** The field that names the items: the first text one. It is neither grouped, sliced nor hidden. */
+export const titleField = (fields: Fields): string | undefined =>
+  Object.keys(fields).find((key) => fields[key]?.type === "text")
+
 export function itemTitle(item: Item, fields: Fields): string {
   for (const [key, def] of Object.entries(fields)) {
     const value = item[key]

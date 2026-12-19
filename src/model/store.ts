@@ -141,7 +141,8 @@ export function createStorageViewStore(
 
 /** What a saved view stores of a state: everything but which view and which item are open. */
 export function viewParams(state: ViewState): string {
-  const { view: _view, item: _item, ...rest } = state
+  // Closed groups are how one is reading the view, not what the view is.
+  const { view: _view, item: _item, closed: _closed, ...rest } = state
   return serializeState(rest).toString()
 }
 

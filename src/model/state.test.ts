@@ -181,3 +181,11 @@ test("a slice on no value survives the URL", () => {
   const sliced = { ...defaultState(), slice: "title", sliceValue: "" }
   assert.equal(parseState(serializeState(sliced), fields).sliceValue, "")
 })
+
+test("the table's separators are part of the view, rows by default", () => {
+  const fields = { title: { type: "text" } } as const
+  assert.equal(parseState(new URLSearchParams("lines=cells"), fields).lines, "cells")
+  assert.equal(parseState(new URLSearchParams("lines=nope"), fields).lines, undefined)
+  assert.equal(serializeState({ ...defaultState(), lines: "columns" }).get("lines"), "columns")
+  assert.equal(serializeState(defaultState()).has("lines"), false)
+})

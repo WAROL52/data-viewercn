@@ -41,7 +41,11 @@ const layout = (name, description, extra = [], dependsOn = []) => {
   return {
     name: `data-viewercn-${name}`,
     description,
-    dependencies: [sdkCore, sdkReact, ...(name === "dashboard" ? ["lucide-react"] : [])],
+    dependencies: [
+      sdkCore,
+      sdkReact,
+      ...(["dashboard", "table"].includes(name) ? ["lucide-react"] : []),
+    ],
     registryDependencies: [
       `${prefix}data-viewercn-react`,
       ...dependsOn.map((d) => `${prefix}${d}`),
@@ -100,7 +104,8 @@ const items = [
   },
   layout(
     "table",
-    "Table layout: a ui-sdk grid with sortable headers, groups and cells edited in place.",
+    "Table layout: a ui-sdk grid with sortable headers, column menus, groups and cells edited in place.",
+    [react("column-menu.tsx"), react("row-menu.tsx"), react("use-table-rows.ts")],
   ),
   layout("board", "Board layout: lanes of columns of cards moved between lists."),
   layout("roadmap", "Roadmap layout: bars on a time scale, moved and resized."),

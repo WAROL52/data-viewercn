@@ -2,12 +2,19 @@
 
 /** The side panel of "Slice by" (Q15): the values of one field, with how many items hold each. */
 
-import { XIcon } from "lucide-react"
+import { ChevronDownIcon, XIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { sliceValues } from "../model/engine.ts"
-import { fieldLabel } from "../model/fields.ts"
+import { fieldLabel, titleField } from "../model/fields.ts"
 import { useViewer } from "./viewer.tsx"
 
 /** A toggle needs a value even for the items without one. */
@@ -22,7 +29,30 @@ export function SlicePanel(): ReactNode {
   return (
     <aside data-slot="dv-slice" className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 ps-2.5">
-        <span className="truncate text-sm font-semibold">{label}</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`${t("toolbar.row", { label: t("toolbar.slice") })} ${label}`}
+            render={<Button variant="ghost" size="sm" className="-ms-2.5 min-w-0 font-semibold" />}
+          >
+            <span className="truncate">{label}</span>
+            <ChevronDownIcon aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuRadioGroup
+              name="slice"
+              value={key}
+              onValueChange={(next) => api.setSlice(String(next))}
+            >
+              {Object.keys(fields)
+                .filter((name) => name !== titleField(fields))
+                .map((name) => (
+                  <DropdownMenuRadioItem key={name} value={name}>
+                    {fieldLabel(name, fields[name])}
+                  </DropdownMenuRadioItem>
+                ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           variant="ghost"
           size="icon-sm"

@@ -31,10 +31,18 @@
      holds: on a narrow screen the table scrolls, and the first column, the titles, stays. */
   [data-slot="table"] {
     display: grid;
-    grid-template-columns: repeat(var(--dv-cols), auto);
-    overflow-x: auto;
+    grid-template-columns: var(--dv-template);
+    grid-auto-rows: max-content;
+    align-content: start;
+    /* Until the table has measured the height left in the window. */
+    height: 70dvh;
+    overflow: auto;
+    /* A cell focused by keyboard is not left under the header row. */
+    --dv-head-height: 2.375rem;
+    scroll-padding-block-start: var(--dv-head-height);
     /* Scrolling to a focused cell leaves room for the titles pinned in front of it. */
-    scroll-padding-inline-start: 45%;
+    scroll-padding-inline-start: 40%;
+    scroll-padding-inline-end: 3.5rem;
     container-type: inline-size;
     border: 1px solid var(--border);
   }
@@ -46,33 +54,110 @@
     border-bottom: 1px solid var(--border);
   }
 
-  [data-slot="table"] [role="row"] > :first-child {
+  [data-slot="table"] [role="row"]:not(.dv-group) > :first-child {
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
     min-width: min(9rem, 40cqi);
-    max-width: 45cqi;
+    max-width: 40cqi;
     overflow-wrap: anywhere;
     background: var(--background);
     border-inline-end: 1px solid var(--border);
   }
 
+  /* The actions stay at the other end. */
+  [data-slot="table"] [role="row"]:not(.dv-group) > :last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-block: 2px;
+    background: var(--background);
+    border-inline-start: 1px solid var(--border);
+  }
+
+  /* Separators between columns, between rows, or both, as the view asks. */
+  [data-slot="table"]:is([data-lines="columns"], [data-lines="cells"])
+    [role="row"]:not(.dv-group)
+    > * {
+    border-inline-end: 1px solid var(--border);
+  }
+
+  [data-slot="table"][data-lines="columns"] [role="row"]:not(.dv-group, .dv-head) {
+    border-bottom-color: transparent;
+  }
+
+  /* The pinned actions already have their line on the other side. */
+  [data-slot="table"] [role="row"]:not(.dv-group) > :last-child {
+    border-inline-end: 0;
+  }
+
+  /* Both scrollbars, in the theme's colors. Firefox takes the standard properties; the others the
+     parts, which the standard properties would switch off. */
+  @supports not selector(::-webkit-scrollbar) {
+    [data-slot="table"] {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--muted-foreground) 70%, transparent)
+        var(--background);
+    }
+  }
+
+  [data-slot="table"]::-webkit-scrollbar {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  [data-slot="table"]::-webkit-scrollbar-track,
+  [data-slot="table"]::-webkit-scrollbar-corner {
+    background: var(--background);
+  }
+
+  [data-slot="table"]::-webkit-scrollbar-thumb {
+    min-height: 2rem;
+    min-width: 2rem;
+    background: color-mix(in oklab, var(--muted-foreground) 70%, var(--background));
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  [data-slot="table"]::-webkit-scrollbar-thumb:hover,
+  [data-slot="table"]::-webkit-scrollbar-thumb:active {
+    background-color: var(--muted-foreground);
+    border-width: 2px;
+  }
+
+  /* One line per row, so rows are even and quick to place. A long value is cut; opening the item
+     shows all of it. */
   [data-slot="table-header"],
-  [data-slot="table-cell"] > :not([data-slot="table-input"], [data-slot="table-error"]) {
+  [data-slot="table-cell"] {
+    min-width: 0;
+    overflow: hidden;
     white-space: nowrap;
   }
 
-  [data-slot="table"] [role="row"] > :first-child > * {
-    white-space: normal;
+  [data-slot="table-cell"] button {
+    max-width: calc(100% + 1rem);
   }
 
-  /* A long value is cut; opening the item shows all of it. */
   [data-slot="table-cell"] [data-type] {
     display: inline-block;
-    max-width: 20rem;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: bottom;
+  }
+
+  /* The column names stay while the rows scroll. */
+  [data-slot="table"] .dv-head {
+    position: sticky;
+    inset-block-start: 0;
+    height: var(--dv-head-height);
+    box-sizing: border-box;
+    z-index: 3;
+    background: var(--background);
   }
 
   /* A finger needs more than a pointer does. */
@@ -97,29 +182,141 @@
     cursor: pointer;
   }
 
-  [data-slot="table-header"][aria-sort="ascending"]::after {
-    content: " \2191";
+  [data-slot="table-header"] {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
-  [data-slot="table-header"][aria-sort="descending"]::after {
-    content: " \2193";
+  [data-slot="dv-column-state"] svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
   }
 
+  /* The name of a group stays under the column names while its rows scroll; the next group's
+     slides over it. */
   [data-slot="table"] .dv-group {
+    position: sticky;
+    inset-block-start: var(--dv-head-height);
+    z-index: 2;
     background: var(--muted);
   }
 
-  /* A group's name spans the table and stays in sight while it scrolls. */
-  [data-slot="table"] .dv-group [role="rowheader"] {
+  /* Those left behind are under the current one, and a taller one must not show below it. */
+  [data-slot="table"] .dv-group[data-passed] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Under a group's name too. */
+  [data-slot="table"]:has(.dv-group) {
+    scroll-padding-block-start: calc(var(--dv-head-height) + 2.75rem);
+  }
+
+  /* A group header is one cell across the table; its line stays in sight while the table scrolls,
+     and wraps rather than leave the screen. */
+  [data-slot="table"] .dv-group [data-slot="table-group"] {
     grid-column: 1 / -1;
-    justify-self: start;
-    max-width: 100cqi;
-    padding: 6px 10px;
+    position: static;
+    max-width: none;
+    padding: 0;
     background: none;
     border: 0;
     font-weight: 600;
+    cursor: pointer;
+    user-select: none;
   }
 
+  [data-slot="dv-group-line"] {
+    position: sticky;
+    inset-inline-start: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100cqi;
+    min-height: 2.5rem;
+    padding: 6px 10px;
+  }
+
+  [data-slot="dv-chevron"] {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="table-group"][aria-expanded="true"] [data-slot="dv-chevron"] {
+    transform: rotate(90deg);
+  }
+
+  [data-slot="table-group"][aria-expanded="false"] [data-slot="dv-chevron"]:dir(rtl) {
+    transform: scaleX(-1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="dv-chevron"] {
+      transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  [data-slot="dv-group-badge"],
+  [data-slot="dv-legend"] {
+    font-size: 0.75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="dv-group-badge"] {
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  [data-slot="dv-breakdown"],
+  [data-slot="dv-legend"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  [data-slot="dv-legend-field"] {
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="dv-spread"] {
+    display: flex;
+    gap: 2px;
+    width: 8rem;
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: 999px;
+  }
+
+  [data-slot="dv-spread"] > span {
+    min-width: 4px;
+    flex-basis: 0;
+    background: var(--dv-color, var(--muted-foreground));
+  }
+
+  /* On a narrow screen an open group keeps to one line: its rows say what it holds. The words stay
+     for screen readers. */
+  @container (max-width: 40rem) {
+    [data-slot="table-group"][aria-expanded="true"] [data-slot="dv-breakdown"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  [data-slot="table-group"]:focus-visible,
   [data-slot="table-cell"]:focus-visible,
   [data-slot="table-header"]:focus-visible,
   [data-slot="board-card"]:focus-visible,
@@ -145,6 +342,7 @@
   [data-slot="table-error"],
   .dv-field [role="alert"] {
     display: block;
+    white-space: normal;
     color: var(--destructive);
   }
 

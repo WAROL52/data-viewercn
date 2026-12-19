@@ -1,18 +1,16 @@
 "use client"
 
 import { type ReactNode, useState } from "react"
-/** Item detail (Q7): a drawer driven by `item=<id>` in the URL, with every field editable and previous/next. */
+/** Item detail (Q7): a sheet driven by `item=<id>` in the URL, with every field editable and previous/next. */
 import { Button } from "@/components/ui/button"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields.ts"
 import { cellText, isEditable, parseCell } from "../model/table.ts"
 import { useViewer } from "./viewer.tsx"
@@ -68,20 +66,16 @@ export function ItemDetail(): ReactNode {
   const item = result.items[index]
   const neighbour = (offset: number): Item | undefined => result.items[index + offset]
   return (
-    <Drawer
-      swipeDirection="right"
-      open={item !== undefined}
-      onOpenChange={(open) => !open && void api.closeItem()}
-    >
-      <DrawerContent>
+    <Sheet open={item !== undefined} onOpenChange={(open) => !open && void api.closeItem()}>
+      <SheetContent>
         {item ? (
           <>
-            <DrawerHeader>
-              <DrawerTitle>{itemTitle(item, fields)}</DrawerTitle>
-              <DrawerDescription>
+            <SheetHeader>
+              <SheetTitle>{itemTitle(item, fields)}</SheetTitle>
+              <SheetDescription>
                 {t("detail.description", { id: String(item.id) })}
-              </DrawerDescription>
-            </DrawerHeader>
+              </SheetDescription>
+            </SheetHeader>
             <div data-slot="dv-detail-nav" className="flex gap-2 px-4">
               <Button
                 variant="outline"
@@ -103,12 +97,9 @@ export function ItemDetail(): ReactNode {
                 <FieldRow key={`${item.id}-${field}`} item={item} field={field} />
               ))}
             </dl>
-            <DrawerFooter>
-              <DrawerClose render={<Button variant="outline" />}>{t("common.close")}</DrawerClose>
-            </DrawerFooter>
           </>
         ) : null}
-      </DrawerContent>
-    </Drawer>
+      </SheetContent>
+    </Sheet>
   )
 }

@@ -70,8 +70,8 @@ test("groups show their count and the aggregate, and the first columns can be ch
       <TableView />
     </Harness>,
   )
-  expect(screen.getByText(/To do · 1 items · Sum: 3/)).toBeTruthy()
-  expect(screen.getByText(/done · 1 items/)).toBeTruthy()
+  expect(screen.getByRole("rowheader", { name: /^To do ?1 items ?Sum: 3/ })).toBeTruthy()
+  expect(screen.getByRole("rowheader", { name: /^done ?1 items/ })).toBeTruthy()
   expect(screen.queryByRole("columnheader", { name: "Sort by status" })).toBeNull()
 })
 
@@ -110,7 +110,7 @@ test("editing a cell saves it through onItemChange, and a bad value is refused w
   expect(saved).toHaveLength(1)
 })
 
-test("without onItemChange a cell opens its item instead, and the Open button does too", async () => {
+test("without onItemChange a cell opens its item instead, and its title does too", async () => {
   const adapter = createMemoryUrlAdapter()
   const user = userEvent.setup()
   render(
@@ -121,7 +121,7 @@ test("without onItemChange a cell opens its item instead, and the Open button do
   await user.click(screen.getByRole("gridcell", { name: /Login/ }))
   await user.keyboard("{Enter}")
   expect(adapter.read().get("item")).toBe("1")
-  await user.click(screen.getByRole("button", { name: "Open 2" }))
+  await user.click(screen.getByRole("button", { name: "Cart" }))
   expect(adapter.read().get("item")).toBe("2")
 })
 
@@ -136,14 +136,14 @@ test("headers announce the sort direction", () => {
   ).toBe("descending")
 })
 
-test("the Open buttons are not tab stops of their own: the grid has one", () => {
+test("the buttons of a row are not tab stops of their own: the grid has one", () => {
   render(
     <Harness fields={fields} items={items}>
       <TableView />
     </Harness>,
   )
-  const buttons = screen.getAllByRole("button", { name: /^Open/ })
-  expect(buttons.map((b) => b.getAttribute("tabindex"))).toEqual(["-1", "-1"])
+  const buttons = screen.getAllByRole("button", { name: /^(Actions for|Login|Cart)/ })
+  expect(buttons.map((b) => b.getAttribute("tabindex"))).toEqual(["-1", "-1", "-1", "-1"])
 })
 
 test("a refused value shows its message inside the cell being edited", async () => {
@@ -190,7 +190,25 @@ test("pressing a value filters by it, and pressing it again stops", async () => 
   expect(adapter.read().get("q")).toBe('status:"To do"')
   await user.click(screen.getByRole("button", { name: "To do" }))
   expect(adapter.read().get("q")).toBeNull()
-  // Titles and numbers are not filters.
-  expect(screen.queryByRole("button", { name: "Login" }) === null).toBe(true)
+  // Titles and numbers are not filters: a title opens its item.
+  await user.click(screen.getByRole("button", { name: "Login" }))
+  expect(adapter.read().get("q")).toBeNull()
   expect(screen.queryByRole("button", { name: "3" }) === null).toBe(true)
+})
+
+test("the separators of the view are drawn by the table", () => {
+  for (const [query, lines] of [
+    ["", "rows"],
+    ["lines=cells", "cells"],
+  ] as const) {
+    const view = render(
+      <Harness fields={fields} items={items} adapter={createMemoryUrlAdapter(query)}>
+        <TableView />
+      </Harness>,
+    )
+    expect(view.container.querySelector("[data-slot=table]")?.getAttribute("data-lines")).toBe(
+      lines,
+    )
+    view.unmount()
+  }
 })

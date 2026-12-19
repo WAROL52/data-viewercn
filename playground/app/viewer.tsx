@@ -1,10 +1,11 @@
 "use client"
-import { ChartLine, Ellipsis, PanelRight, Workflow } from "lucide-react"
+import { ChartLine, Copy, Ellipsis, PanelRight, Trash2, Workflow } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { type DashboardDef, defaultDashboard } from "../../src/model/dashboard.ts"
 import type { Fields, Item } from "../../src/model/fields.ts"
 import { createStorageViewStore, type ViewStore } from "../../src/model/store.ts"
@@ -45,6 +46,22 @@ export function Viewer(props: { mode: "ssr" | "csr" | "hybrid"; fields: Fields; 
       value={value}
       onValueChange={onValueChange}
       today={TODAY}
+      // The actions are the app's own: these two show where they go.
+      itemActions={(item) => (
+        <>
+          <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(String(item.title))}>
+            <Copy aria-hidden="true" />
+            Copy title
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => setItems((all) => all.filter((i) => i.id !== item.id))}
+          >
+            <Trash2 aria-hidden="true" />
+            Delete
+          </DropdownMenuItem>
+        </>
+      )}
       onItemChange={
         props.mode === "ssr"
           ? undefined

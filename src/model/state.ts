@@ -61,17 +61,25 @@ export interface ChartConfig {
   maxSlices?: number
 }
 
+/** The separators of the table: between its rows, between its columns, or both. */
+export const TABLE_LINES = ["rows", "columns", "cells"] as const
+export type TableLines = (typeof TABLE_LINES)[number]
+
 export interface ViewState {
   layout: Layout
   q: string
   sort: SortRule[]
   group?: string
+  /** The keys of the groups that are closed. */
+  closed?: string[]
   columns?: string
   slice?: string
   sliceValue?: string
   aggregate: Aggregate
   fields?: string[]
   zoom: Zoom
+  /** Left out for the default, between rows. */
+  lines?: TableLines
   start?: string
   end?: string
   chart?: Partial<ChartConfig>
@@ -125,6 +133,11 @@ function reader(input: ParamsInput): (key: string) => string | undefined {
   }
 }
 
+// A group key may hold a comma, or be empty (the items without a value): both survive the list.
+const groupParam = (key: string): string => key.replaceAll("%", "%25").replaceAll(",", "%2C") || "%"
+const groupKey = (param: string): string =>
+  param === "%" ? "" : param.replaceAll("%2C", ",").replaceAll("%25", "%")
+
 const list = (s: string | undefined): string[] => (s ? s.split(",").filter(Boolean) : [])
 const oneOf = <T extends string>(all: readonly T[], s: string | undefined): T | undefined =>
   all.find((a) => a === s)
@@ -156,6 +169,8 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   }
   const group = known(get("group"), fields)
   if (group) state.group = group
+  const closed = list(get("closed")).map(groupKey)
+  if (group && closed.length) state.closed = closed
   const columns = known(get("columns"), fields)
   if (columns) state.columns = columns
   const slice = known(get("slice"), fields)
@@ -168,6 +183,8 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   const shown = list(get("fields")).filter((k) => k in fields)
   if (shown.length) state.fields = shown
   state.zoom = oneOf(ZOOMS, get("zoom")) ?? "month"
+  const lines = oneOf(TABLE_LINES, get("lines"))
+  if (lines && lines !== "rows") state.lines = lines
   const start = known(get("start"), fields)
   if (start) state.start = start
   const end = known(get("end"), fields)
@@ -211,6 +228,7 @@ export function serializeState(state: ViewState): URLSearchParams {
   set("q", state.q)
   set("sort", state.sort.map((s) => `${s.field}:${s.dir}`).join(","))
   set("group", state.group)
+  set("closed", state.closed?.map(groupParam).join(","))
   set("columns", state.columns)
   set("slice", state.slice)
   // An empty value is a value: the items without one.
@@ -218,6 +236,7 @@ export function serializeState(state: ViewState): URLSearchParams {
   if (state.aggregate.op !== "count") p.set("agg", aggText(state.aggregate))
   set("fields", state.fields?.join(","))
   if (state.zoom !== "month") p.set("zoom", state.zoom)
+  set("lines", state.lines)
   set("start", state.start)
   set("end", state.end)
   const c = state.chart
@@ -243,12 +262,14 @@ export const STATE_KEYS = [
   "q",
   "sort",
   "group",
+  "closed",
   "columns",
   "slice",
   "sliceValue",
   "agg",
   "fields",
   "zoom",
+  "lines",
   "start",
   "end",
   "chart",

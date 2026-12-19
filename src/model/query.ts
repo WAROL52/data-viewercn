@@ -320,3 +320,22 @@ export function toggleFilter(q: string, field: string, value: string): string {
   const tokens = tokenizeQuery(q)
   return (tokens.includes(token) ? tokens.filter((t) => t !== token) : [...tokens, token]).join(" ")
 }
+
+/** The values of a qualifier that lists them: not an exclusion nor a comparison. */
+function listed(token: string, field: string): string[] | undefined {
+  const [cond] = parseQuery(token).groups[0] ?? []
+  return cond?.type === "field" && cond.field === field && cond.op === "eq" && !cond.negate
+    ? cond.values
+    : undefined
+}
+
+/** The values `q` keeps a field to, as its "Filter by values" shows them. */
+export const filterValues = (q: string, field: string): string[] =>
+  tokenizeQuery(q).flatMap((token) => listed(token, field) ?? [])
+
+/** Keeps a field to these values in `q`, or to any with none. */
+export function setFilterValues(q: string, field: string, values: string[]): string {
+  const rest = tokenizeQuery(q).filter((token) => !listed(token, field))
+  if (values.length) rest.push(`${field}:${values.map(quoteValue).join(",")}`)
+  return rest.join(" ")
+}

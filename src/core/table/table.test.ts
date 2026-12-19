@@ -27,6 +27,9 @@ const open = (opts: TableOptions = options()) => mount(table, opts, markup)
 test("cell ids join a row and a column and split back, including a column with a dot", () => {
   expect(parseCellId(cellId("1", "due.date"))).toEqual({ row: "1", column: "due.date" })
   expect(parseCellId(cellId("", ""))).toEqual({ row: "", column: "" })
+  const placed = cellId("1", "title", { row: 2, col: 0 })
+  expect(placed).not.toBe(cellId("1", "title", { row: 3, col: 0 }))
+  expect(parseCellId(placed)).toEqual({ row: "1", column: "title" })
 })
 
 test("it is a named grid that knows its size, with one Tab stop", () => {
@@ -218,5 +221,134 @@ test("while a cell is edited its own keys are left to the editor", async () => {
     expect(view.state.editing).toBe(a)
   } finally {
     view.unmount()
+  }
+})
+
+test("Alt+ArrowDown on a header opens its column menu, and a press on the menu button does not sort", async () => {
+  const asked: string[] = []
+  const sorted: string[] = []
+  const view = mount(
+    table,
+    options({
+      onSort: (column) => void sorted.push(column),
+      onHeaderMenu: (column) => void asked.push(column),
+    }),
+    markup.replace(
+      ">Title</header>",
+      '>Title<button data-header-menu="">options</button></header>',
+    ),
+  )
+  try {
+    await view.keys("Tab", "Alt+ArrowDown")
+    expect(asked).toEqual(["title"])
+    await view.click(view.root.querySelector("[data-header-menu]") as HTMLElement)
+    expect(sorted).toEqual([])
+    expect(view.part("header", "title")?.getAttribute("aria-keyshortcuts")).toBe("Alt+ArrowDown")
+  } finally {
+    view.unmount()
+  }
+})
+
+test("keys pressed on the menu button belong to it", async () => {
+  const sorted: string[] = []
+  const view = mount(
+    table,
+    options({ onSort: (column) => void sorted.push(column) }),
+    markup.replace(
+      ">Title</header>",
+      '>Title<button data-header-menu="">options</button></header>',
+    ),
+  )
+  try {
+    const button = view.root.querySelector("[data-header-menu]") as HTMLElement
+    button.focus()
+    await view.keys("Enter")
+    expect(sorted).toEqual([])
+  } finally {
+    view.unmount()
+  }
+})
+
+const grouped = `<root>
+  <row value="h"><header value="title" row="0" col="0">Title</header><header value="points" row="0" col="1">Points</header></row>
+  <row value="g"><group value="todo" row="1" col="0" expanded="true">Todo</group></row>
+  <row value="1"><cell value="${a}" row="2" col="0">A</cell><cell value="${b}" row="2" col="1">3</cell></row>
+  <input as="input" aria-label="Edit"></input>
+</root>`
+
+test("a group header is a cell of the grid that opens and closes its group", async () => {
+  const toggled: [string, boolean, boolean][] = []
+  const view = mount(
+    table,
+    options({
+      rows: 2,
+      isGroup: (row) => row === 1,
+      onGroupToggle: (group, { open, all }) => void toggled.push([group, open, all]),
+    }),
+    grouped,
+  )
+  try {
+    const header = view.part("group", "todo") as HTMLElement
+    expect(header.getAttribute("role")).toBe("rowheader")
+    expect(header.getAttribute("aria-expanded")).toBe("true")
+    expect(header.getAttribute("aria-colspan")).toBe("2")
+    await view.keys("Tab", "ArrowDown")
+    expect(view.state.active).toEqual({ row: 1, col: 0 })
+    await view.keys("Enter", "Space", "ArrowLeft", "ArrowRight", "Shift+Enter")
+    await view.click(header)
+    expect(toggled).toEqual([
+      ["todo", false, false],
+      ["todo", false, false],
+      ["todo", false, false],
+      ["todo", false, true],
+      ["todo", false, false],
+    ])
+    // From another column, the arrows pass over the group header.
+    await view.keys("ArrowDown", "ArrowRight", "ArrowUp")
+    expect(view.state.active).toEqual({ row: 0, col: 1 })
+    await view.keys("ArrowDown")
+    expect(view.state.active).toEqual({ row: 2, col: 1 })
+    const agent = createAgent()
+    const result = await agent.act({
+      steps: [{ ref: "Items", action: "toggleGroup", args: ["todo", { open: false }] }],
+    })
+    expect(result.ok, result.error?.message).toBe(true)
+    expect(toggled.at(-1)).toEqual(["todo", false, false])
+  } finally {
+    view.unmount()
+  }
+})
+
+test("a closed group opens with ArrowRight", async () => {
+  const toggled: boolean[] = []
+  const opts = options({
+    rows: 2,
+    isGroup: (row) => row === 1,
+    onGroupToggle: (_, { open }) => void toggled.push(open),
+  })
+  const view = mount(table, opts, grouped.replace('expanded="true"', 'expanded="false"'))
+  try {
+    await view.keys("Tab", "ArrowDown", "ArrowLeft", "ArrowRight")
+    expect(toggled).toEqual([true])
+  } finally {
+    view.unmount()
+  }
+})
+
+test("a cell reached by keyboard is brought wholly into view, except in the pinned columns", async () => {
+  const seen: (string | null)[] = []
+  const before = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen.push(this.textContent)
+  }
+  const wide = markup.replace('value="1"><cell', 'value="1"><cell')
+  const view = mount(table, options({ cols: 3 }), wide)
+  try {
+    await view.keys("Tab", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft")
+    // The first column is pinned, so only the move to the second one scrolls.
+    expect(seen).toEqual(["3", "5"])
+  } finally {
+    view.unmount()
+    Element.prototype.scrollIntoView = before
   }
 })

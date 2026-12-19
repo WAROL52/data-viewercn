@@ -73,8 +73,8 @@ test("group, sort, direction and sum are chosen in the View menu and removed wit
   expect(adapter.read().get("sort")).toBe("title:desc")
   await choose(user, /Field sum/, "Estimate")
   expect(adapter.read().get("agg")).toBe("sum:estimate")
-  await choose(user, /Group by/, "None")
-  await choose(user, /Sort by/, "None")
+  await choose(user, /Group by/, "No grouping")
+  await choose(user, /Sort by/, "No sorting")
   await choose(user, /Field sum/, "None")
   expect(adapter.read().toString()).toBe("")
 })
@@ -201,10 +201,11 @@ test("the View menu lays out the layouts side by side and says what each option 
   const rows = screen.getAllByRole("menuitem").map((i) => i.textContent)
   expect(rows).toEqual([
     "Fields:Title, status, Estimate",
-    "Group by:None",
+    "Lines:Rows",
+    "Group by:No grouping",
     "Sort by:Title",
     "Field sum:None",
-    "Slice by:None",
+    "Slice by:No slicing",
   ])
   expect(screen.getByRole("menuitem", { name: /Sort by.*descending/ })).toBeTruthy()
   await user.click(screen.getByRole("menuitemradio", { name: "Board" }))
@@ -228,6 +229,12 @@ test("Slice by chooses the field of the side panel", async () => {
   const { adapter, user } = setup()
   await choose(user, /Slice by/, "status")
   expect(adapter.read().get("slice")).toBe("status")
-  await choose(user, /Slice by/, "None")
+  await choose(user, /Slice by/, "No slicing")
   expect(adapter.read().get("slice")).toBeNull()
+})
+
+test("Lines chooses the separators of the table", async () => {
+  const { adapter, user } = setup()
+  await choose(user, /Lines/, "Cells")
+  expect(adapter.read().get("lines")).toBe("cells")
 })

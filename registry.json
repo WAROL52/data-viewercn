@@ -107,7 +107,7 @@
         "badge",
         "input-group",
         "button-group",
-        "drawer",
+        "sheet",
         "alert-dialog"
       ],
       "type": "registry:file",
@@ -183,9 +183,13 @@
     },
     {
       "name": "data-viewercn-table",
-      "description": "Table layout: a ui-sdk grid with sortable headers, groups and cells edited in place.",
-      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react", "button"],
+      "description": "Table layout: a ui-sdk grid with sortable headers, column menus, groups and cells edited in place.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "dropdown-menu"
+      ],
       "type": "registry:file",
       "files": [
         {
@@ -197,6 +201,21 @@
           "path": "src/react/table.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/table.tsx"
+        },
+        {
+          "path": "src/react/column-menu.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/column-menu.tsx"
+        },
+        {
+          "path": "src/react/row-menu.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/row-menu.tsx"
+        },
+        {
+          "path": "src/react/use-table-rows.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-table-rows.ts"
         }
       ]
     },
@@ -293,6 +312,7 @@
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
         "button",
+        "dropdown-menu",
         "toggle-group"
       ],
       "type": "registry:file",

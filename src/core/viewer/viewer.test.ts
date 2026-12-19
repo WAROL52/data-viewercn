@@ -246,3 +246,16 @@ test("a slice without a value shows everything, and an empty value is a value", 
     view.unmount()
   }
 })
+
+test("setLines chooses the table's separators, rows being the default", () => {
+  const view = open()
+  try {
+    expect(view.api.setLines("cells")).toBe(true)
+    expect(view.state.value.lines).toBe("cells")
+    expect(view.api.setLines("rows")).toBe(true)
+    expect(view.state.value.lines).toBeUndefined()
+    expect(view.api.setLines("dots")).toBe(false)
+  } finally {
+    view.unmount()
+  }
+})
