@@ -293,6 +293,9 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 
 ## Mise en œuvre (v0.0.0)
 
+- **Interaction (ADR 0004)** : le cœur d'interaction passe par des primitives UI SDK, la roadmap en premier (`src/core/roadmap-primitive.ts`).
+
+
 - **Registry (Q11)** : 8 items. `data-viewercn` (cœur, sans dépendance), `data-viewercn-react` (adaptateur), puis un item par brique : `-table`, `-board`, `-roadmap`, `-chart`, `-dashboard` (dépend de `-chart`), `-tabs`. `pnpm run test:install` installe chacun dans un projet vide avec le CLI shadcn et compile.
 - **Charts (Q5)** : rendu en SVG sans dépendance, voir ADR 0003. Le modèle du cœur est inchangé.
 - **React (Q1)** : composants en `.ts` avec `createElement`, voir ADR 0002.

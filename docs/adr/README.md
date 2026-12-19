@@ -5,3 +5,4 @@ Un fichier par décision, numéroté, avec : contexte, décision, conséquences.
 - [0001 — Mêmes outils qu'api-storecn et couverture à 100 %](0001-outils-comme-api-storecn-couverture-100.md)
 - [0002 — Composants React en `.ts` avec `createElement`](0002-react-en-ts-avec-createelement.md)
 - [0003 — Rendu des charts en SVG dans l'adaptateur React](0003-chart-svg-dans-l-adaptateur.md)
+- [0004 — Le cœur de l'interaction repose sur @ui-sdk/core](0004-le-coeur-repose-sur-ui-sdk.md)

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
 
-const PORT = 3123
+const PORT = Number(process.env.PLAYGROUND_PORT ?? 47231)
 const base = `http://localhost:${PORT}`
 
 const build = spawnSync("pnpm", ["--filter", "data-viewercn-playground", "build"], {

@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 47231",
     "build": "next build",
-    "start": "next start"
+    "start": "next start -p 47231"
   },
   "dependencies": {
     "next": "^16.5.3",

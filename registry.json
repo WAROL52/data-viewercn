@@ -170,6 +170,19 @@
           "target": "~/data-viewercn/react/tabs.ts"
         }
       ]
+    },
+    {
+      "name": "data-viewercn-roadmap-primitive",
+      "type": "registry:file",
+      "description": "Roadmap interaction as a ui-sdk primitive: bars on tracks moved and resized by pointer, keyboard or agent.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26"],
+      "files": [
+        {
+          "path": "src/core/roadmap-primitive.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/core/roadmap-primitive.ts"
+        }
+      ]
     }
   ]
 }
