@@ -2,8 +2,10 @@
 
 // Writes registry.json from the layers in src/ (pnpm run registry). The shadcn CLI copies each file to
 // `target`, so the relative imports between model/, core/ and react/ keep working in the user's project.
+// The React files also import shadcn components from "@/components/ui/": each item names the ones it
+// uses as bare registry dependencies, which the CLI takes in the project's own style (ADR 0009).
 import { execFileSync } from "node:child_process"
-import { readdirSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -23,13 +25,46 @@ const react = (name) => ({ path: `src/react/${name}`, folder: "react" })
 const sdkCore = `@ui-sdk/core@${UI_SDK}`
 const sdkReact = `@ui-sdk/react@${UI_SDK}`
 
-const layout = (name, description, extra = [], dependsOn = []) => ({
-  name: `data-viewercn-${name}`,
-  description,
-  dependencies: [sdkCore, sdkReact],
-  registryDependencies: [`${prefix}data-viewercn-react`, ...dependsOn.map((d) => `${prefix}${d}`)],
-  files: [core(name), react(`${name}.tsx`), ...extra],
-})
+/** The shadcn components a set of files imports. */
+const shadcnOf = (files) => [
+  ...new Set(
+    files.flatMap((f) =>
+      [...readFileSync(join(root, f.path), "utf8").matchAll(/from "@\/components\/ui\/([\w-]+)"/g)]
+        .map((match) => match[1])
+        .sort(),
+    ),
+  ),
+]
+
+const layout = (name, description, extra = [], dependsOn = []) => {
+  const files = [core(name), react(`${name}.tsx`), ...extra]
+  return {
+    name: `data-viewercn-${name}`,
+    description,
+    dependencies: [sdkCore, sdkReact, ...(name === "dashboard" ? ["lucide-react"] : [])],
+    registryDependencies: [
+      `${prefix}data-viewercn-react`,
+      ...dependsOn.map((d) => `${prefix}${d}`),
+      ...shadcnOf(files),
+    ],
+    files,
+  }
+}
+
+const viewerFiles = [
+  core("viewer"),
+  core("view-tabs"),
+  ...[
+    "viewer.tsx",
+    "use-view-state.ts",
+    "view-header.tsx",
+    "view-tabs.tsx",
+    "toolbar.tsx",
+    "detail.tsx",
+    "confirm.tsx",
+    "layout-icons.ts",
+  ].map(react),
+]
 
 const items = [
   {
@@ -41,22 +76,25 @@ const items = [
   {
     name: "data-viewercn-react",
     description:
-      "The viewer root, the URL state hook, toolbar, item detail and saved view tabs, on ui-sdk.",
-    dependencies: [sdkCore, sdkReact, "react", "react-dom"],
-    devDependencies: ["@types/react", "@types/react-dom"],
-    registryDependencies: [`${prefix}data-viewercn-model`],
-    files: [
-      core("viewer"),
-      ...["viewer.tsx", "use-view-state.ts", "toolbar.tsx", "detail.tsx", "view-tabs.tsx"].map(
-        react,
-      ),
+      "The viewer root, the URL state hook, view header, saved view tabs, filter bar and item detail, with shadcn components on ui-sdk.",
+    dependencies: [
+      sdkCore,
+      sdkReact,
+      // What the shadcn components import; some of them don't declare it.
+      "class-variance-authority",
+      "cn",
+      "lucide-react",
+      "react",
+      "react-dom",
     ],
+    devDependencies: ["@types/react", "@types/react-dom"],
+    registryDependencies: [`${prefix}data-viewercn-model`, ...shadcnOf(viewerFiles)],
+    files: viewerFiles,
   },
   {
     name: "data-viewercn-styles",
     description:
-      "Default stylesheet of the layouts, over ui-sdk's web.css. Import it in the global stylesheet.",
-    dependencies: [sdkCore],
+      "The look of the layouts, in your shadcn theme's colors. Import it in the global stylesheet.",
     files: [{ path: "src/react/data-viewercn.css", folder: "react" }],
   },
   layout(

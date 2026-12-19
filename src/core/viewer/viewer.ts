@@ -21,10 +21,13 @@ export type ViewerChangeReason =
   | "sort-press"
   | "zoom-press"
   | "group-change"
+  | "columns-change"
+  | "sum-change"
   | "slice-change"
   | "item-open"
   | "item-close"
   | "view-select"
+  | "view-default"
   | "imperative"
 
 export type ViewerChangeDetails = ChangeDetails<ViewerChangeReason>
@@ -110,6 +113,18 @@ export const viewer = definePrimitive({
           const { group: _, ...rest } = v
           return field ? { ...rest, group: field } : rest
         }, "group-change")(options),
+      /** Chooses the board's columns, or their default with an empty string. */
+      setColumns: (field: string, options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { columns: _, ...rest } = v
+          return field ? { ...rest, columns: field } : rest
+        }, "columns-change")(options),
+      /** Sums a number field in the counters, or counts items with an empty string. */
+      setSum: (field: string, options: Reasoned = {}): boolean =>
+        update(
+          (v) => ({ ...v, aggregate: field ? { op: "sum", field } : { op: "count" } }),
+          "sum-change",
+        )(options),
       /** Slices by a field and one of its values, or clears the slice with no field. */
       setSlice: (field: string, value = "", options: Reasoned = {}): boolean =>
         update((v) => {
@@ -144,6 +159,8 @@ export const viewer = definePrimitive({
       "setSort",
       "setZoom",
       "setGroup",
+      "setColumns",
+      "setSum",
       "setSlice",
       "openItem",
       "closeItem",

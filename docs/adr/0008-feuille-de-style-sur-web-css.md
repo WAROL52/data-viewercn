@@ -1,5 +1,7 @@
 # 0008 — La feuille de style repose sur `web.css` d'UI SDK
 
+**Amendé par l'ADR 0009** : la feuille n'importe plus `web.css`, ne couvre que les layouts et reprend les tokens shadcn (`--background`, `--border`...).
+
 ## Contexte
 
 Les composants UI SDK ne portent aucun style. Sans feuille de référence, les vues étaient illisibles (barres de roadmap de hauteur nulle, état coché invisible). UI SDK livre `@ui-sdk/core/web.css`, un habillage optionnel de tous ses composants, réglable par des tokens `--ui-*`.

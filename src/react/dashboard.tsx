@@ -1,11 +1,19 @@
 "use client"
 
-/** Dashboard layout (Q23): sections in rows, edited in place and rearranged by pointer, keyboard or agent. */
-import { confirm } from "@ui-sdk/react/alert-dialog"
-import { Button } from "@ui-sdk/react/button"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu"
 import { createParts } from "@ui-sdk/react/primitive"
+import { EllipsisIcon, PlusIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
+/** Dashboard layout (Q23): sections in rows, edited in place and rearranged by pointer, keyboard or agent. */
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Toggle } from "@/components/ui/toggle"
 import { dashboard } from "../core/dashboard/dashboard.ts"
 import {
   addRow,
@@ -25,6 +33,7 @@ import { aggregate, filterItems } from "../model/engine.ts"
 import { resolveChart } from "../model/state.ts"
 import { cellText, formatAggregate } from "../model/table.ts"
 import { ChartBlock } from "./chart.tsx"
+import { useConfirm } from "./confirm.tsx"
 import { useViewer } from "./viewer.tsx"
 
 const parts = createParts(dashboard, { root: "div", row: "div", section: "section" })
@@ -92,14 +101,13 @@ export function DashboardView({ value, onValueChange }: DashboardViewProps): Rea
     () => Object.fromEntries(value.rows.map((r, i) => [r.id, t("dashboard.row", { n: i + 1 })])),
     [value.rows, t],
   )
-  const remove = async (section: DashSection): Promise<void> => {
-    const yes = await confirm({
+  const { ask, dialog } = useConfirm()
+  const remove = (section: DashSection): void =>
+    ask({
       title: t("dashboard.removeSection", { title: section.title }),
       description: t("dashboard.removeDescription"),
-      confirmLabel: t("common.delete"),
+      run: () => onValueChange(removeSection(value, section.id)),
     })
-    if (yes) onValueChange(removeSection(value, section.id))
-  }
   const act = (section: DashSection, action: string): void => {
     const change = (patch: Partial<DashSection>): void =>
       onValueChange(updateSection(value, section.id, patch))
@@ -109,29 +117,38 @@ export function DashboardView({ value, onValueChange }: DashboardViewProps): Rea
       taller: () => change({ rowSpan: Math.min(MAX_ROW_SPAN, section.rowSpan + 1) }),
       shorter: () => change({ rowSpan: Math.max(1, section.rowSpan - 1) }),
       duplicate: () => onValueChange(duplicateSection(value, section.id)),
-      delete: () => void remove(section),
+      delete: () => remove(section),
     }
     actions[action as keyof typeof actions]()
   }
   return (
     <div className="dv-dashboard">
       <div data-slot="dv-dashboard-bar">
-        <Button aria-pressed={editing} onClick={() => setEditing(!editing)}>
+        <Toggle variant="outline" pressed={editing} onPressedChange={(next) => setEditing(next)}>
           {editing ? t("dashboard.done") : t("dashboard.edit")}
-        </Button>
+        </Toggle>
         {editing ? (
           <>
-            <Menu onAction={(kind) => onValueChange(addSection(value, kind as SectionKind))}>
-              <MenuTrigger>{t("dashboard.addSection")}</MenuTrigger>
-              <MenuContent>
-                {SECTION_KINDS.map((kind) => (
-                  <MenuItem key={kind} value={kind}>
-                    {t(`dashboard.kind.${kind}`)}
-                  </MenuItem>
-                ))}
-              </MenuContent>
-            </Menu>
-            <Button onClick={() => onValueChange(addRow(value))}>{t("dashboard.addRow")}</Button>
+            <DropdownMenu
+              onAction={(kind) => onValueChange(addSection(value, kind as SectionKind))}
+            >
+              <DropdownMenuTrigger render={<Button variant="outline" />}>
+                <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                {t("dashboard.addSection")}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuGroup>
+                  {SECTION_KINDS.map((kind) => (
+                    <DropdownMenuItem key={kind} value={kind}>
+                      {t(`dashboard.kind.${kind}`)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button variant="outline" onClick={() => onValueChange(addRow(value))}>
+              {t("dashboard.addRow")}
+            </Button>
           </>
         ) : null}
       </div>
@@ -161,22 +178,36 @@ export function DashboardView({ value, onValueChange }: DashboardViewProps): Rea
                   <header>
                     <h3>{section.title}</h3>
                     {editing ? (
-                      <Menu onAction={(action) => act(section, action)}>
-                        <MenuTrigger aria-label={t("common.actions")}>⋯</MenuTrigger>
-                        <MenuContent>
-                          <MenuItem value="wider">{t("dashboard.wider")}</MenuItem>
-                          <MenuItem value="narrower">{t("dashboard.narrower")}</MenuItem>
-                          <MenuItem value="taller">{t("dashboard.taller")}</MenuItem>
-                          <MenuItem value="shorter">{t("dashboard.shorter")}</MenuItem>
-                          <MenuItem value="duplicate">{t("common.duplicate")}</MenuItem>
-                          <MenuItem
-                            value="delete"
-                            data-agent-confirm={t("dashboard.removeDescription")}
-                          >
-                            {t("common.delete")}
-                          </MenuItem>
-                        </MenuContent>
-                      </Menu>
+                      <DropdownMenu onAction={(action) => act(section, action)}>
+                        <DropdownMenuTrigger
+                          aria-label={t("common.actions")}
+                          render={<Button variant="ghost" size="icon-sm" />}
+                        >
+                          <EllipsisIcon aria-hidden="true" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-44">
+                          <DropdownMenuGroup>
+                            {(["wider", "narrower", "taller", "shorter"] as const).map((size) => (
+                              <DropdownMenuItem key={size} value={size}>
+                                {t(`dashboard.${size}`)}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem value="duplicate">
+                              {t("common.duplicate")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              value="delete"
+                              variant="destructive"
+                              data-agent-confirm={t("dashboard.removeDescription")}
+                            >
+                              {t("common.delete")}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     ) : null}
                   </header>
                   <SectionBody section={section} />
@@ -185,6 +216,7 @@ export function DashboardView({ value, onValueChange }: DashboardViewProps): Rea
           </parts.Row>
         ))}
       </parts.Root>
+      {dialog}
     </div>
   )
 }

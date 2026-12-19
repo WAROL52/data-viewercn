@@ -9,7 +9,7 @@
 // Option : `--item <nom>` n'installe qu'un seul item.
 
 import { execFile } from "node:child_process"
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -17,7 +17,7 @@ import { promisify } from "node:util"
 
 const execFileAsync = promisify(execFile)
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const SHADCN = "shadcn@4.10.0"
+const SHADCN = "shadcn@4.24.1"
 const SCHEMA_ITEM = "https://ui.shadcn.com/schema/registry-item.json"
 const PREFIXE = "WAROL52/data-viewercn/"
 const seul = process.argv.includes("--item")
@@ -65,9 +65,10 @@ for (const item of items) {
   }
   for (const dep of item.registryDependencies ?? []) {
     const nom = dep.startsWith(PREFIXE) ? dep.slice(PREFIXE.length) : null
+    // A name without a slash is a shadcn component; the installation below fetches it.
     verifier(
-      nom !== null && registre.items.some((i) => i.name === nom),
-      `${item.name}: registry dependency ${dep} resolves inside the registry`,
+      nom === null ? !dep.includes("/") : registre.items.some((i) => i.name === nom),
+      `${item.name}: registry dependency ${dep} resolves`,
     )
   }
 }
@@ -84,6 +85,7 @@ async function ecrireRegistreLocal(dossier) {
       })),
     )
     const dependances = (item.registryDependencies ?? []).map((d) =>
+      // Anything else is a shadcn component, which the CLI fetches from its own registry.
       d.startsWith(PREFIXE) ? chemins.get(d.slice(PREFIXE.length)) : d,
     )
     const contenu = {
@@ -105,11 +107,17 @@ async function creerProjetVide(dossier) {
     join(dossier, "package.json"),
     JSON.stringify({ name: "projet-vide", private: true, type: "module" }, null, 2),
   )
-  await cp(join(racine, "components.json"), join(dossier, "components.json"))
+  // A shadcn project on UI SDK, as `shadcn init --base ui-sdk` makes one.
+  const components = JSON.parse(await readFile(join(racine, "components.json"), "utf8"))
+  components.rsc = false
+  components.tailwind.css = "app.css"
+  await writeFile(join(dossier, "components.json"), JSON.stringify(components, null, 2))
+  await writeFile(join(dossier, "app.css"), '@import "tailwindcss";\n')
   // The same strict options as this repository (tsconfig.base.json), with React's JSX.
   const tsconfig = JSON.parse(await readFile(join(racine, "tsconfig.base.json"), "utf8"))
   tsconfig.compilerOptions.jsx = "react-jsx"
   tsconfig.compilerOptions.types = []
+  tsconfig.compilerOptions.paths = { "@/*": ["./*"] }
   tsconfig.compilerOptions.lib = ["ES2022", "ESNext.Disposable", "DOM", "DOM.Iterable"]
   tsconfig.include = ["**/*.ts", "**/*.tsx"]
   await writeFile(join(dossier, "tsconfig.json"), JSON.stringify(tsconfig, null, 2))

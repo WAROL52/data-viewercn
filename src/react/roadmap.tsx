@@ -1,14 +1,10 @@
 "use client"
 
-/** Roadmap layout (Q19): items as bars on a time scale, moved and resized by pointer, keyboard or agent. */
-import { Button } from "@ui-sdk/react/button"
 import { createParts } from "@ui-sdk/react/primitive"
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/react/segmented-control"
 import { type ReactNode, useMemo } from "react"
+/** Roadmap layout (Q19): items as bars on a time scale, moved and resized by pointer, keyboard or agent. */
+import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { type RoadmapSpan, roadmap } from "../core/roadmap/roadmap.ts"
 import { type Item, itemTitle } from "../model/fields.ts"
 import { formatDate } from "../model/i18n.ts"
@@ -41,18 +37,23 @@ export function RoadmapView(): ReactNode {
   )
   return (
     <div className="dv-roadmap">
-      <SegmentedControl
+      <ToggleGroup
+        variant="outline"
+        size="sm"
+        spacing={0}
+        deselectable={false}
         aria-label={t("roadmap.zoom")}
-        value={state.zoom}
-        onValueChange={(zoom, details) => void api.setZoom(String(zoom), { event: details.event })}
+        value={[state.zoom]}
+        onValueChange={([zoom], details) =>
+          void api.setZoom(String(zoom), { event: details.event })
+        }
       >
-        <SegmentedControlIndicator />
         {ZOOMS.map((zoom) => (
-          <SegmentedControlItem key={zoom} value={zoom}>
+          <ToggleGroupItem key={zoom} value={zoom}>
             {t(`zoom.${zoom}`)}
-          </SegmentedControlItem>
+          </ToggleGroupItem>
         ))}
-      </SegmentedControl>
+      </ToggleGroup>
       <parts.Root
         spans={spans}
         min={scale.min}
@@ -107,7 +108,12 @@ export function RoadmapView(): ReactNode {
         <section aria-label={t("roadmap.unscheduled")} className="dv-unscheduled">
           <h3>{t("roadmap.unscheduled")}</h3>
           {model.unscheduled.map((item) => (
-            <Button key={String(item.id)} onClick={() => api.openItem(String(item.id))}>
+            <Button
+              variant="ghost"
+              size="sm"
+              key={String(item.id)}
+              onClick={() => api.openItem(String(item.id))}
+            >
               {itemTitle(item, fields)}
             </Button>
           ))}

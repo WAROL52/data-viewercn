@@ -26,6 +26,7 @@ const click = (role, name) => browser("find", "role", role, "click", "--name", n
 const param = (key) => js(`new URLSearchParams(location.search).get("${key}")`)
 const focused = () =>
   js(`[document.activeElement.dataset.slot, document.activeElement.getAttribute("aria-label")]`)
+const focusedRole = () => js(`document.activeElement.getAttribute("role")`)
 const labels = (selector) =>
   js(
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.getAttribute("aria-label") ?? e.textContent)`,
@@ -93,7 +94,8 @@ const CONTRAST = `(() => {
     const svg = el instanceof SVGElement
     check(el, svg ? style.fill : style.color, behind(el), 4.5, "text")
   }
-  for (const el of document.querySelectorAll("input[data-slot], [data-slot=select-trigger], button[data-slot=button]")) {
+  // Text fields only: a button is found by its label (WCAG 1.4.11).
+  for (const el of document.querySelectorAll("[data-slot=input-group], input[data-slot=input]:not([data-slot=input-group] *)")) {
     if (seen(el)) check(el, getComputedStyle(el).borderTopColor, behind(el.parentElement), 3, "edge")
   }
   for (const el of document.querySelectorAll("[data-slot=chart-mark] :is(rect, path)")) {
@@ -188,7 +190,7 @@ const checks = {
   "dashboard: a section's menu works from the keyboard, and removing asks first": async () => {
     await open("/hybrid?layout=dashboard")
     click("button", "Edit dashboard")
-    browser("focus", "[data-slot=dashboard-section] [data-slot=menu-trigger]")
+    browser("focus", "[data-slot=dashboard-section] [aria-label=Actions]")
     press("Enter")
     await becomes(() => labels("[role=menuitem]").includes("Delete"), true)
     click("menuitem", "Delete")
@@ -205,21 +207,60 @@ const checks = {
     await open("/hybrid")
     const tabs = () => labels("[role=tab]")
     click("button", "New view")
+    click("menuitem", "Table")
     await becomes(tabs, ["View 1"])
-    click("button", "View options")
+    // The open tab's "…" sits on the tab, and shows up under the pointer.
+    const options = '[aria-label="Options for View 1"]'
+    const seen = () => js(`getComputedStyle(document.querySelector('${options}')).opacity`)
+    browser("mouse", "move", "0", "0")
+    press("Escape")
+    browser("focus", "body")
+    await becomes(seen, "0")
+    browser("hover", "[role=tab]")
+    await becomes(seen, "1")
+    assert.equal(
+      js(`(() => {
+        const tab = document.querySelector("[role=tab]").getBoundingClientRect()
+        const menu = document.querySelector('${options}').getBoundingClientRect()
+        return menu.left > tab.left && menu.right < tab.right && menu.top > tab.top
+      })()`),
+      true,
+    )
+    click("button", "Options for View 1")
     click("menuitem", "Rename")
     await becomes(() => focused()[1], "Rename")
     press("Control+a")
     browser("keyboard", "type", "Sprint")
     press("Enter")
     await becomes(tabs, ["Sprint"])
-    click("button", "View options")
+    await becomes(focusedRole, "tab")
+    click("button", "Options for Sprint")
     click("menuitem", "Duplicate")
     await becomes(tabs, ["Sprint", "Sprint (copy)"])
-    click("button", "View options")
+    // A drag carries the first tab past the second.
+    const [from, to] = js(
+      `[...document.querySelectorAll("[role=tab]")].map((t) => {
+        const r = t.getBoundingClientRect()
+        return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]
+      })`,
+    )
+    browser("mouse", "move", String(from[0]), String(from[1]))
+    browser("mouse", "down")
+    for (const step of [0.4, 0.8, 1.2]) {
+      browser(
+        "mouse",
+        "move",
+        String(Math.round(from[0] + (to[0] - from[0]) * step)),
+        String(from[1]),
+      )
+    }
+    browser("mouse", "up")
+    await becomes(tabs, ["Sprint (copy)", "Sprint"])
+    click("button", "Options for Sprint (copy)")
     click("menuitem", "Delete")
     click("button", "Delete")
-    await becomes(tabs, ["Sprint (copy)"])
+    await becomes(tabs, ["Sprint"])
+    await becomes(focusedRole, "tab")
   },
 }
 
@@ -246,8 +287,8 @@ for (const scheme of ["light", "dark"]) {
     await open("/hybrid?item=1")
     await measure("detail")
     await open("/hybrid")
-    click("combobox", "Sort by")
-    await measure("select")
+    click("button", "View")
+    await measure("view menu")
     assert.deepEqual(failures, [])
   }
 }

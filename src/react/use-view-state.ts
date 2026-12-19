@@ -36,7 +36,9 @@ export function useViewState(
     (next: ViewState, details: ViewerChangeDetails) => {
       const merged = mergeParams(new URLSearchParams(query), serializeState(next)).toString()
       setPending(merged)
-      navigate(merged, details.reason === "item-close" ? "replace" : "push")
+      // Neither closing an item nor landing on the default view deserves its own history entry.
+      const replaces = details.reason === "item-close" || details.reason === "view-default"
+      navigate(merged, replaces ? "replace" : "push")
     },
     [query, navigate],
   )

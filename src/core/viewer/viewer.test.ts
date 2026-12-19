@@ -205,3 +205,19 @@ test("it works without a label and renders on the server", () => {
   view.unmount()
   checkServer(viewer, { label: "Issues" }, markup)
 })
+
+test("the board's columns and the summed field are set by name, and cleared with none", () => {
+  const view = open()
+  try {
+    view.api.setColumns("priority")
+    expect(view.state.value.columns).toBe("priority")
+    view.api.setColumns("")
+    expect("columns" in view.state.value).toBe(false)
+    view.api.setSum("estimate")
+    expect(view.state.value.aggregate).toEqual({ op: "sum", field: "estimate" })
+    view.api.setSum("")
+    expect(view.state.value.aggregate).toEqual({ op: "count" })
+  } finally {
+    view.unmount()
+  }
+})

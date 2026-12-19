@@ -1,37 +1,30 @@
-/* The default look of data-viewercn. Import it in the global stylesheet, after Tailwind if there is
-   one. ui-sdk's web.css dresses its components; the rules below dress the layouts with the same
-   `--ui-*` tokens, so setting a token themes both. */
-@import "@ui-sdk/core/layer.css";
-@import "@ui-sdk/core/web.css" layer(components);
-
+/* The look of data-viewercn's layouts (table, board, roadmap, chart, dashboard), drawn with the theme
+   of your shadcn project. The header, tabs and filter bar are shadcn components and need none of
+   this. Import it in the global stylesheet, after Tailwind. */
 @layer components {
+  /* One gap between the header, the tabs, the filter line and the layout. */
+  [data-slot="viewer"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
   :where([data-slot="viewer"]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    color: var(--ui-foreground);
-    font-family: var(--ui-font-sans);
-    font-size: var(--ui-font-size);
+    color: var(--foreground);
   }
 
-  :where([data-slot="dv-toolbar"], [data-slot="dv-view-tabs"], [data-slot="dv-dashboard-bar"]) {
+  :where([data-slot="dv-dashboard-bar"]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
 
-  [data-slot="dv-toolbar"] search form {
-    display: flex;
-    gap: 4px;
-  }
-
-  [data-slot="dv-toolbar"] search input {
-    width: 20rem;
-  }
-
   .dv-empty {
-    color: var(--ui-muted-foreground);
+    color: var(--muted-foreground);
   }
 
   /* Table: one grid, so the columns of every row line up. */
@@ -39,14 +32,14 @@
     display: grid;
     grid-template-columns: repeat(var(--dv-cols), auto);
     overflow-x: auto;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--border);
   }
 
   [data-slot="table"] [role="row"] {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
-    border-bottom: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--border);
   }
 
   [data-slot="table"] [role="row"]:last-child {
@@ -76,7 +69,7 @@
   .dv-group [role="rowheader"] {
     grid-column: 1 / -1;
     padding: 6px 10px;
-    background: var(--ui-muted);
+    background: var(--muted);
     font-weight: 600;
   }
 
@@ -86,7 +79,7 @@
   [data-slot="roadmap-bar"]:focus-visible,
   [data-slot="chart-mark"]:focus-visible,
   [data-slot="dashboard-section"]:focus-visible {
-    outline: 2px solid var(--ui-ring);
+    outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
 
@@ -94,18 +87,18 @@
     width: 100%;
     font: inherit;
     color: inherit;
-    background: var(--ui-background);
-    border: 1px solid var(--ui-input);
+    background: var(--background);
+    border: 1px solid var(--input);
   }
 
   [data-slot="table-input"][aria-invalid="true"] {
-    border-color: var(--ui-destructive);
+    border-color: var(--destructive);
   }
 
   [data-slot="table-error"],
   .dv-field [role="alert"] {
     display: block;
-    color: var(--ui-destructive);
+    color: var(--destructive);
   }
 
   /* A select value wears its option's color as a dot: the text keeps the contrast of the page. */
@@ -120,7 +113,7 @@
   }
 
   [data-empty] {
-    color: var(--ui-muted-foreground);
+    color: var(--muted-foreground);
   }
 
   /* Board */
@@ -141,8 +134,8 @@
     display: flex;
     flex-direction: column;
     padding: 8px;
-    background: var(--ui-muted);
-    border-top: 3px solid var(--dv-color, var(--ui-input));
+    background: var(--muted);
+    border-top: 3px solid var(--dv-color, var(--input));
   }
 
   .dv-column h4 {
@@ -162,8 +155,8 @@
     flex-wrap: wrap;
     gap: 2px 10px;
     padding: 8px 10px;
-    background: var(--ui-background);
-    border: 1px solid var(--ui-border);
+    background: var(--background);
+    border: 1px solid var(--border);
     cursor: pointer;
   }
 
@@ -173,8 +166,8 @@
 
   [data-slot="board-card"][aria-selected="true"],
   [data-slot="dashboard-section"][aria-selected="true"] {
-    border-color: var(--ui-ring);
-    outline: 2px dashed var(--ui-ring);
+    border-color: var(--ring);
+    outline: 2px dashed var(--ring);
   }
 
   [data-slot="board-card"][data-dragging],
@@ -191,42 +184,42 @@
 
   [data-slot="roadmap"] {
     justify-self: stretch;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--border);
     overflow: hidden;
   }
 
   .dv-ticks {
     position: relative;
     height: 1.75rem;
-    border-bottom: 1px solid var(--ui-border);
-    color: var(--ui-muted-foreground);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
   }
 
   .dv-ticks span {
     position: absolute;
     top: 4px;
     padding-inline-start: 4px;
-    border-inline-start: 1px solid var(--ui-border);
+    border-inline-start: 1px solid var(--border);
     white-space: nowrap;
   }
 
   .dv-track-label {
     display: block;
     padding: 4px 8px;
-    background: var(--ui-muted);
+    background: var(--muted);
     font-weight: 600;
   }
 
   [data-slot="roadmap-track"] {
     height: calc(var(--dv-lanes, 1) * 2rem);
-    border-bottom: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--border);
   }
 
   .dv-today {
     position: absolute;
     inset-block: 0;
     width: 2px;
-    background: var(--ui-destructive);
+    background: var(--destructive);
   }
 
   [data-slot="roadmap-bar"] {
@@ -236,15 +229,15 @@
     overflow: hidden;
     padding-inline: 10px;
     white-space: nowrap;
-    color: var(--ui-primary-foreground);
-    background: var(--ui-primary);
-    border-block: 2px solid var(--ui-background);
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border-block: 2px solid var(--background);
     cursor: grab;
   }
 
   [data-slot="roadmap-bar"]:focus-visible {
     outline-offset: 1px;
-    outline-color: var(--ui-ring);
+    outline-color: var(--ring);
   }
 
   [data-slot="roadmap-handle"] {
@@ -304,11 +297,11 @@
 
   .dv-stat {
     padding: 6px 12px;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--border);
   }
 
   .dv-stat dt {
-    color: var(--ui-muted-foreground);
+    color: var(--muted-foreground);
   }
 
   .dv-stat dd {
@@ -344,7 +337,7 @@
   .dv-data th,
   .dv-data td {
     padding: 4px 10px;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--border);
     text-align: start;
   }
 
@@ -376,11 +369,11 @@
     min-width: 0;
     overflow: auto;
     padding: 10px 14px;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--border);
   }
 
   [data-slot="dashboard"][data-editing] [data-slot="dashboard-section"] {
-    border-color: var(--ui-input);
+    border-color: var(--input);
     cursor: grab;
   }
 
@@ -413,7 +406,7 @@
     grid-auto-flow: column;
     gap: 8px;
     padding-block: 4px;
-    border-bottom: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--border);
   }
 
   @media (max-width: 40rem) {
@@ -439,7 +432,7 @@
   }
 
   .dv-field dt {
-    color: var(--ui-muted-foreground);
+    color: var(--muted-foreground);
   }
 
   .dv-field dd {

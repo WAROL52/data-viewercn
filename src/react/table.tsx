@@ -1,9 +1,9 @@
 "use client"
 
-/** Table layout (Q14): the `table` primitive rendered as a grid, with groups, sort headers and cells edited in place. */
-import { Button } from "@ui-sdk/react/button"
 import { createParts } from "@ui-sdk/react/primitive"
 import { type ReactNode, useMemo } from "react"
+/** Table layout (Q14): the `table` primitive rendered as a grid, with groups, sort headers and cells edited in place. */
+import { Button } from "@/components/ui/button"
 import { cellId, parseCellId, table } from "../core/table/table.ts"
 import { type FieldDef, fieldLabel, type Item, valueKey } from "../model/fields.ts"
 import {
@@ -139,7 +139,7 @@ export function TableView(): ReactNode {
             })}
             <parts.Cell value={cellId(row.id, "")} row={at} col={model.columns.length}>
               {/* Out of the tab order: the grid has one stop, and Enter on the cell opens the item. */}
-              <Button tabIndex={-1} onClick={() => api.openItem(row.id)}>
+              <Button variant="ghost" size="xs" tabIndex={-1} onClick={() => api.openItem(row.id)}>
                 {t("table.open", { item: row.id })}
               </Button>
             </parts.Cell>

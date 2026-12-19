@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config"
 
 export default defineConfig({
+  // The alias shadcn components and the files that use them import from.
+  resolve: { alias: { "@": import.meta.dirname } },
   test: {
     projects: [
       {

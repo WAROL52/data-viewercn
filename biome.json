@@ -26,7 +26,14 @@
     }
   },
   "files": {
-    "includes": ["**", "!docs/data-viewercn-visual.html", "!coverage"]
+    "includes": [
+      "**",
+      "!docs/data-viewercn-visual.html",
+      "!coverage",
+      "!components",
+      "!.claude",
+      "!skills-lock.json"
+    ]
   },
   "overrides": [
     {
@@ -68,5 +75,10 @@
         }
       }
     }
-  ]
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }

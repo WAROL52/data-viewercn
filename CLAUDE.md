@@ -16,7 +16,7 @@
 - Les messages d'erreur du paquet sont en anglais.
 - Développement test-first (skill `tdd`) : un test qui échoue, puis le code minimal.
 - Couches : `src/model` (pur), `src/core/<composant>` (primitives UI SDK), `src/react` (adaptateur `.tsx`) ; Biome impose le sens des imports (ADR 0005). Ordre de livraison (Q14) : cœur → Table → Board → Chart → Roadmap → Dashboard.
-- Tout fichier listé dans `registry.json` est copié dans le projet de l'utilisateur : pas d'import qui sort de `src/`, imports relatifs avec extension `.ts` ou `.tsx`. Après tout changement de fichier, relancer `pnpm run registry`.
+- Tout fichier listé dans `registry.json` est copié dans le projet de l'utilisateur : pas d'import qui sort de `src/` hormis `@/components/ui/*` depuis `src/react` (ADR 0009), imports relatifs avec extension `.ts` ou `.tsx`. Après tout changement de fichier, relancer `pnpm run registry`.
 - Le schéma des paramètres d'URL est versionné (`URL_SCHEMA_VERSION`) : ne jamais changer le sens d'une clé existante sans incrémenter la version.
 
 ## Tests
@@ -28,6 +28,8 @@
 - Chaque nouvelle primitive passe une vérification par mutation : casser un comportement, voir un test échouer, restaurer.
 
 ## UI SDK
+
+- Les contrôles de `src/react` sont des composants shadcn en base UI SDK : suivre le skill `shadcn` (`.claude/skills/shadcn/`) ; `components/ui/` est généré par `pnpm dlx shadcn@latest add` et ne se modifie pas à la main.
 
 - Avant d'écrire une primitive ou un composant, suivre le skill `ui-sdk` et lire `node_modules/@ui-sdk/core/docs/` (chercher `core.md` par titre).
 - Tests de primitive : `@ui-sdk/core/testing` avec `src/core/ui-env.test.ts` en premier import. Chaque interface a un test `createAgent`.

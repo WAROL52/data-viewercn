@@ -145,6 +145,11 @@ export const en = {
   "tabs.newName": "View {n}",
   "tabs.deleteTitle": "Delete {name}?",
   "tabs.deleteDescription": "The saved view is deleted. The data stays.",
+  "tabs.duplicateView": "Duplicate view",
+  "tabs.optionsFor": "Options for {name}",
+  "toolbar.view": "View",
+  "toolbar.zoom": "Zoom",
+  "toolbar.results": "{n} results",
 } as const
 
 export type MessageKey = keyof typeof en
@@ -295,6 +300,11 @@ export const fr: Messages = {
   "tabs.newName": "Vue {n}",
   "tabs.deleteTitle": "Supprimer {name} ?",
   "tabs.deleteDescription": "La vue enregistrée est supprimée. Les données restent.",
+  "tabs.duplicateView": "Dupliquer la vue",
+  "tabs.optionsFor": "Options de {name}",
+  "toolbar.view": "Vue",
+  "toolbar.zoom": "Zoom",
+  "toolbar.results": "{n} résultats",
 }
 
 export type MessageParams = Record<string, string | number>

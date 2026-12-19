@@ -1,18 +1,68 @@
 "use client"
 
-/** Saved views as tabs (Q9, Q13): select, save, rename, duplicate, delete and set a default. */
-import { confirm } from "@ui-sdk/react/alert-dialog"
-import { Button } from "@ui-sdk/react/button"
-import { Input } from "@ui-sdk/react/input"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu"
-import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs"
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+/**
+ * Saved views as tabs (Q9, Q13, Q24): select, create, rename in place, duplicate, save, reorder,
+ * delete, autosave and set a default. shadcn components inside the `viewStrip` primitive.
+ */
+
+import { createMenuController } from "@ui-sdk/react/menu"
+import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive"
+import { createTabsController, TabsTabIcon } from "@ui-sdk/react/tabs"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CopyIcon,
+  EllipsisIcon,
+  PencilIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SaveIcon,
+  StarIcon,
+  Trash2Icon,
+  Undo2Icon,
+} from "lucide-react"
+import {
+  Fragment,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { flushSync } from "react-dom"
-import { parseState } from "../model/state.ts"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { viewStrip } from "../core/view-tabs/view-tabs.ts"
+import { defaultState, LAYOUTS, type Layout, parseState, serializeState } from "../model/state.ts"
 import { isModified, type SavedView, type ViewStore, viewParams } from "../model/store.ts"
+import { useConfirm } from "./confirm.tsx"
+import { LAYOUT_ICONS } from "./layout-icons.ts"
 import { useViewer } from "./viewer.tsx"
 
-type ViewAction = "save" | "discard" | "rename" | "duplicate" | "default" | "delete"
+const parts = createParts(viewStrip, { item: "div", input: "input" })
+
+type ViewAction =
+  | "rename"
+  | "duplicate"
+  | "save"
+  | "save-as"
+  | "discard"
+  | "left"
+  | "right"
+  | "delete"
 
 export interface ViewTabsProps {
   store: ViewStore
@@ -21,103 +71,392 @@ export interface ViewTabsProps {
 export function ViewTabs({ store }: ViewTabsProps): ReactNode {
   const { fields, state, api, t } = useViewer()
   const [views, setViews] = useState<SavedView[]>([])
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const reload = useCallback(async () => setViews(await store.list()), [store])
-  useEffect(() => void reload(), [reload])
+  const [defaultId, setDefaultId] = useState<string>()
+  const [tabs] = useState(() => createTabsController())
+  const [menu] = useState(() => createMenuController<string>())
+  const { ask, dialog } = useConfirm()
   const current = views.find((v) => v.id === state.view)
-  const renamed = views.find((v) => v.id === renaming)
-  const nameInput = useRef<HTMLInputElement>(null)
+  const modified = current !== undefined && isModified(current, state, fields)
 
-  const run = async (action: ViewAction, view: SavedView): Promise<void> => {
-    const actions: Record<ViewAction, () => unknown> = {
-      save: () => store.set(view.id, { params: viewParams(state) }),
-      discard: () => {
-        api.apply({ ...parseState(new URLSearchParams(view.params), fields), view: view.id })
-      },
-      // Rendered at once, so the menu finds the name field when it closes and hands the focus back.
-      rename: () => flushSync(() => setRenaming(view.id)),
-      duplicate: () => store.duplicate(view.id),
-      default: () => store.setDefault(view.id),
-      delete: async () => {
-        const yes = await confirm({
-          title: t("tabs.deleteTitle", { name: view.name }),
-          description: t("tabs.deleteDescription"),
-          confirmLabel: t("common.delete"),
-        })
-        if (yes) await store.delete(view.id)
-      },
+  const reload = useCallback(async (): Promise<SavedView[]> => {
+    const [list, byDefault] = await Promise.all([store.list(), store.getDefault()])
+    setViews(list)
+    setDefaultId(byDefault?.id)
+    return list
+  }, [store])
+
+  const stateOf = useCallback(
+    (view: SavedView) => ({
+      ...parseState(new URLSearchParams(view.params), fields),
+      view: view.id,
+    }),
+    [fields],
+  )
+  const show = (view: SavedView): void => void api.apply(stateOf(view))
+
+  // Without any parameter, the default view (Q13). Only as the page arrives.
+  const arriving = useRef(serializeState(state).toString() === "")
+  useEffect(() => {
+    const first = arriving.current
+    arriving.current = false
+    void (async () => {
+      await reload()
+      const view = first ? await store.getDefault() : undefined
+      if (view) api.apply(stateOf(view), { reason: "view-default" })
+    })()
+  }, [store, reload, stateOf, api])
+
+  // Autosave writes what changes while its view stays open, never what a link or a switch brings.
+  const params = viewParams(state)
+  const last = useRef({ view: state.view, params })
+  useEffect(() => {
+    const previous = last.current
+    last.current = { view: state.view, params }
+    if (current?.autosave && previous.view === state.view && previous.params !== params) {
+      void store.set(current.id, { params }).then(reload)
     }
-    await actions[action]()
+  }, [state.view, params, current, store, reload])
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again when the selection or the tabs change, which is what moves the selected element
+  useEffect(() => {
+    // A tab chosen from the URL may sit outside what the strip shows.
+    const tab = rootRef.current?.querySelector('[role="tab"][aria-selected="true"]')
+    tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+  }, [current?.id, views.length])
+
+  /** Creates a view right after another, and opens it. */
+  const add = async (input: { name: string; params: string }, after?: string): Promise<void> => {
+    const created = await store.create(input)
+    await place(created, after)
+  }
+  const place = async (created: SavedView, after?: string): Promise<void> => {
+    if (after) {
+      const ids = views.map((v) => v.id)
+      ids.splice(ids.indexOf(after) + 1, 0, created.id)
+      await store.reorder(ids)
+    }
     await reload()
+    show(created)
+  }
+  const duplicate = async (view: SavedView): Promise<void> => {
+    const copy = await store.duplicate(view.id)
+    // A copy of the open view is a copy of what it shows, saved or not.
+    const shown = view === current ? params : view.params
+    await store.set(copy.id, { params: shown })
+    await place({ ...copy, params: shown }, view.id)
+  }
+  const newName = (): string => t("tabs.newName", { n: views.length + 1 })
+
+  const remove = async (view: SavedView): Promise<void> => {
+    const index = views.findIndex((v) => v.id === view.id)
+    const neighbor = views[index - 1] ?? views[index + 1]
+    await store.delete(view.id)
+    if (view === current && neighbor) show(neighbor)
+    await reload()
+    if (neighbor) tabs.focus()
   }
 
   return (
-    <div data-slot="dv-view-tabs">
-      <Tabs
-        value={current?.id ?? null}
-        onValueChange={(id) => {
-          const view = views.find((v) => v.id === id) as SavedView
-          api.apply({ ...parseState(new URLSearchParams(view.params), fields), view: view.id })
-        }}
-      >
-        <TabsList aria-label={t("tabs.label")}>
-          {views.map((view) => (
-            <TabsTab key={view.id} value={view.id}>
-              {view.name}
-              {isModified(view, state, fields) && view.id === state.view ? (
-                <em> · {t("tabs.modified")}</em>
-              ) : null}
-            </TabsTab>
-          ))}
-        </TabsList>
-      </Tabs>
-      <Button
-        onClick={async () => {
-          const created = await store.create({
-            name: t("tabs.newName", { n: views.length + 1 }),
-            params: viewParams(state),
-          })
-          await reload()
-          api.apply({ ...state, view: created.id })
-        }}
-      >
-        {t("tabs.new")}
-      </Button>
-      {current ? (
-        <Menu onAction={(action) => void run(action as ViewAction, current)}>
-          <MenuTrigger aria-label={t("tabs.menu")}>⋯</MenuTrigger>
-          {/* Rename hands the focus to the name field rather than back to the trigger. */}
-          <MenuContent finalFocus={renamed ? () => nameInput.current : "trigger"}>
-            <MenuItem value="save">{t("tabs.save")}</MenuItem>
-            <MenuItem value="discard">{t("tabs.discard")}</MenuItem>
-            <MenuItem value="rename">{t("common.rename")}</MenuItem>
-            <MenuItem value="duplicate">{t("common.duplicate")}</MenuItem>
-            <MenuItem value="default">{t("tabs.default")}</MenuItem>
-            <MenuItem value="delete" data-agent-confirm={t("tabs.deleteDescription")}>
-              {t("common.delete")}
-            </MenuItem>
-          </MenuContent>
-        </Menu>
-      ) : null}
-      {renamed ? (
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault()
-            const name = String(new FormData(event.currentTarget).get("name")).trim()
-            if (name) await store.rename(renamed.id, name)
-            setRenaming(null)
-            await reload()
-          }}
-        >
-          <Input
-            ref={nameInput}
-            name="name"
-            aria-label={t("common.rename")}
-            defaultValue={renamed.name}
-          />
-          <Button type="submit">{t("common.save")}</Button>
-        </form>
-      ) : null}
-    </div>
+    <Strip
+      rootRef={rootRef}
+      views={views}
+      label={t("tabs.label")}
+      onReorder={async (ids) => {
+        await store.reorder(ids)
+        await reload()
+      }}
+      onRename={async (id, name) => {
+        await store.rename(id, name)
+        await reload()
+      }}
+    >
+      {({ order, editing, move, startRename }) => {
+        const byId = new Map(views.map((v) => [v.id, v]))
+        const run = async (action: ViewAction, view: SavedView): Promise<void> => {
+          const index = order.indexOf(view.id)
+          const actions: Record<ViewAction, () => unknown> = {
+            // Rendered at once, so the field takes the focus before the menu would give it back.
+            rename: () => flushSync(() => startRename(view.id)),
+            duplicate: () => duplicate(view),
+            save: () => store.set(view.id, { params }).then(reload),
+            "save-as": () => add({ name: newName(), params }, view.id),
+            discard: () => show(view),
+            left: () => move(view.id, index - 1),
+            right: () => move(view.id, index + 1),
+            delete: () =>
+              ask({
+                title: t("tabs.deleteTitle", { name: view.name }),
+                description: t("tabs.deleteDescription"),
+                run: () => void remove(view),
+              }),
+          }
+          await actions[action]()
+        }
+        return (
+          <>
+            {/* The browser's own scrollbar, as GitHub has it. */}
+            <div data-slot="dv-strip-scroller" className="overflow-x-auto">
+              <div className="flex w-max min-w-full items-center">
+                <Tabs
+                  controller={tabs}
+                  value={current?.id ?? null}
+                  onValueChange={(id) => show(byId.get(id as string) as SavedView)}
+                >
+                  <TabsList
+                    variant="line"
+                    aria-label={t("tabs.label")}
+                    className="h-auto gap-0 p-0 group-data-horizontal/tabs:h-auto"
+                  >
+                    {order
+                      .filter((id) => byId.has(id))
+                      .map((id) => {
+                        const view = byId.get(id) as SavedView
+                        const open = view === current
+                        const Icon =
+                          LAYOUT_ICONS[
+                            open
+                              ? state.layout
+                              : parseState(new URLSearchParams(view.params), fields).layout
+                          ]
+                        return (
+                          <parts.Item
+                            key={id}
+                            value={id}
+                            className="group/tab relative flex shrink-0 items-center after:mx-0.5 after:h-4 after:w-px after:bg-border data-[dragging]:opacity-60"
+                          >
+                            <TabsTrigger
+                              value={id}
+                              className="h-9 flex-none gap-2 rounded-b-none border border-b-0 border-transparent ps-3 pe-7 font-normal text-muted-foreground group-data-[editing]/tab:hidden after:hidden data-[selected]:border-border! data-[selected]:font-medium data-[selected]:text-foreground"
+                            >
+                              <TabsTabIcon>
+                                <Icon />
+                              </TabsTabIcon>
+                              {view.name}
+                              {open && modified ? (
+                                <span className="size-2 rounded-full bg-primary">
+                                  <span className="sr-only"> {t("tabs.modified")}</span>
+                                </span>
+                              ) : null}
+                            </TabsTrigger>
+                            {editing === id ? (
+                              <parts.Input
+                                render={<Input />}
+                                aria-label={t("common.rename")}
+                                className="h-9 w-48"
+                              />
+                            ) : null}
+                            <DropdownMenuTrigger
+                              controller={menu}
+                              payload={id}
+                              data-no-drag=""
+                              // One tab stop more, for the open view only.
+                              tabIndex={open ? 0 : -1}
+                              aria-label={t("tabs.optionsFor", { name: view.name })}
+                              render={<Button variant="ghost" size="icon-xs" />}
+                              className="absolute end-1.5 opacity-0 group-focus-within/tab:opacity-100 group-[:hover]/tab:opacity-100 group-data-[editing]/tab:hidden data-[popup-open]:opacity-100 pointer-coarse:opacity-100"
+                            >
+                              <EllipsisIcon aria-hidden="true" />
+                            </DropdownMenuTrigger>
+                          </parts.Item>
+                        )
+                      })}
+                  </TabsList>
+                </Tabs>
+                <DropdownMenu
+                  onAction={(value) => {
+                    if (value === "duplicate") void duplicate(current as SavedView)
+                    else {
+                      const layout = value as Layout
+                      const params = viewParams({ ...defaultState(), layout })
+                      void add({ name: newName(), params })
+                    }
+                  }}
+                >
+                  <DropdownMenuTrigger
+                    render={<Button variant="ghost" />}
+                    className="ms-1 shrink-0 font-normal text-muted-foreground"
+                  >
+                    <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                    {t("tabs.new")}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-52">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>{t("toolbar.layout")}</DropdownMenuLabel>
+                      {LAYOUTS.map((layout) => {
+                        const Icon = LAYOUT_ICONS[layout]
+                        return (
+                          <DropdownMenuItem key={layout} value={layout}>
+                            <Icon aria-hidden="true" />
+                            {t(`layout.${layout}`)}
+                          </DropdownMenuItem>
+                        )
+                      })}
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem value="duplicate" disabled={!current}>
+                        <CopyIcon aria-hidden="true" />
+                        {t("tabs.duplicateView")}
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+            {/* One menu for every tab, outside the strip: its keys and presses stay its own. */}
+            <DropdownMenu
+              controller={menu}
+              onAction={(action) =>
+                void run(action as ViewAction, byId.get(menu.getPayload() as string) as SavedView)
+              }
+              onCheckedChange={async (checked, details) => {
+                const view = byId.get(menu.getPayload() as string) as SavedView
+                if (details.value === "autosave") {
+                  // Turned on for the open view, it saves what that view shows.
+                  const now = checked && view === current
+                  await store.set(view.id, { autosave: checked, ...(now && { params }) })
+                } else {
+                  await store.setDefault(checked ? view.id : undefined)
+                }
+                await reload()
+              }}
+            >
+              <DropdownMenuContent className="w-60">
+                {(menuState) =>
+                  // Nothing while the menu has no view, as before it first opens.
+                  views
+                    .filter((view) => view.id === menuState.payload)
+                    .map((view) => {
+                      const index = order.indexOf(view.id)
+                      const unsaved = view === current && modified
+                      return (
+                        <Fragment key={view.id}>
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem value="rename">
+                              <PencilIcon aria-hidden="true" />
+                              {t("common.rename")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem value="duplicate">
+                              <CopyIcon aria-hidden="true" />
+                              {t("common.duplicate")}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            {unsaved ? (
+                              <DropdownMenuItem value="save">
+                                <SaveIcon aria-hidden="true" />
+                                {t("tabs.save")}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {view === current ? (
+                              <DropdownMenuItem value="save-as">
+                                <PlusIcon aria-hidden="true" />
+                                {t("tabs.saveAs")}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {unsaved ? (
+                              <DropdownMenuItem value="discard">
+                                <Undo2Icon aria-hidden="true" />
+                                {t("tabs.discard")}
+                              </DropdownMenuItem>
+                            ) : null}
+                            <DropdownMenuCheckboxItem
+                              value="autosave"
+                              checked={view.autosave === true}
+                              closeOnSelect
+                            >
+                              <RefreshCwIcon aria-hidden="true" />
+                              {t("tabs.autosave")}
+                            </DropdownMenuCheckboxItem>
+                            <DropdownMenuCheckboxItem
+                              value="default"
+                              checked={defaultId === view.id}
+                              closeOnSelect
+                            >
+                              <StarIcon aria-hidden="true" />
+                              {t("tabs.default")}
+                            </DropdownMenuCheckboxItem>
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem value="left" disabled={index === 0}>
+                              <ArrowLeftIcon aria-hidden="true" />
+                              {t("tabs.left")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem value="right" disabled={index === order.length - 1}>
+                              <ArrowRightIcon aria-hidden="true" />
+                              {t("tabs.right")}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem
+                              value="delete"
+                              variant="destructive"
+                              data-agent-confirm={t("tabs.deleteDescription")}
+                            >
+                              <Trash2Icon aria-hidden="true" />
+                              {t("common.delete")}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </Fragment>
+                      )
+                    })
+                }
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {dialog}
+          </>
+        )
+      }}
+    </Strip>
+  )
+}
+
+interface StripApi {
+  order: string[]
+  editing: string | null
+  move: (id: string, index: number) => boolean
+  startRename: (id: string) => boolean
+}
+
+/** The `viewStrip` root, handing its order and its api to what it wraps. */
+function Strip({
+  rootRef,
+  views,
+  label,
+  onReorder,
+  onRename,
+  children,
+}: {
+  rootRef: Ref<HTMLDivElement>
+  views: SavedView[]
+  label: string
+  onReorder: (ids: string[]) => void
+  onRename: (id: string, name: string) => void
+  children: (strip: StripApi) => ReactNode
+}): ReactNode {
+  const ids = useMemo(() => views.map((v) => v.id), [views])
+  const names = useMemo(() => Object.fromEntries(views.map((v) => [v.id, v.name])), [views])
+  const handle = usePrimitive(viewStrip, {
+    value: ids,
+    names,
+    label,
+    onValueChange: onReorder,
+    onRename,
+  })
+  return usePart(
+    handle,
+    "root",
+    {},
+    {
+      ref: rootRef,
+      className: "min-w-0 border-b",
+      children: ({ order, editing }: { order: string[]; editing: string | null }) =>
+        children({ order, editing, move: handle.api.move, startRename: handle.api.startRename }),
+    },
+    "div",
   )
 }

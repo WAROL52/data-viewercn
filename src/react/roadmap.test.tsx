@@ -38,7 +38,7 @@ test("choosing a zoom puts it in the URL", async () => {
       <RoadmapView />
     </Harness>,
   )
-  await user.click(screen.getByRole("radio", { name: "Week" }))
+  await user.click(screen.getByRole("button", { name: "Week" }))
   expect(adapter.read().get("zoom")).toBe("week")
 })
 

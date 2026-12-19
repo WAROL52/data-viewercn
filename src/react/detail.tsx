@@ -1,17 +1,18 @@
 "use client"
 
+import { type ReactNode, useState } from "react"
 /** Item detail (Q7): a drawer driven by `item=<id>` in the URL, with every field editable and previous/next. */
-import { Button } from "@ui-sdk/react/button"
+import { Button } from "@/components/ui/button"
 import {
   Drawer,
-  DrawerBackdrop,
   DrawerClose,
   DrawerContent,
   DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
   DrawerTitle,
-} from "@ui-sdk/react/drawer"
-import { Input } from "@ui-sdk/react/input"
-import { type ReactNode, useState } from "react"
+} from "@/components/ui/drawer"
+import { Input } from "@/components/ui/input"
 import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields.ts"
 import { cellText, isEditable, parseCell } from "../model/table.ts"
 import { useViewer } from "./viewer.tsx"
@@ -67,35 +68,44 @@ export function ItemDetail(): ReactNode {
   const item = result.items[index]
   const neighbour = (offset: number): Item | undefined => result.items[index + offset]
   return (
-    <Drawer open={item !== undefined} onOpenChange={(open) => !open && void api.closeItem()}>
-      <DrawerBackdrop />
+    <Drawer
+      swipeDirection="right"
+      open={item !== undefined}
+      onOpenChange={(open) => !open && void api.closeItem()}
+    >
       <DrawerContent>
         {item ? (
           <>
-            <DrawerTitle>{itemTitle(item, fields)}</DrawerTitle>
-            <DrawerDescription>
-              {t("detail.description", { id: String(item.id) })}
-            </DrawerDescription>
-            <div data-slot="dv-detail-nav">
+            <DrawerHeader>
+              <DrawerTitle>{itemTitle(item, fields)}</DrawerTitle>
+              <DrawerDescription>
+                {t("detail.description", { id: String(item.id) })}
+              </DrawerDescription>
+            </DrawerHeader>
+            <div data-slot="dv-detail-nav" className="flex gap-2 px-4">
               <Button
+                variant="outline"
                 disabled={!neighbour(-1)}
                 onClick={() => void api.openItem(String(neighbour(-1)?.id))}
               >
                 {t("detail.prev")}
               </Button>
               <Button
+                variant="outline"
                 disabled={!neighbour(1)}
                 onClick={() => void api.openItem(String(neighbour(1)?.id))}
               >
                 {t("detail.next")}
               </Button>
             </div>
-            <dl>
+            <dl className="min-h-0 flex-1 overflow-auto px-4">
               {Object.keys(fields).map((field) => (
                 <FieldRow key={`${item.id}-${field}`} item={item} field={field} />
               ))}
             </dl>
-            <DrawerClose>{t("common.close")}</DrawerClose>
+            <DrawerFooter>
+              <DrawerClose render={<Button variant="outline" />}>{t("common.close")}</DrawerClose>
+            </DrawerFooter>
           </>
         ) : null}
       </DrawerContent>

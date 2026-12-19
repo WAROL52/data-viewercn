@@ -82,21 +82,39 @@
     },
     {
       "name": "data-viewercn-react",
-      "description": "The viewer root, the URL state hook, toolbar, item detail and saved view tabs, on ui-sdk.",
+      "description": "The viewer root, the URL state hook, view header, saved view tabs, filter bar and item detail, with shadcn components on ui-sdk.",
       "dependencies": [
         "@ui-sdk/core@0.1.0-beta.26",
         "@ui-sdk/react@0.1.0-beta.26",
+        "class-variance-authority",
+        "cn",
+        "lucide-react",
         "react",
         "react-dom"
       ],
       "devDependencies": ["@types/react", "@types/react-dom"],
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-model"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-model",
+        "button",
+        "dropdown-menu",
+        "input",
+        "tabs",
+        "badge",
+        "input-group",
+        "drawer",
+        "alert-dialog"
+      ],
       "type": "registry:file",
       "files": [
         {
           "path": "src/core/viewer/viewer.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/core/viewer/viewer.ts"
+        },
+        {
+          "path": "src/core/view-tabs/view-tabs.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/core/view-tabs/view-tabs.ts"
         },
         {
           "path": "src/react/viewer.tsx",
@@ -109,6 +127,16 @@
           "target": "~/data-viewercn/react/use-view-state.ts"
         },
         {
+          "path": "src/react/view-header.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-header.tsx"
+        },
+        {
+          "path": "src/react/view-tabs.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-tabs.tsx"
+        },
+        {
           "path": "src/react/toolbar.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/toolbar.tsx"
@@ -119,16 +147,20 @@
           "target": "~/data-viewercn/react/detail.tsx"
         },
         {
-          "path": "src/react/view-tabs.tsx",
+          "path": "src/react/confirm.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/view-tabs.tsx"
+          "target": "~/data-viewercn/react/confirm.tsx"
+        },
+        {
+          "path": "src/react/layout-icons.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/layout-icons.ts"
         }
       ]
     },
     {
       "name": "data-viewercn-styles",
-      "description": "Default stylesheet of the layouts, over ui-sdk's web.css. Import it in the global stylesheet.",
-      "dependencies": ["@ui-sdk/core@0.1.0-beta.26"],
+      "description": "The look of the layouts, in your shadcn theme's colors. Import it in the global stylesheet.",
       "type": "registry:file",
       "files": [
         {
@@ -142,7 +174,7 @@
       "name": "data-viewercn-table",
       "description": "Table layout: a ui-sdk grid with sortable headers, groups and cells edited in place.",
       "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
+      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react", "button"],
       "type": "registry:file",
       "files": [
         {
@@ -180,7 +212,11 @@
       "name": "data-viewercn-roadmap",
       "description": "Roadmap layout: bars on a time scale, moved and resized.",
       "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "toggle-group"
+      ],
       "type": "registry:file",
       "files": [
         {
@@ -217,10 +253,13 @@
     {
       "name": "data-viewercn-dashboard",
       "description": "Dashboard layout: sections in rows, edited in place.",
-      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
-        "WAROL52/data-viewercn/data-viewercn-chart"
+        "WAROL52/data-viewercn/data-viewercn-chart",
+        "button",
+        "dropdown-menu",
+        "toggle"
       ],
       "type": "registry:file",
       "files": [

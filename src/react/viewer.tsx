@@ -1,7 +1,6 @@
 "use client"
 
 /** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
-import { OverlayHost } from "@ui-sdk/react/overlays"
 import type { PartProps } from "@ui-sdk/react/primitive"
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive"
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from "react"
@@ -108,12 +107,7 @@ export function DataViewer({
     [fields, value, visible, translate, locale, handle.api, today, commit, onItemChange],
   )
   const root = usePart(handle, "root", {}, { ...props, children }, "section")
-  return (
-    <Context.Provider value={context}>
-      {root}
-      <OverlayHost />
-    </Context.Provider>
-  )
+  return <Context.Provider value={context}>{root}</Context.Provider>
 }
 
 export type { MessageKey }
