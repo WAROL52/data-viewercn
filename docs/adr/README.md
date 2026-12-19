@@ -1,0 +1,7 @@
+# Décisions d'architecture
+
+Un fichier par décision, numéroté, avec : contexte, décision, conséquences. Les décisions de produit (26 questions du grill) sont dans `../data-viewercn-design.md`.
+
+- [0001 — Mêmes outils qu'api-storecn et couverture à 100 %](0001-outils-comme-api-storecn-couverture-100.md)
+- [0002 — Composants React en `.ts` avec `createElement`](0002-react-en-ts-avec-createelement.md)
+- [0003 — Rendu des charts en SVG dans l'adaptateur React](0003-chart-svg-dans-l-adaptateur.md)

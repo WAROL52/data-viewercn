@@ -1,0 +1,105 @@
+// Demo data shared by the SSR and CSR pages. Imports use the repo's src/ directly:
+// in a real project these files are the ones the shadcn CLI copied under ~/data-viewercn/.
+import { defineFields, field, type Item } from "../../src/fields.ts"
+
+export const fields = defineFields({
+  title: field.text({ label: "Title" }),
+  status: field.select(
+    [
+      { value: "Todo", color: "#d97706" },
+      { value: "In progress", color: "#2563eb" },
+      { value: "Done", color: "#16a34a" },
+    ],
+    { label: "Status" },
+  ),
+  priority: field.select([{ value: "P0" }, { value: "P1" }, { value: "P2" }], {
+    label: "Priority",
+  }),
+  assignee: field.text({ label: "Assignee" }),
+  estimate: field.number({ label: "Estimate" }),
+  start: field.date({ label: "Start" }),
+  end: field.date({ label: "End" }),
+})
+
+export const items: Item[] = [
+  {
+    id: 1,
+    title: "Login page",
+    status: "Done",
+    priority: "P1",
+    assignee: "Ana",
+    estimate: 3,
+    start: "2026-02-02",
+    end: "2026-02-13",
+  },
+  {
+    id: 2,
+    title: "Shopping cart",
+    status: "In progress",
+    priority: "P0",
+    assignee: "Bo",
+    estimate: 8,
+    start: "2026-02-09",
+    end: "2026-03-06",
+  },
+  {
+    id: 3,
+    title: "Payment API",
+    status: "In progress",
+    priority: "P0",
+    assignee: "Ana",
+    estimate: 13,
+    start: "2026-02-23",
+    end: "2026-03-27",
+  },
+  {
+    id: 4,
+    title: "Email receipts",
+    status: "Todo",
+    priority: "P2",
+    assignee: "Cy",
+    estimate: 2,
+    start: "2026-03-16",
+    end: "2026-03-20",
+  },
+  {
+    id: 5,
+    title: "Search filters",
+    status: "Todo",
+    priority: "P1",
+    assignee: "Bo",
+    estimate: 5,
+    start: "2026-03-09",
+    end: "2026-03-27",
+  },
+  {
+    id: 6,
+    title: "Dark mode",
+    status: "Todo",
+    priority: "P2",
+    assignee: "",
+    estimate: 3,
+    start: "2026-04-01",
+    end: "2026-04-10",
+  },
+  {
+    id: 7,
+    title: "Accessibility audit",
+    status: "Done",
+    priority: "P1",
+    assignee: "Cy",
+    estimate: 5,
+    start: "2026-02-02",
+    end: "2026-02-20",
+  },
+  {
+    id: 8,
+    title: "Onboarding tour",
+    status: "Todo",
+    priority: "P2",
+    assignee: "Ana",
+    estimate: 5,
+    start: null,
+    end: null,
+  },
+]

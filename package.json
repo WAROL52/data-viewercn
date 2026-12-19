@@ -1,0 +1,33 @@
+{
+  "name": "data-viewercn",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Vues de données (Table, Board, Roadmap, Chart, Dashboard) distribuées comme code source via un registry shadcn.",
+  "scripts": {
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.react.json --noEmit",
+    "biome": "biome ci .",
+    "coverage": "node scripts/check-coverage.mjs",
+    "check": "pnpm run typecheck && pnpm run biome && pnpm run test && pnpm run coverage",
+    "test:install": "node scripts/check-install.mjs",
+    "playground": "pnpm --filter data-viewercn-playground dev",
+    "playground:build": "pnpm --filter data-viewercn-playground build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@types/node": "24.3.0",
+    "typescript": "5.9.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.1",
+    "@types/jsdom": "^30.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

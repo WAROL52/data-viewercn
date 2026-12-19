@@ -1,0 +1,4 @@
+node_modules/
+*.tsbuildinfo
+playground/.next/
+playground/next-env.d.ts

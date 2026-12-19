@@ -1,0 +1,43 @@
+# Glossaire — data-viewercn
+
+Vocabulaire du domaine. Pas de détail d'implémentation ici : voir `docs/data-viewercn-design.md` et le code.
+
+**Vue**
+Une configuration nommée d'affichage (layout Table/Board/Roadmap/Chart/Dashboard + champs, groupement, tri, filtre) appliquée à un jeu de données.
+_À éviter_ : page, écran, view mode.
+
+**État de vue**
+L'ensemble des valeurs (layout, filtre, tri, groupement, champs visibles, slice, agrégat, item ouvert…) sérialisé dans l'URL.
+_À éviter_ : settings, préférences.
+
+**Vue sauvegardée**
+Un état de vue nommé, persisté par le `ViewStore` (localStorage par défaut) et rappelable via un onglet.
+_À éviter_ : favori, preset.
+
+**Cœur**
+La partie sans framework ni DOM : modèle de champs, état de vue, (dé)sérialisation URL, moteur filtre/tri/groupe, agrégats, modèle de chart.
+_À éviter_ : engine, lib.
+
+**Schema provider**
+Un petit adaptateur optionnel qui lit la structure d'un schéma (champs, types, enums) et la convertit en définitions de champs data-viewercn.
+_À éviter_ : parser, driver.
+
+**Slice**
+Le panneau latéral qui liste les valeurs d'un champ avec leurs compteurs et restreint les items affichés à la valeur choisie, commun à tous les layouts.
+_À éviter_ : facette, filtre latéral.
+
+**Swimlane**
+Le regroupement horizontal d'un Board par un champ, en plus des colonnes ; c'est le « group by » du Board.
+_À éviter_ : ligne, couloir.
+
+**Requête `q`**
+Le texte de recherche/filtre d'une vue (`champ:valeur`, `-champ:valeur`, `OR`…). Le cœur le transforme en AST.
+_À éviter_ : filtre texte, search string.
+
+**ViewStore**
+L'interface branchable qui persiste les vues sauvegardées (noms, ordre, définitions, vue par défaut) et les dashboards.
+_À éviter_ : storage, repository.
+
+**Capacités** (`capabilities`)
+Ce qu'un adaptateur serveur déclare savoir faire (nombre de champs de tri, agrégats, groupement) pour que l'interface n'offre pas une action impossible.
+_À éviter_ : options serveur, flags.

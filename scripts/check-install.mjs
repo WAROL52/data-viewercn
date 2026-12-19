@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// Test d'installation des items de registry.json dans un projet vide (npm run test:install).
+//
+// Pour chaque item, le CLI shadcn installe l'item depuis un registry local (ce dépôt), puis tsc
+// compile le résultat. Les registryDependencies internes (`data-viewercn/<item>`) sont servies
+// depuis le même registre local : le test ne contacte que le registre npm (via shadcn et ses
+// `dependencies`).
+//
+// Option : `--item <nom>` n'installe qu'un seul item.
+
+import { execFile } from "node:child_process"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { promisify } from "node:util"
+
+const execFileAsync = promisify(execFile)
+const racine = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const SHADCN = "shadcn@4.10.0"
+const SCHEMA_ITEM = "https://ui.shadcn.com/schema/registry-item.json"
+const PREFIXE = "WAROL52/data-viewercn/"
+const seul = process.argv.includes("--item")
+  ? process.argv[process.argv.indexOf("--item") + 1]
+  : null
+
+const echecs = []
+function verifier(condition, message) {
+  if (condition) console.log(`  ok    ${message}`)
+  else {
+    console.log(`  ECHEC ${message}`)
+    echecs.push(message)
+  }
+}
+
+async function lancer(commande, args, cwd) {
+  const npx = process.platform === "win32" && commande === "npx" ? "npx.cmd" : commande
+  try {
+    const { stdout, stderr } = await execFileAsync(npx, args, {
+      cwd,
+      timeout: 300_000,
+      maxBuffer: 32 * 1024 * 1024,
+    })
+    return { code: 0, sortie: stdout + stderr }
+  } catch (erreur) {
+    return {
+      code: typeof erreur.code === "number" ? erreur.code : 1,
+      sortie: `${erreur.stdout ?? ""}${erreur.stderr ?? ""}${erreur.message}`,
+    }
+  }
+}
+
+const registre = JSON.parse(await readFile(join(racine, "registry.json"), "utf8"))
+const items = registre.items.filter((i) => seul === null || i.name === seul)
+if (items.length === 0) throw new Error(`no item to install (${seul ?? "registry is empty"})`)
+
+console.log("1. Registry")
+for (const item of items) {
+  for (const f of item.files) {
+    const existe = await readFile(join(racine, f.path), "utf8").then(
+      () => true,
+      () => false,
+    )
+    verifier(existe, `${item.name}: ${f.path} exists`)
+  }
+  for (const dep of item.registryDependencies ?? []) {
+    const nom = dep.startsWith(PREFIXE) ? dep.slice(PREFIXE.length) : null
+    verifier(
+      nom !== null && registre.items.some((i) => i.name === nom),
+      `${item.name}: registry dependency ${dep} resolves inside the registry`,
+    )
+  }
+}
+
+async function ecrireRegistreLocal(dossier) {
+  const chemins = new Map()
+  await mkdir(dossier, { recursive: true })
+  for (const item of registre.items) chemins.set(item.name, join(dossier, `${item.name}.json`))
+  for (const item of registre.items) {
+    const fichiers = await Promise.all(
+      item.files.map(async (f) => ({
+        ...f,
+        content: await readFile(join(racine, f.path), "utf8"),
+      })),
+    )
+    const dependances = (item.registryDependencies ?? []).map((d) =>
+      d.startsWith(PREFIXE) ? chemins.get(d.slice(PREFIXE.length)) : d,
+    )
+    const contenu = {
+      $schema: SCHEMA_ITEM,
+      name: item.name,
+      type: item.type,
+      dependencies: item.dependencies ?? [],
+      devDependencies: item.devDependencies ?? [],
+      registryDependencies: dependances,
+      files: fichiers,
+    }
+    await writeFile(chemins.get(item.name), JSON.stringify(contenu, null, 2))
+  }
+  return chemins
+}
+
+async function creerProjetVide(dossier) {
+  await writeFile(
+    join(dossier, "package.json"),
+    JSON.stringify({ name: "projet-vide", private: true, type: "module" }, null, 2),
+  )
+  await cp(join(racine, "components.json"), join(dossier, "components.json"))
+  const tsconfig = JSON.parse(await readFile(join(racine, "tsconfig.json"), "utf8"))
+  tsconfig.compilerOptions.types = []
+  tsconfig.compilerOptions.lib = ["ES2022", "ESNext.Disposable", "DOM", "DOM.Iterable"]
+  tsconfig.include = ["**/*.ts"]
+  await writeFile(join(dossier, "tsconfig.json"), JSON.stringify(tsconfig, null, 2))
+}
+
+const racineTemporaire = await mkdtemp(join(tmpdir(), "data-viewercn-installation-"))
+try {
+  const chemins = await ecrireRegistreLocal(join(racineTemporaire, "registre"))
+  for (const item of items) {
+    console.log(`2. Installing ${item.name}`)
+    const dossier = join(racineTemporaire, `projet-${item.name}`)
+    await mkdir(dossier)
+    await creerProjetVide(dossier)
+    const installation = await lancer(
+      "npx",
+      ["--yes", SHADCN, "add", chemins.get(item.name), "--yes", "--overwrite"],
+      dossier,
+    )
+    verifier(installation.code === 0, `shadcn add ${SHADCN} ${item.name} finishes without error`)
+    if (installation.code !== 0) console.log(installation.sortie.slice(-2000))
+
+    for (const f of item.files) {
+      const cible = f.target.replace(/^~\//, "")
+      const installe = await readFile(join(dossier, cible), "utf8").catch(() => null)
+      const attendu = await readFile(join(racine, f.path), "utf8")
+      verifier(installe === attendu, `${cible} is installed with the registry content`)
+    }
+
+    const tsc = join(racine, "node_modules/typescript/bin/tsc")
+    const compilation = await lancer(
+      process.execPath,
+      [tsc, "-p", "tsconfig.json", "--noEmit"],
+      dossier,
+    )
+    verifier(compilation.code === 0, `${item.name}: tsc compiles the installed project`)
+    if (compilation.code !== 0) console.log(compilation.sortie.slice(-2000))
+  }
+} finally {
+  await rm(racineTemporaire, { recursive: true, force: true })
+}
+
+if (echecs.length > 0) {
+  console.log(`\nInstallation test failed: ${echecs.length} check(s).`)
+  process.exit(1)
+}
+console.log("\nInstallation test passed.")
