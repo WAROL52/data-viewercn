@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { renderToString } from "react-dom/server"
-import { DataViewer, type DataViewerProps, h } from "./react-core.ts"
-import { byText, click, fields, items, q, qa, render } from "./react-harness.test.ts"
-import { nextSort, TableView } from "./react-table.ts"
-import { defaultState, type ViewState } from "./state.ts"
+import { defaultState, type ViewState } from "../core/state.ts"
+import { DataViewer, type DataViewerProps, h } from "./core.ts"
+import { byText, click, fields, items, q, qa, render } from "./harness.test.ts"
+import { nextSort, TableView } from "./table.ts"
 
 const props = (extra: Partial<DataViewerProps> = {}): DataViewerProps => ({
   fields,

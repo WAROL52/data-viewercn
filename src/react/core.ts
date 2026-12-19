@@ -13,7 +13,7 @@ import {
   useMemo,
   useState,
 } from "react"
-import type { DashboardDef } from "./dashboard.ts"
+import type { DashboardDef } from "../core/dashboard.ts"
 import {
   type Capabilities,
   clampState,
@@ -21,7 +21,7 @@ import {
   runView,
   sliceValues,
   type ViewResult,
-} from "./engine.ts"
+} from "../core/engine.ts"
 import {
   type FieldDef,
   type Fields,
@@ -30,7 +30,7 @@ import {
   optionLabel,
   type SelectOption,
   valueKey,
-} from "./fields.ts"
+} from "../core/fields.ts"
 import {
   createTranslator,
   formatDate,
@@ -39,8 +39,8 @@ import {
   type MessageParams,
   type Messages,
   type Translator,
-} from "./i18n.ts"
-import { tokenizeQuery } from "./query.ts"
+} from "../core/i18n.ts"
+import { tokenizeQuery } from "../core/query.ts"
 import {
   LAYOUTS,
   type Layout,
@@ -48,7 +48,7 @@ import {
   type SortRule,
   serializeState,
   type ViewState,
-} from "./state.ts"
+} from "../core/state.ts"
 
 type Props = object | null
 export const h = createElement as unknown as (

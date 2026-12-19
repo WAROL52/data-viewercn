@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { buildChartModel } from "./chart.ts"
-import { createTranslator } from "./i18n.ts"
+import { buildChartModel } from "../core/chart.ts"
+import { createTranslator } from "../core/i18n.ts"
+import { CHART_TYPES, type ChartConfig, defaultState, type ViewState } from "../core/state.ts"
 import {
   ChartBlock,
   ChartConfigFields,
@@ -9,10 +10,9 @@ import {
   ChartView,
   chartFromForm,
   FLAGS_BY_TYPE,
-} from "./react-chart.ts"
-import { DataViewer, type DataViewerProps, h } from "./react-core.ts"
-import { check, fields, items, q, qa, render, setValue } from "./react-harness.test.ts"
-import { CHART_TYPES, type ChartConfig, defaultState, type ViewState } from "./state.ts"
+} from "./chart.ts"
+import { DataViewer, type DataViewerProps, h } from "./core.ts"
+import { check, fields, items, q, qa, render, setValue } from "./harness.test.ts"
 
 const t = createTranslator()
 const config = (extra: Partial<ChartConfig> = {}): ChartConfig => ({

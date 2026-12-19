@@ -6,7 +6,7 @@ Les tests s'exécutent avec `node --test` directement sur les fichiers `.ts` (AD
 
 ## Décision
 
-L'adaptateur React (`src/react-*.ts`) est écrit en TypeScript sans JSX, avec un alias `h = createElement`. Aucun fichier `.tsx` dans `src/`. Le cœur reste vérifié sans DOM par `tsconfig.json` ; les fichiers `react*.ts` le sont par `tsconfig.react.json` (lib DOM).
+L'adaptateur React (`src/react/*.ts`) est écrit en TypeScript sans JSX, avec un alias `h = createElement`. Aucun fichier `.tsx` dans `src/`. Le cœur reste vérifié sans DOM par `tsconfig.json` ; les fichiers de `src/react/` le sont par `tsconfig.react.json` (lib DOM).
 
 ## Conséquences
 

@@ -1,9 +1,9 @@
 "use client"
 /** Board layout (Q16): columns by a field, swimlanes by `group`, drag and drop to move a card. */
 import type { ChangeEvent, DragEvent, ReactElement } from "react"
-import { type Board, boardPatch, buildBoard } from "./board.ts"
-import { fieldLabel, type Item, valueKey } from "./fields.ts"
-import { ActionsMenu, CellValue, h, ItemLink, useViewer } from "./react-core.ts"
+import { type Board, boardPatch, buildBoard } from "../core/board.ts"
+import { fieldLabel, type Item, valueKey } from "../core/fields.ts"
+import { ActionsMenu, CellValue, h, ItemLink, useViewer } from "./core.ts"
 
 export function BoardView(): ReactElement {
   const ctx = useViewer()

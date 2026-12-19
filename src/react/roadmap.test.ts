@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { DataViewer, type DataViewerProps, h } from "./react-core.ts"
+import { defaultState, type ViewState } from "../core/state.ts"
+import { DataViewer, type DataViewerProps, h } from "./core.ts"
 import {
   click,
   fields,
@@ -13,9 +14,8 @@ import {
   setValue,
   width,
   win,
-} from "./react-harness.test.ts"
-import { RoadmapView } from "./react-roadmap.ts"
-import { defaultState, type ViewState } from "./state.ts"
+} from "./harness.test.ts"
+import { RoadmapView } from "./roadmap.ts"
 
 const state = (extra: Partial<ViewState> = {}): ViewState => ({
   ...defaultState(),

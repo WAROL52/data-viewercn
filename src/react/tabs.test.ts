@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { DataViewer, type DataViewerProps, h } from "./react-core.ts"
+import { defaultState, type ViewState } from "../core/state.ts"
+import { createMemoryViewStore, type SavedView } from "../core/store.ts"
+import { DataViewer, type DataViewerProps, h } from "./core.ts"
 import {
   byText,
   click,
@@ -13,10 +15,8 @@ import {
   render,
   setValue,
   submit,
-} from "./react-harness.test.ts"
-import { ViewTabs } from "./react-tabs.ts"
-import { defaultState, type ViewState } from "./state.ts"
-import { createMemoryViewStore, type SavedView } from "./store.ts"
+} from "./harness.test.ts"
+import { ViewTabs } from "./tabs.ts"
 
 const seed = (): SavedView[] => [
   { id: "v1", name: "All", params: "" },

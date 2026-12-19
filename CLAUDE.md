@@ -10,7 +10,7 @@
 ## Règles du dépôt
 
 - Couverture à 100 % des lignes, branches et fonctions, sans exclusion (ADR 0001).
-- Le cœur (`src/`) n'importe ni React, ni DOM, ni routeur, ni lib de validation. Les adaptateurs (React, schema providers) sont des fichiers séparés, chacun un item de registry (décisions Q1, Q4, Q11 de `docs/data-viewercn-design.md`).
+- Le cœur (`src/core/`) n'importe ni React, ni DOM, ni routeur, ni lib de validation. Les adaptateurs (React, schema providers) sont des fichiers séparés, chacun un item de registry (décisions Q1, Q4, Q11 de `docs/data-viewercn-design.md`).
 - Vocabulaire : `GLOSSARY.md`. Décisions d'architecture : `docs/adr/`. Spécification de départ : `docs/data-viewercn-design.md` (26 décisions) et son prototype `docs/data-viewercn-visual.html`.
 - Les messages d'erreur du paquet sont en anglais.
 - Développement test-first (skill `tdd`) : un test qui échoue, puis le code minimal.
@@ -20,10 +20,10 @@
 
 ## Tests
 
-- Tests React : `src/react-*.test.ts` avec jsdom (`src/react-harness.test.ts`). Les composants sont des `.ts` écrits avec `createElement` (ADR 0002) pour que `node --test` les exécute sans transpileur.
+- Tests React : `src/react/*.test.ts` avec jsdom (`src/react/harness.test.ts`). Les composants sont des `.ts` écrits avec `createElement` (ADR 0002) pour que `node --test` les exécute sans transpileur.
 - Ne jamais écrire `assert.equal(element, null)` ni comparer un élément DOM : un échec fait formater tout l'arbre jsdom et fige la machine. Utiliser `assert.ok(element === null)`.
 - Lancer un fichier de test à la fois avec des limites : `nice -n 19 timeout -s KILL 40 node --max-old-space-size=1024 --test --test-force-exit <fichier>`.
-- `pnpm run typecheck` vérifie le cœur sans DOM (`tsconfig.json`) puis l'adaptateur React avec DOM (`tsconfig.react.json`).
+- `pnpm run typecheck` vérifie le cœur sans DOM (`tsconfig.json`, `src/core/`) puis l'adaptateur React avec DOM (`tsconfig.react.json`).
 
 ## Documentation
 

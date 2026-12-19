@@ -1,8 +1,9 @@
 "use client"
 /** Table layout (Q14): sortable headers, groups with aggregates, inline editing, item actions. */
 import type { ReactElement } from "react"
-import { fieldLabel, type Item } from "./fields.ts"
-import type { MessageKey } from "./i18n.ts"
+import { fieldLabel, type Item } from "../core/fields.ts"
+import type { MessageKey } from "../core/i18n.ts"
+import type { SortRule } from "../core/state.ts"
 import {
   ActionsMenu,
   EditableCell,
@@ -11,8 +12,7 @@ import {
   ItemLink,
   StateLink,
   useViewer,
-} from "./react-core.ts"
-import type { SortRule } from "./state.ts"
+} from "./core.ts"
 
 /** Sort cycle of a header: ascending, descending, then off. */
 export function nextSort(sort: SortRule[], field: string): SortRule[] {

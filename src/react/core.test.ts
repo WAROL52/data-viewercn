@@ -2,8 +2,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { ReactElement } from "react"
 import { renderToString } from "react-dom/server"
-import { clientCapabilities } from "./engine.ts"
-import type { Item } from "./fields.ts"
+import { clientCapabilities } from "../core/engine.ts"
+import type { Item } from "../core/fields.ts"
+import { defaultState, type ViewState } from "../core/state.ts"
 import {
   ActionsMenu,
   CellValue,
@@ -14,7 +15,7 @@ import {
   h,
   ItemLink,
   useViewer,
-} from "./react-core.ts"
+} from "./core.ts"
 import {
   blur,
   byText,
@@ -28,8 +29,7 @@ import {
   render,
   setValue,
   submit,
-} from "./react-harness.test.ts"
-import { defaultState, type ViewState } from "./state.ts"
+} from "./harness.test.ts"
 
 const base = (extra: Partial<DataViewerProps> = {}): DataViewerProps => ({
   fields,

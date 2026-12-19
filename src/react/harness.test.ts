@@ -136,7 +136,7 @@ export function width(el: Element, w: number): void {
   })
 }
 
-import { defineFields, field, type Item } from "./fields.ts"
+import { defineFields, field, type Item } from "../core/fields.ts"
 
 export const fields = defineFields({
   title: field.text({ label: "Title" }),

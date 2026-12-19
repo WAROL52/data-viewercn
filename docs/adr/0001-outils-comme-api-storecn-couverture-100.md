@@ -7,7 +7,7 @@ data-viewercn est distribué comme code source via un registry shadcn, comme api
 ## Décision
 
 - Outils identiques à api-storecn : pnpm, TypeScript strict, Biome, tests `node --test` exécutés directement sur les `.ts`, script de couverture de Node.
-- Couverture de 100 % des lignes, branches et fonctions de `src/*.ts`, **sans aucune exclusion**.
+- Couverture de 100 % des lignes, branches et fonctions de `src/{core,react}/*.ts`, **sans aucune exclusion**.
 - Un test d'installation (`pnpm run test:install`) installe chaque item de `registry.json` dans un projet vide avec le CLI shadcn puis compile.
 
 ## Conséquences

@@ -29,20 +29,13 @@ import {
   shiftSection,
   updateRow,
   updateSection,
-} from "./dashboard.ts"
-import { aggregate, filterItems } from "./engine.ts"
-import { fieldLabel } from "./fields.ts"
-import type { MessageKey } from "./i18n.ts"
-import { ChartBlock, ChartConfigFields, chartFromForm } from "./react-chart.ts"
-import {
-  CellValue,
-  formatAggregate,
-  h,
-  ItemLink,
-  useViewer,
-  type ViewerContext,
-} from "./react-core.ts"
-import { AGG_OPS, type Aggregate, resolveChart } from "./state.ts"
+} from "../core/dashboard.ts"
+import { aggregate, filterItems } from "../core/engine.ts"
+import { fieldLabel } from "../core/fields.ts"
+import type { MessageKey } from "../core/i18n.ts"
+import { AGG_OPS, type Aggregate, resolveChart } from "../core/state.ts"
+import { ChartBlock, ChartConfigFields, chartFromForm } from "./chart.ts"
+import { CellValue, formatAggregate, h, ItemLink, useViewer, type ViewerContext } from "./core.ts"
 
 const aggText = (a: Aggregate): string => (a.field ? `${a.op}:${a.field}` : "count")
 const parseAgg = (v: string): Aggregate => {

@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "Vues de données (Table, Board, Roadmap, Chart, Dashboard) distribuées comme code source via un registry shadcn.",
   "scripts": {
-    "test": "node --test src/*.test.ts",
+    "test": "node --test src/*/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.react.json --noEmit",
     "biome": "biome ci .",
     "coverage": "node scripts/check-coverage.mjs",

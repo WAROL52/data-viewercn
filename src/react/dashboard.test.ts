@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { type ReactElement, useState } from "react"
-import { type DashboardDef, defaultDashboard } from "./dashboard.ts"
-import { DataViewer, type DataViewerProps, h } from "./react-core.ts"
-import { DashboardView } from "./react-dashboard.ts"
+import { type DashboardDef, defaultDashboard } from "../core/dashboard.ts"
+import { defaultState } from "../core/state.ts"
+import { DataViewer, type DataViewerProps, h } from "./core.ts"
+import { DashboardView } from "./dashboard.ts"
 import {
   byText,
   check,
@@ -15,8 +16,7 @@ import {
   qa,
   render,
   setValue,
-} from "./react-harness.test.ts"
-import { defaultState } from "./state.ts"
+} from "./harness.test.ts"
 
 const base: DataViewerProps = {
   fields,

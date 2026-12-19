@@ -1,5 +1,5 @@
 // Contrôle de couverture (npm run coverage) : lance les tests avec la couverture de Node, échoue sous 100 %.
-// Lignes, branches et fonctions de src/*.ts hors tests, sans aucune exclusion (ADR 0001).
+// Lignes, branches et fonctions de src/{core,react}/*.ts hors tests, sans aucune exclusion (ADR 0001).
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -8,13 +8,16 @@ import { fileURLToPath } from "node:url"
 
 const racine = fileURLToPath(new URL("..", import.meta.url))
 const vendores = new Set()
-const sources = readdirSync(join(racine, "src"))
-  .filter((nom) => nom.endsWith(".ts") && !nom.endsWith(".test.ts"))
-  .map((nom) => `src/${nom}`)
-  .filter((source) => !vendores.has(source))
-const tests = readdirSync(join(racine, "src"))
-  .filter((nom) => nom.endsWith(".test.ts"))
-  .map((nom) => `src/${nom}`)
+const liste = (filtre) =>
+  ["core", "react"].flatMap((dir) =>
+    readdirSync(join(racine, "src", dir))
+      .filter(filtre)
+      .map((nom) => `src/${dir}/${nom}`),
+  )
+const sources = liste((nom) => nom.endsWith(".ts") && !nom.endsWith(".test.ts")).filter(
+  (source) => !vendores.has(source),
+)
+const tests = liste((nom) => nom.endsWith(".test.ts"))
 
 const dossier = mkdtempSync(join(tmpdir(), "coverage-"))
 const rapport = join(dossier, "lcov.info")

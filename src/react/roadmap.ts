@@ -1,17 +1,17 @@
 "use client"
 /** Roadmap layout (Q19): bars on a time scale, drag to move or resize, keyboard too. */
 import { type KeyboardEvent, type PointerEvent, type ReactElement, useRef } from "react"
-import { fieldLabel } from "./fields.ts"
-import { formatDate, type MessageKey } from "./i18n.ts"
-import { CellValue, h, ItemLink, StateForm, StateLink, useViewer } from "./react-core.ts"
+import { fieldLabel } from "../core/fields.ts"
+import { formatDate, type MessageKey } from "../core/i18n.ts"
 import {
   buildRoadmap,
   dateFieldKeys,
   type RoadmapBar,
   type RoadmapDrag,
   roadmapPatch,
-} from "./roadmap.ts"
-import { ZOOMS } from "./state.ts"
+} from "../core/roadmap.ts"
+import { ZOOMS } from "../core/state.ts"
+import { CellValue, h, ItemLink, StateForm, StateLink, useViewer } from "./core.ts"
 
 const spanDays = (start: string, end: string): number =>
   Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1

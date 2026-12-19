@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { BoardView } from "./react-board.ts"
-import { DataViewer, type DataViewerProps, h } from "./react-core.ts"
-import { drag, fields, items, q, qa, render, setValue } from "./react-harness.test.ts"
-import { defaultState, type ViewState } from "./state.ts"
+import { defaultState, type ViewState } from "../core/state.ts"
+import { BoardView } from "./board.ts"
+import { DataViewer, type DataViewerProps, h } from "./core.ts"
+import { drag, fields, items, q, qa, render, setValue } from "./harness.test.ts"
 
 const props = (extra: Partial<DataViewerProps> = {}): DataViewerProps => ({
   fields,

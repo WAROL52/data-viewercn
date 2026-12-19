@@ -1,10 +1,9 @@
 "use client"
 /** Chart layout (Q5, Q22): an SVG renderer for the core chart model, with the "Configure chart" panel. */
 import type { ReactElement } from "react"
-import { buildChartModel, type ChartModel, isStacked } from "./chart.ts"
-import { type Fields, fieldLabel, type Item } from "./fields.ts"
-import { formatNumber, type MessageKey, type Translator } from "./i18n.ts"
-import { h, StateForm, useViewer } from "./react-core.ts"
+import { buildChartModel, type ChartModel, isStacked } from "../core/chart.ts"
+import { type Fields, fieldLabel, type Item } from "../core/fields.ts"
+import { formatNumber, type MessageKey, type Translator } from "../core/i18n.ts"
 import {
   AGG_OPS,
   CHART_FLAGS,
@@ -15,7 +14,8 @@ import {
   type ChartType,
   parseState,
   resolveChart,
-} from "./state.ts"
+} from "../core/state.ts"
+import { h, StateForm, useViewer } from "./core.ts"
 
 /** Which display options each chart type offers (the type registry). */
 export const FLAGS_BY_TYPE: Record<ChartType, ChartFlag[]> = {

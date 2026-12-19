@@ -9,69 +9,69 @@
       "description": "Core of the data views: fields, q language, view state and URL, engine, chart/board/roadmap/dashboard models, view store, i18n. No framework, no DOM.",
       "files": [
         {
-          "path": "src/fields.ts",
+          "path": "src/core/fields.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/fields.ts"
+          "target": "~/data-viewercn/core/fields.ts"
         },
         {
-          "path": "src/query.ts",
+          "path": "src/core/query.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/query.ts"
+          "target": "~/data-viewercn/core/query.ts"
         },
         {
-          "path": "src/state.ts",
+          "path": "src/core/state.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/state.ts"
+          "target": "~/data-viewercn/core/state.ts"
         },
         {
-          "path": "src/engine.ts",
+          "path": "src/core/engine.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/engine.ts"
+          "target": "~/data-viewercn/core/engine.ts"
         },
         {
-          "path": "src/chart.ts",
+          "path": "src/core/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/chart.ts"
+          "target": "~/data-viewercn/core/chart.ts"
         },
         {
-          "path": "src/board.ts",
+          "path": "src/core/board.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/board.ts"
+          "target": "~/data-viewercn/core/board.ts"
         },
         {
-          "path": "src/roadmap.ts",
+          "path": "src/core/roadmap.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/roadmap.ts"
+          "target": "~/data-viewercn/core/roadmap.ts"
         },
         {
-          "path": "src/dashboard.ts",
+          "path": "src/core/dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/dashboard.ts"
+          "target": "~/data-viewercn/core/dashboard.ts"
         },
         {
-          "path": "src/store.ts",
+          "path": "src/core/store.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/store.ts"
+          "target": "~/data-viewercn/core/store.ts"
         },
         {
-          "path": "src/i18n.ts",
+          "path": "src/core/i18n.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/i18n.ts"
+          "target": "~/data-viewercn/core/i18n.ts"
         },
         {
-          "path": "src/validate.ts",
+          "path": "src/core/validate.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/validate.ts"
+          "target": "~/data-viewercn/core/validate.ts"
         },
         {
-          "path": "src/url-adapter.ts",
+          "path": "src/core/url-adapter.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/url-adapter.ts"
+          "target": "~/data-viewercn/core/url-adapter.ts"
         },
         {
-          "path": "src/index.ts",
+          "path": "src/core/index.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/index.ts"
+          "target": "~/data-viewercn/core/index.ts"
         }
       ]
     },
@@ -84,9 +84,9 @@
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn"],
       "files": [
         {
-          "path": "src/react-core.ts",
+          "path": "src/react/core.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-core.ts"
+          "target": "~/data-viewercn/react/core.ts"
         }
       ]
     },
@@ -97,9 +97,9 @@
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react-table.ts",
+          "path": "src/react/table.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-table.ts"
+          "target": "~/data-viewercn/react/table.ts"
         }
       ]
     },
@@ -110,9 +110,9 @@
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react-board.ts",
+          "path": "src/react/board.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-board.ts"
+          "target": "~/data-viewercn/react/board.ts"
         }
       ]
     },
@@ -123,9 +123,9 @@
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react-roadmap.ts",
+          "path": "src/react/roadmap.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-roadmap.ts"
+          "target": "~/data-viewercn/react/roadmap.ts"
         }
       ]
     },
@@ -136,9 +136,9 @@
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react-chart.ts",
+          "path": "src/react/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-chart.ts"
+          "target": "~/data-viewercn/react/chart.ts"
         }
       ]
     },
@@ -152,9 +152,9 @@
       ],
       "files": [
         {
-          "path": "src/react-dashboard.ts",
+          "path": "src/react/dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-dashboard.ts"
+          "target": "~/data-viewercn/react/dashboard.ts"
         }
       ]
     },
@@ -165,9 +165,9 @@
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react-tabs.ts",
+          "path": "src/react/tabs.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react-tabs.ts"
+          "target": "~/data-viewercn/react/tabs.ts"
         }
       ]
     }

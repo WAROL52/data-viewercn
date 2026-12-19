@@ -1,9 +1,9 @@
 "use client"
 /** Saved-view tabs (Q13, Q24): rename, duplicate, delete, save, discard, default, autosave, reorder. */
 import { type FormEvent, type ReactElement, useCallback, useEffect, useState } from "react"
-import { h, StateLink, useViewer } from "./react-core.ts"
-import { parseState, serializeState } from "./state.ts"
-import { isModified, type SavedView, type ViewStore } from "./store.ts"
+import { parseState, serializeState } from "../core/state.ts"
+import { isModified, type SavedView, type ViewStore } from "../core/store.ts"
+import { h, StateLink, useViewer } from "./core.ts"
 
 /** The ids with `id` moved to `index`. */
 function moved(views: SavedView[], id: string, index: number): string[] {
