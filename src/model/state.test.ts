@@ -18,7 +18,7 @@ const fields = {
 }
 
 test("the schema version is 1", () => {
-  assert.equal(URL_SCHEMA_VERSION, 1)
+  assert.equal(URL_SCHEMA_VERSION, 2)
 })
 
 test("a default state has an empty URL and parses back", () => {
@@ -109,8 +109,8 @@ test("count aggregate and list-valued params", () => {
 })
 
 test("a newer URL version is ignored", () => {
-  assert.deepEqual(parseState({ v: "2", layout: "board" }, fields), defaultState())
-  assert.equal(parseState({ v: "1", layout: "board" }, fields).layout, "board")
+  assert.deepEqual(parseState({ v: "3", layout: "board" }, fields), defaultState())
+  assert.equal(parseState({ v: "2", layout: "board" }, fields).layout, "board")
 })
 
 test("repeated list params are joined", () => {

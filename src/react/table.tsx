@@ -6,6 +6,7 @@ import { type ReactNode, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { cellId, parseCellId, table } from "../core/table/table.ts"
 import { type FieldDef, fieldLabel, type Item, valueKey } from "../model/fields.ts"
+import { toggleFilter } from "../model/query.ts"
 import {
   buildTable,
   cellText,
@@ -26,14 +27,14 @@ const parts = createParts(table, {
 })
 
 function CellValue({ field, item }: { field: string; item: Item }): ReactNode {
-  const { fields, locale, t } = useViewer()
+  const { fields, state, locale, api, t } = useViewer()
   const def = fields[field]
   const text = cellText(def, item[field], locale)
   const color =
     def?.type === "select"
       ? def.options?.find((o) => o.value === valueKey(def, item[field]))?.color
       : undefined
-  return (
+  const shown = (
     <span
       data-type={def?.type}
       data-empty={text === "" ? "" : undefined}
@@ -41,6 +42,22 @@ function CellValue({ field, item }: { field: string; item: Item }): ReactNode {
     >
       {text === "" ? t("common.noValue") : text}
     </span>
+  )
+  // As on GitHub, pressing a value filters by it, and pressing it again stops. The title is not one.
+  const title = Object.keys(fields).find((key) => fields[key]?.type === "text")
+  const filters = def?.type === "select" || (def?.type === "text" && field !== title)
+  if (!filters || text === "") return shown
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      tabIndex={-1}
+      title={t("table.filterBy", { value: text })}
+      className="-mx-2 h-auto py-0 text-sm font-normal"
+      onClick={() => api.setQuery(toggleFilter(state.q, field, text))}
+    >
+      {shown}
+    </Button>
   )
 }
 

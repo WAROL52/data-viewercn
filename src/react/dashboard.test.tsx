@@ -148,3 +148,27 @@ test("an agent moves a section to another row while editing", async () => {
   })
   expect(latest.sections.find((s) => s.id === first?.id)?.row).toBe("r2")
 })
+
+test("a section filter knows who @me is", () => {
+  const def = defaultDashboard()
+  const [first] = def.sections
+  render(
+    <Harness
+      fields={{ ...fields, owner: field.text() }}
+      items={[
+        { id: 1, title: "a", owner: "ana" },
+        { id: 2, title: "b", owner: "bo" },
+      ]}
+      me="ana"
+    >
+      <DashboardView
+        value={{
+          ...def,
+          sections: [{ ...(first as (typeof def.sections)[number]), kind: "stat", q: "owner:@me" }],
+        }}
+        onValueChange={() => {}}
+      />
+    </Harness>,
+  )
+  expect(screen.getByText("1")).toBeTruthy()
+})

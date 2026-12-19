@@ -7,6 +7,9 @@ export interface SelectOption {
   value: string
   label?: string
   color?: string
+  /** The dates of an iteration, `YYYY-MM-DD`, for `@current` and `@next`. */
+  start?: string
+  end?: string
 }
 
 export interface FieldDef {

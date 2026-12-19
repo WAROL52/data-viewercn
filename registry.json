@@ -64,6 +64,11 @@
           "target": "~/data-viewercn/model/store.ts"
         },
         {
+          "path": "src/model/suggest.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/suggest.ts"
+        },
+        {
           "path": "src/model/table.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/model/table.ts"
@@ -101,6 +106,7 @@
         "tabs",
         "badge",
         "input-group",
+        "button-group",
         "drawer",
         "alert-dialog"
       ],
@@ -135,6 +141,11 @@
           "path": "src/react/view-tabs.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/view-tabs.tsx"
+        },
+        {
+          "path": "src/react/filter-box.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/filter-box.tsx"
         },
         {
           "path": "src/react/toolbar.tsx",

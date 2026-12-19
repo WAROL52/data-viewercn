@@ -39,10 +39,13 @@ import { useViewer } from "./viewer.tsx"
 const parts = createParts(dashboard, { root: "div", row: "div", section: "section" })
 
 function SectionBody({ section }: { section: DashSection }): ReactNode {
-  const { fields, result, t, locale } = useViewer()
+  const { fields, result, t, locale, today, me } = useViewer()
   const items = useMemo(
-    () => (section.q ? filterItems(result.items, fields, section.q) : result.items),
-    [result.items, fields, section.q],
+    () =>
+      section.q
+        ? filterItems(result.items, fields, section.q, { today, ...(me ? { me } : {}) })
+        : result.items,
+    [result.items, fields, section.q, today, me],
   )
   if (section.kind === "text") return <p>{section.text}</p>
   if (section.kind === "stat") {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test } from "vitest"
 import { field } from "../model/fields.ts"
@@ -44,7 +44,7 @@ test("choosing a layout in the View menu puts it in the URL", async () => {
 test("the search is submitted with Enter, counts what matches, and can be cleared", async () => {
   const { adapter, user } = setup()
   expect(screen.queryByRole("button", { name: "Clear all" }) === null).toBe(true)
-  await user.type(screen.getByRole("textbox", { name: "Search and filter" }), "status:todo{Enter}")
+  await user.type(screen.getByRole("combobox", { name: "Search and filter" }), "status:todo{Enter}")
   expect(adapter.read().get("q")).toBe("status:todo")
   expect(screen.getByText("1 results") === null).toBe(false)
   await user.click(screen.getByRole("button", { name: "Clear all" }))
@@ -57,10 +57,10 @@ test("the value of a filter is set apart, and the colored text follows the field
   const text = document.querySelector('[data-slot="dv-query-text"]') as HTMLElement
   expect(text.textContent).toBe("status:todo login")
   expect(text.querySelector(".text-primary")?.textContent).toBe("todo")
-  const input = screen.getByRole("textbox", { name: "Search and filter" })
+  const input = screen.getByRole("combobox", { name: "Search and filter" })
   input.scrollLeft = 12
   fireEvent.scroll(input)
-  expect((text.firstElementChild as HTMLElement).style.transform).toBe("translateX(-12px)")
+  expect(text.style.transform).toBe("translateX(-12px)")
 })
 
 test("group, sort, direction and sum are chosen in the View menu and removed with None", async () => {
@@ -89,4 +89,96 @@ test("the board offers its columns, the roadmap its zoom, the others neither", a
   expect(roadmap.adapter.read().get("zoom")).toBe("quarter")
   await roadmap.user.click(screen.getByRole("button", { name: "View" }))
   expect(screen.queryByRole("menuitem", { name: /Columns/ }) === null).toBe(true)
+})
+
+const box = () => screen.getByRole("combobox", { name: "Search and filter" }) as HTMLInputElement
+const offered = () => screen.queryAllByRole("option").map((o) => o.getAttribute("aria-label"))
+
+test("the empty field offers the fields and the operators, and filters as you type", async () => {
+  const { adapter, user } = setup()
+  await user.click(box())
+  await screen.findByRole("listbox")
+  expect(offered()).toEqual(["Title", "status", "Estimate", "AND", "OR", "Exclude"])
+  await user.keyboard("login")
+  await waitFor(() => expect(adapter.read().get("q")).toBe("login"))
+  expect(offered()).toEqual([])
+})
+
+test("choosing a field offers its values, and choosing one writes the filter", async () => {
+  const { adapter, user } = setup()
+  await user.click(box())
+  await user.click(await screen.findByRole("option", { name: "status" }))
+  expect(box().value).toBe("status:")
+  expect(offered()).toEqual(["No status", "Has status", "Exclude status", "To do", "done"])
+  await user.click(screen.getByRole("option", { name: "To do" }))
+  expect(box().value).toBe('status:"To do"')
+  await waitFor(() => expect(adapter.read().get("q")).toBe('status:"To do"'))
+  expect(screen.queryByRole("listbox") === null).toBe(true)
+})
+
+test("the list completes the word at the caret, with the keyboard too", async () => {
+  const { user } = setup("q=sta+login")
+  await user.click(box())
+  box().setSelectionRange(3, 3)
+  fireEvent.select(box())
+  await waitFor(() => expect(offered()).toEqual(["status"]))
+  await user.keyboard("{ArrowDown}{Enter}")
+  expect(box().value).toBe("status: login")
+  expect(box().selectionStart).toBe(7)
+})
+
+test("a title is offered with its id, and Escape closes the list", async () => {
+  const { user } = setup("q=title%3A")
+  await user.click(box())
+  const option = await screen.findByRole("option", { name: "Login" })
+  expect(option.textContent).toBe("Login#1")
+  await user.keyboard("{Escape}")
+  await waitFor(() => expect(screen.queryByRole("listbox") === null).toBe(true))
+})
+
+test("every kind of suggestion is shown, filtered for the user signed in", async () => {
+  const user = userEvent.setup()
+  const adapter = createMemoryUrlAdapter()
+  render(
+    <Harness
+      adapter={adapter}
+      me="ana"
+      today="2026-03-02"
+      fields={{
+        title: field.text(),
+        owner: field.text(),
+        due: field.date(),
+        done: field.boolean(),
+      }}
+      items={[{ id: 1, title: "Login", owner: "ana", due: "2026-03-02", done: true }]}
+    >
+      <Toolbar />
+    </Harness>,
+  )
+  await user.click(box())
+  await screen.findByRole("listbox")
+  expect(offered().slice(0, 4)).toEqual(["title", "owner", "due", "done"])
+  await user.click(screen.getByRole("option", { name: "owner" }))
+  await user.click(screen.getByRole("option", { name: "@me" }))
+  await waitFor(() => expect(adapter.read().get("q")).toBe("owner:@me"))
+  expect(screen.getByText("1 results")).toBeTruthy()
+  await user.clear(box())
+  await user.keyboard("OR{Escape}")
+  await user.clear(box())
+  await user.click(box())
+  await user.click(await screen.findByRole("option", { name: "Exclude" }))
+  expect(box().value).toBe("-")
+})
+
+test("an option of a select is offered with its color", async () => {
+  const user = userEvent.setup()
+  render(
+    <Harness fields={{ state: field.select([{ value: "open", color: "red" }]) }} items={[]}>
+      <Toolbar />
+    </Harness>,
+  )
+  await user.click(box())
+  await user.click(await screen.findByRole("option", { name: "state" }))
+  const option = screen.getByRole("option", { name: "open" })
+  expect((option.firstElementChild as HTMLElement).style.background).toBe("red")
 })

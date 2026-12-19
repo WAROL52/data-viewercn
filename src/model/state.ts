@@ -2,7 +2,7 @@
 import type { Fields } from "./fields.ts"
 
 /** Bump when an existing key changes meaning. Links with a newer `v` are ignored. */
-export const URL_SCHEMA_VERSION = 1
+export const URL_SCHEMA_VERSION = 2
 
 export const LAYOUTS = ["table", "board", "roadmap", "chart", "dashboard"] as const
 export type Layout = (typeof LAYOUTS)[number]

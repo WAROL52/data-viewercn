@@ -177,3 +177,20 @@ test("a click inside the editor places the caret and keeps the editor", async ()
   await user.dblClick(input)
   expect(input.isConnected).toBe(true)
 })
+
+test("pressing a value filters by it, and pressing it again stops", async () => {
+  const adapter = createMemoryUrlAdapter()
+  const user = userEvent.setup()
+  render(
+    <Harness fields={fields} items={items} adapter={adapter}>
+      <TableView />
+    </Harness>,
+  )
+  await user.click(screen.getByRole("button", { name: "To do" }))
+  expect(adapter.read().get("q")).toBe('status:"To do"')
+  await user.click(screen.getByRole("button", { name: "To do" }))
+  expect(adapter.read().get("q")).toBeNull()
+  // Titles and numbers are not filters.
+  expect(screen.queryByRole("button", { name: "Login" }) === null).toBe(true)
+  expect(screen.queryByRole("button", { name: "3" }) === null).toBe(true)
+})

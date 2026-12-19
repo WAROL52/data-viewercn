@@ -17,29 +17,36 @@ export interface Query {
   groups: Cond[][]
 }
 
-/** Splits `q` into raw tokens on whitespace outside quotes. Quotes stay in the token. */
-export function tokenizeQuery(q: string): string[] {
-  const tokens: string[] = []
-  let current = ""
-  let quoted = false
-  for (const ch of q) {
-    if (ch === '"') quoted = !quoted
-    if (/\s/.test(ch) && !quoted) {
-      if (current) tokens.push(current)
-      current = ""
-    } else current += ch
+const SPACE = /\s/
+
+/**
+ * Each character of `text`, saying whether it is inside quotes or is one of them. `"` opens quotes
+ * anywhere; `'` only where a value starts, so that an apostrophe stays a letter.
+ */
+function* scan(text: string): Generator<{ ch: string; quoted: boolean; mark: boolean }> {
+  let open = ""
+  let previous = " "
+  for (const ch of text) {
+    let mark = false
+    if (open) {
+      mark = ch === open
+      if (mark) open = ""
+      yield { ch, quoted: true, mark }
+    } else {
+      mark = ch === '"' || (ch === "'" && /[\s:,.<>=-]/.test(previous))
+      if (mark) open = ch
+      yield { ch, quoted: mark, mark }
+    }
+    previous = ch
   }
-  if (current) tokens.push(current)
-  return tokens
 }
 
-function splitUnquoted(text: string, sep: string): string[] {
+/** Cuts where `cut` says so, outside quotes. Quotes stay in the pieces. */
+function split(text: string, cut: (ch: string) => boolean): string[] {
   const parts: string[] = []
   let current = ""
-  let quoted = false
-  for (const ch of text) {
-    if (ch === '"') quoted = !quoted
-    if (ch === sep && !quoted) {
+  for (const { ch, quoted } of scan(text)) {
+    if (!quoted && cut(ch)) {
       parts.push(current)
       current = ""
     } else current += ch
@@ -48,7 +55,15 @@ function splitUnquoted(text: string, sep: string): string[] {
   return parts
 }
 
-const unquote = (s: string): string => s.replaceAll('"', "")
+/** Splits `q` into raw tokens on whitespace outside quotes. */
+export const tokenizeQuery = (q: string): string[] =>
+  split(q, (ch) => SPACE.test(ch)).filter(Boolean)
+
+export const splitUnquoted = (text: string, sep: string): string[] =>
+  split(text, (ch) => ch === sep)
+
+export const unquote = (text: string): string =>
+  [...scan(text)].map(({ ch, mark }) => (mark ? "" : ch)).join("")
 
 function parseValue(name: string, raw: string, negate: boolean): Cond {
   const field = (op: FieldOp, values: string[]): Cond => ({
@@ -68,10 +83,10 @@ function parseValue(name: string, raw: string, negate: boolean): Cond {
       ]
       return field(op as FieldOp, [unquote(cmp[2] as string)])
     }
-    const range = /^([^.]*)\.\.([^.]*)$/.exec(only)
-    if (range) {
-      const lo = unquote(range[1] as string)
-      const hi = unquote(range[2] as string)
+    const range = /^(.*?)\.\.(.*)$/.exec(only)
+    if (range && !/^["']/.test(only)) {
+      // `*` or nothing leaves that end open.
+      const [lo = "", hi = ""] = range.slice(1).map((v) => (v === "*" ? "" : unquote(v)))
       if (lo && hi) return field("range", [lo, hi])
       if (lo) return field("gte", [lo])
       if (hi) return field("lte", [hi])
@@ -89,7 +104,8 @@ export function parseQuery(q: string): Query {
       group = []
       continue
     }
-    if (raw === "AND") continue
+    // A dash alone is an exclusion still being typed.
+    if (raw === "AND" || raw === "-") continue
     const negate = raw.length > 1 && raw.startsWith("-")
     const body = negate ? raw.slice(1) : raw
     const colon = splitUnquoted(body, ":")
@@ -113,28 +129,29 @@ export function parseQuery(q: string): Query {
   return { groups }
 }
 
-const needsQuotes = (s: string): boolean => /[\s,"]/.test(s)
-const quote = (s: string): string => (needsQuotes(s) ? `"${s}"` : s)
+const needsQuotes = (s: string): boolean => /^'|[\s,"]/.test(s)
+/** A value as it is written in `q`. */
+export const quoteValue = (s: string): string => (needsQuotes(s) ? `"${s}"` : s)
 
 function stringifyCond(c: Cond): string {
   const neg = c.negate ? "-" : ""
-  if (c.type === "text") return neg + quote(c.text)
+  if (c.type === "text") return neg + quoteValue(c.text)
   const [a = "", b = ""] = c.values
   switch (c.op) {
     case "set":
       return `${c.negate ? "no" : "has"}:${c.field}`
     case "range":
-      return `${neg}${c.field}:${quote(a)}..${quote(b)}`
+      return `${neg}${c.field}:${quoteValue(a)}..${quoteValue(b)}`
     case "gte":
-      return `${neg}${c.field}:>=${quote(a)}`
+      return `${neg}${c.field}:>=${quoteValue(a)}`
     case "lte":
-      return `${neg}${c.field}:<=${quote(a)}`
+      return `${neg}${c.field}:<=${quoteValue(a)}`
     case "gt":
-      return `${neg}${c.field}:>${quote(a)}`
+      return `${neg}${c.field}:>${quoteValue(a)}`
     case "lt":
-      return `${neg}${c.field}:<${quote(a)}`
+      return `${neg}${c.field}:<${quoteValue(a)}`
     default:
-      return `${neg}${c.field}:${c.values.map(quote).join(",")}`
+      return `${neg}${c.field}:${c.values.map(quoteValue).join(",")}`
   }
 }
 
@@ -145,69 +162,138 @@ export function stringifyQuery(query: Query): string {
 export interface MatchContext {
   /** Today as `YYYY-MM-DD`, for `@today`. Defaults to the current UTC day. */
   today?: string
+  /** Who `@me` is. */
+  me?: string
 }
+type Context = Required<Pick<MatchContext, "today">> & MatchContext
 
+/** `@today`, `@today-7`, `@today+2w`: days by default, or weeks, months and years. */
 export function resolveRelativeDate(value: string, today: string): string {
-  const m = /^@today(?:([+-])(\d+))?$/.exec(value)
+  const m = /^@today(?:([+-])(\d+)([dwmy])?)?$/.exec(value)
   if (!m) return value
   const d = new Date(`${today}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + (m[1] === "-" ? -1 : 1) * Number(m[2] ?? 0))
+  const n = (m[1] === "-" ? -1 : 1) * Number(m[2] ?? 0)
+  if (m[3] === "m") d.setUTCMonth(d.getUTCMonth() + n)
+  else if (m[3] === "y") d.setUTCFullYear(d.getUTCFullYear() + n)
+  else d.setUTCDate(d.getUTCDate() + n * (m[3] === "w" ? 7 : 1))
   return d.toISOString().slice(0, 10)
 }
 
 const lower = (s: string): string => s.toLowerCase()
+const slug = (s: string): string => lower(s).replaceAll(" ", "-")
 
-function equals(def: FieldDef | undefined, cell: string, wanted: string, today: string): boolean {
-  if (def?.type === "text") return lower(cell).includes(lower(wanted))
-  if (def?.type === "number") return Number(cell) === Number(wanted)
-  if (def?.type === "date") return cell === resolveRelativeDate(wanted, today)
-  if (def?.type === "select")
-    return lower(cell) === lower(wanted) || lower(optionLabel(def, cell)) === lower(wanted)
-  return lower(cell) === lower(wanted)
+/** The key of the field `name` means: its key, or its label written with dashes, in any case. */
+export function resolveField(name: string, fields: Fields): string | undefined {
+  if (name in fields) return name
+  const wanted = lower(name)
+  return Object.entries(fields).find(
+    ([key, def]) => lower(key) === wanted || slug(def.label ?? key) === wanted,
+  )?.[0]
 }
 
-function order(def: FieldDef | undefined, cell: string, wanted: string, today: string): number {
-  return compareValues(
-    def,
-    cell,
-    def?.type === "date" ? resolveRelativeDate(wanted, today) : wanted,
+const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+/** The whole of `text`, where `*` in `pattern` stands for anything. */
+const like = (text: string, pattern: string): boolean =>
+  new RegExp(`^${pattern.split("*").map(escaped).join(".*")}$`, "i").test(text)
+
+/** `@current`, `@next+2`: the option of an iteration field, counted from the one holding today. */
+function iteration(def: FieldDef, value: string, today: string): string | undefined {
+  const m = /^@(previous|current|next)(?:([+-])(\d+))?$/.exec(value)
+  if (!m) return undefined
+  const options = def.options ?? []
+  const now = options.findIndex(
+    (o) => o.start !== undefined && o.start <= today && today <= (o.end ?? o.start),
   )
+  const step = { previous: -1, current: 0, next: 1 }[m[1] as "previous" | "current" | "next"]
+  const extra = (m[2] === "-" ? -1 : 1) * Number(m[3] ?? 0)
+  return now < 0 ? "" : (options[now + step + extra]?.value ?? "")
+}
+
+/** What a written value stands for: keywords resolved, and an option's label read as its value. */
+function meaning(def: FieldDef | undefined, wanted: string, ctx: Context): string {
+  if (wanted === "@me") return ctx.me ?? wanted
+  if (def?.type === "date") return resolveRelativeDate(wanted, ctx.today)
+  if (def?.type === "boolean")
+    return { yes: "true", no: "false" }[lower(wanted) as "yes" | "no"] ?? wanted
+  if (def?.type === "select")
+    return (
+      iteration(def, wanted, ctx.today) ??
+      def.options?.find((o) => lower(o.label ?? o.value) === lower(wanted))?.value ??
+      wanted
+    )
+  return wanted
+}
+
+function equals(def: FieldDef | undefined, cell: string, wanted: string, ctx: Context): boolean {
+  // `updated:5days`: nothing in the last five days.
+  const age = def?.type === "date" ? /^(\d+)days?$/.exec(wanted)?.[1] : undefined
+  if (age) return cell <= resolveRelativeDate(`@today-${age}`, ctx.today)
+  const value = meaning(def, wanted, ctx)
+  if (def?.type === "number") return Number(cell) === Number(value)
+  return like(cell, value) || like(optionLabel(def, cell), value)
+}
+
+function order(def: FieldDef | undefined, cell: string, wanted: string, ctx: Context): number {
+  return compareValues(def, cell, meaning(def, wanted, ctx))
+}
+
+function compare(
+  c: Extract<Cond, { type: "field" }>,
+  def: FieldDef | undefined,
+  cell: string,
+  ctx: Context,
+): boolean {
+  const [a = "", b = ""] = c.values
+  const between = (lo: string, hi: string): boolean =>
+    order(def, cell, lo, ctx) >= 0 && order(def, cell, hi, ctx) <= 0
+  switch (c.op) {
+    case "gt":
+      return order(def, cell, a, ctx) > 0
+    case "gte":
+      return order(def, cell, a, ctx) >= 0
+    case "lt":
+      return order(def, cell, a, ctx) < 0
+    case "lte":
+      return order(def, cell, a, ctx) <= 0
+    case "range":
+      return between(a, b)
+    default:
+      return c.values.some((v) => {
+        // A quoted range of iterations: "Iteration 1..Iteration 4".
+        const [lo, hi] = v.split("..")
+        return def?.type === "select" && hi ? between(lo as string, hi) : equals(def, cell, v, ctx)
+      })
+  }
+}
+
+/** The values of a field in an item: several for a list, none when it is empty. */
+function cells(def: FieldDef | undefined, value: unknown): string[] {
+  return (Array.isArray(value) ? value : [value]).map((v) => valueKey(def, v)).filter(Boolean)
 }
 
 function matchField(
   c: Extract<Cond, { type: "field" }>,
   item: Item,
   fields: Fields,
-  today: string,
+  ctx: Context,
 ): boolean {
-  const def = fields[c.field]
-  const cell = valueKey(def, item[c.field])
-  if (c.op === "set") return cell !== ""
-  if (cell === "") return false
-  const [a = "", b = ""] = c.values
-  switch (c.op) {
-    case "gt":
-      return order(def, cell, a, today) > 0
-    case "gte":
-      return order(def, cell, a, today) >= 0
-    case "lt":
-      return order(def, cell, a, today) < 0
-    case "lte":
-      return order(def, cell, a, today) <= 0
-    case "range":
-      return order(def, cell, a, today) >= 0 && order(def, cell, b, today) <= 0
-    default:
-      return c.values.some((v) => equals(def, cell, v, today))
-  }
+  // `last-updated:` is another name of an `updated` field.
+  const key =
+    resolveField(c.field, fields) ??
+    (lower(c.field) === "last-updated" ? resolveField("updated", fields) : undefined)
+  const def = key ? fields[key] : undefined
+  const values = cells(def, item[key ?? c.field])
+  if (c.op === "set") return values.length > 0
+  return values.some((cell) => compare(c, def, cell, ctx))
 }
 
+/** General text: the start of a word of a title or of any other text field. */
 function matchText(text: string, item: Item, fields: Fields): boolean {
-  const needle = lower(text)
-  return Object.entries(fields).some(([key, def]) => {
-    if (def.type !== "text" && def.type !== "select") return false
-    const cell = valueKey(def, item[key])
-    return lower(cell).includes(needle) || lower(optionLabel(def, cell)).includes(needle)
-  })
+  const pattern = text.split("*").map(escaped).join("\\S*")
+  const needle = new RegExp(`(?<![\\p{L}\\p{N}])${pattern}`, "iu")
+  return Object.entries(fields).some(
+    ([key, def]) => def.type === "text" && needle.test(valueKey(def, item[key])),
+  )
 }
 
 export function matchQuery(
@@ -217,13 +303,20 @@ export function matchQuery(
   ctx: MatchContext = {},
 ): boolean {
   if (query.groups.length === 0) return true
-  const today = ctx.today ?? new Date().toISOString().slice(0, 10)
+  const context = { ...ctx, today: ctx.today ?? new Date().toISOString().slice(0, 10) }
   return query.groups.some((group) =>
     group.every(
       (c) =>
         (c.type === "text"
           ? matchText(c.text, item, fields)
-          : matchField(c, item, fields, today)) !== c.negate,
+          : matchField(c, item, fields, context)) !== c.negate,
     ),
   )
+}
+
+/** Adds the filter `field:value` to `q`, or takes it out when it is there. */
+export function toggleFilter(q: string, field: string, value: string): string {
+  const token = `${field}:${quoteValue(value)}`
+  const tokens = tokenizeQuery(q)
+  return (tokens.includes(token) ? tokens.filter((t) => t !== token) : [...tokens, token]).join(" ")
 }

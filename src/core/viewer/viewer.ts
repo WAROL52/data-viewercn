@@ -22,6 +22,7 @@ export type ViewerChangeReason =
   | "zoom-press"
   | "group-change"
   | "columns-change"
+  | "query-input"
   | "sum-change"
   | "slice-change"
   | "item-open"

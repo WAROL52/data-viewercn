@@ -3,7 +3,7 @@
 /** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
 import type { PartProps } from "@ui-sdk/react/primitive"
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive"
-import { createContext, type ReactNode, useCallback, useContext, useMemo } from "react"
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react"
 import { type ViewerChangeDetails, viewer } from "../core/viewer/viewer.ts"
 import { runView, type ViewResult } from "../model/engine.ts"
 import type { Fields, Item } from "../model/fields.ts"
@@ -25,6 +25,21 @@ export interface ViewerContextValue {
   commit: (item: Item, patch: Record<string, unknown>) => Promise<string | undefined>
   /** Whether items can be changed: `onItemChange` was given. */
   editable: boolean
+  /** Every item, unfiltered: what the filter field suggests values from. */
+  items: Item[]
+  /** Who `@me` is in a filter. */
+  me?: string | undefined
+  /** The open saved view, which `ViewTabs` publishes for the filter line and the View menu. */
+  openView: OpenView | undefined
+  setOpenView: (view: OpenView | undefined) => void
+}
+
+export type OpenViewAction = "rename" | "duplicate" | "save" | "save-as" | "discard" | "delete"
+
+export interface OpenView {
+  /** Whether it has changes that are not saved. */
+  unsaved: boolean
+  run: (action: OpenViewAction) => void
 }
 
 const Context = createContext<ViewerContextValue | null>(null)
@@ -59,6 +74,8 @@ export interface DataViewerProps extends Omit<PartProps<"section">, "children" |
   t?: Translator
   /** The date the roadmap and relative dates count from, `YYYY-MM-DD`. */
   today?: string
+  /** Who `@me` is in a filter. */
+  me?: string
   children?: ReactNode
 }
 
@@ -73,17 +90,21 @@ export function DataViewer({
   messages,
   t,
   today,
+  me,
   children,
   ...props
 }: DataViewerProps): ReactNode {
   const handle = usePrimitive(viewer, { value, onValueChange, label: props["aria-label"] })
+  const [openView, setOpenView] = useState<OpenView>()
   const translate = useMemo(
     () => t ?? createTranslator({ locale, ...(messages ? { messages } : {}) }),
     [t, locale, messages],
   )
   const visible = useMemo(
-    () => result ?? runView(items, fields, value, today ? { today } : undefined),
-    [result, items, fields, value, today],
+    () =>
+      result ??
+      runView(items, fields, value, { ...(today ? { today } : {}), ...(me ? { me } : {}) }),
+    [result, items, fields, value, today, me],
   )
   const commit = useCallback(
     async (item: Item, patch: Record<string, unknown>): Promise<string | undefined> => {
@@ -103,8 +124,25 @@ export function DataViewer({
       today: today ?? new Date().toISOString().slice(0, 10),
       commit,
       editable: onItemChange !== undefined,
+      items,
+      me,
+      openView,
+      setOpenView,
     }),
-    [fields, value, visible, translate, locale, handle.api, today, commit, onItemChange],
+    [
+      fields,
+      value,
+      visible,
+      translate,
+      locale,
+      handle.api,
+      today,
+      commit,
+      onItemChange,
+      items,
+      me,
+      openView,
+    ],
   )
   const root = usePart(handle, "root", {}, { ...props, children }, "section")
   return <Context.Provider value={context}>{root}</Context.Provider>

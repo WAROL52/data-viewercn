@@ -5,14 +5,22 @@
  * option. Built from shadcn components.
  */
 
-import { SearchIcon, Settings2Icon, XIcon } from "lucide-react"
-import { type ReactNode, useEffect, useState } from "react"
-import { Badge } from "@/components/ui/badge"
+import {
+  ChevronDownIcon,
+  CopyIcon,
+  PencilIcon,
+  SaveIcon,
+  Settings2Icon,
+  Trash2Icon,
+} from "lucide-react"
+import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -22,98 +30,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { fieldLabel } from "../model/fields.ts"
 import { LAYOUTS, ZOOMS } from "../model/state.ts"
+import { SearchBox } from "./filter-box.tsx"
 import { LAYOUT_ICONS } from "./layout-icons.ts"
-import { useViewer } from "./viewer.tsx"
-
-/** The words of a filter, the value of each `field:value` set apart. */
-function Highlighted({ query }: { query: string }): ReactNode {
-  const tokens = [...query.matchAll(/\s+|(?:"[^"]*"?|[^\s"])+/g)]
-  return tokens.map((match) => {
-    const [token] = match
-    const colon = token.indexOf(":")
-    return colon === -1 ? (
-      <span key={match.index}>{token}</span>
-    ) : (
-      <span key={match.index}>
-        {token.slice(0, colon + 1)}
-        <span className="rounded-sm bg-primary/15 text-primary">{token.slice(colon + 1)}</span>
-      </span>
-    )
-  })
-}
-
-export function SearchBox(): ReactNode {
-  const { state, result, api, t } = useViewer()
-  const [draft, setDraft] = useState(state.q)
-  const [scrolled, setScrolled] = useState(0)
-  useEffect(() => setDraft(state.q), [state.q])
-  return (
-    <search className="min-w-0 flex-1">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          api.setQuery(draft.trim(), { event: event.nativeEvent })
-        }}
-      >
-        <InputGroup className="h-9">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden="true" />
-          </InputGroupAddon>
-          {/* The text is drawn under a clear field, so that values can take a color. */}
-          <div className="relative h-full min-w-0 flex-1">
-            <div
-              aria-hidden="true"
-              data-slot="dv-query-text"
-              className="pointer-events-none absolute inset-0 flex items-center overflow-hidden px-1.5 text-sm"
-            >
-              <span className="whitespace-pre" style={{ transform: `translateX(-${scrolled}px)` }}>
-                <Highlighted query={draft} />
-              </span>
-            </div>
-            <InputGroupInput
-              aria-label={t("search.label")}
-              placeholder={t("search.placeholder")}
-              value={draft}
-              onValueChange={(value) => setDraft(value)}
-              onScroll={(event) => setScrolled(event.currentTarget.scrollLeft)}
-              className="relative h-full w-full px-1.5 text-sm text-transparent caret-foreground md:text-sm"
-            />
-          </div>
-          {state.q === "" && draft === "" ? null : (
-            <InputGroupAddon align="inline-end">
-              {state.q === "" ? null : (
-                <Badge variant="secondary">
-                  <span aria-hidden="true">{result.items.length}</span>
-                  <span className="sr-only">
-                    {t("toolbar.results", { n: result.items.length })}
-                  </span>
-                </Badge>
-              )}
-              <InputGroupButton
-                size="icon-xs"
-                aria-label={t("search.clear")}
-                onClick={() => {
-                  setDraft("")
-                  api.setQuery("")
-                }}
-              >
-                <XIcon aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
-      </form>
-    </search>
-  )
-}
+import { type OpenView, useViewer } from "./viewer.tsx"
 
 interface Choice {
   value: string
@@ -164,7 +85,7 @@ function Option({
 }
 
 export function ViewOptions(): ReactNode {
-  const { fields, state, api, t } = useViewer()
+  const { fields, state, api, t, openView } = useViewer()
   const none = { value: "", label: t("toolbar.none") }
   const choices = (type?: string): Choice[] => [
     none,
@@ -254,15 +175,82 @@ export function ViewOptions(): ReactNode {
             />
           ) : null}
         </DropdownMenuGroup>
+        {openView ? <ViewActions view={openView} /> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
+/** The open view itself, as in GitHub's View menu. */
+function ViewActions({ view }: { view: OpenView }): ReactNode {
+  const { t } = useViewer()
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuItem onSelect={() => view.run("rename")}>
+          <PencilIcon aria-hidden="true" />
+          {t("tabs.renameView")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => view.run("duplicate")}>
+          <CopyIcon aria-hidden="true" />
+          {t("tabs.duplicateView")}
+        </DropdownMenuItem>
+        {view.unsaved ? (
+          <DropdownMenuItem onSelect={() => view.run("save")}>
+            <SaveIcon aria-hidden="true" />
+            {t("tabs.save")}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          variant="destructive"
+          data-agent-confirm={t("tabs.deleteDescription")}
+          onSelect={() => view.run("delete")}
+        >
+          <Trash2Icon aria-hidden="true" />
+          {t("tabs.deleteView")}
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+    </>
+  )
+}
+
+/** What to do with the unsaved changes of the open view, when `ViewTabs` reports some. */
+function Changes(): ReactNode {
+  const { openView, t } = useViewer()
+  if (!openView?.unsaved) return null
+  return (
+    <>
+      <Button variant="outline" size="lg" onClick={() => openView.run("discard")}>
+        {t("toolbar.discard")}
+      </Button>
+      <ButtonGroup>
+        <Button size="lg" onClick={() => openView.run("save")}>
+          {t("common.save")}
+        </Button>
+        <DropdownMenu onAction={() => openView.run("save-as")}>
+          <DropdownMenuTrigger
+            aria-label={t("toolbar.saveOptions")}
+            render={<Button size="icon-lg" />}
+          >
+            <ChevronDownIcon aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuGroup>
+              <DropdownMenuItem value="save-as">{t("tabs.saveAs")}</DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ButtonGroup>
+    </>
+  )
+}
+
 export function Toolbar(): ReactNode {
   return (
-    <div data-slot="dv-toolbar" className="flex items-center gap-2">
+    <div data-slot="dv-toolbar" className="flex flex-wrap items-center gap-2 *:[search]:basis-48">
       <SearchBox />
+      <Changes />
       <ViewOptions />
     </div>
   )

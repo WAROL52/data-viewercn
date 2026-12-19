@@ -5,6 +5,7 @@ import { field } from "../model/fields.ts"
 import { createMemoryViewStore } from "../model/store.ts"
 import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
 import { Harness } from "./harness.tsx"
+import { Toolbar } from "./toolbar.tsx"
 import { ViewTabs } from "./view-tabs.tsx"
 
 const fields = { title: field.text({ label: "Title" }) }
@@ -26,6 +27,7 @@ async function setup(search = "") {
   render(
     <Harness fields={fields} items={items} adapter={adapter}>
       <ViewTabs store={store} />
+      <Toolbar />
     </Harness>,
   )
   await screen.findByRole("tab", { name: /Board/ })
@@ -39,11 +41,11 @@ test("each saved view is a tab, and choosing one applies it to the URL", async (
   expect(adapter.read().get("view")).toBe("v2")
 })
 
-test("a modified view says so, and Save view stores the current state", async () => {
+test("a modified view says so, and Save changes stores the current state", async () => {
   const { store, user } = await setup("view=v1&layout=board&q=bug")
   expect(screen.getByRole("tab", { name: /Board/ }).textContent).toContain("modified")
   await user.click(options())
-  await user.click(screen.getByRole("menuitem", { name: "Save view" }))
+  await user.click(screen.getByRole("menuitem", { name: "Save changes" }))
   await waitFor(async () => expect((await store.list())[0]?.params).toContain("q=bug"))
 })
 
@@ -165,7 +167,7 @@ test("each tab carries the icon of its layout", async () => {
 test("only a modified view offers to save or discard", async () => {
   const { user } = await setup("view=v1&layout=board")
   await user.click(options())
-  expect(screen.queryByRole("menuitem", { name: "Save view" }) === null).toBe(true)
+  expect(screen.queryByRole("menuitem", { name: "Save changes" }) === null).toBe(true)
   expect(screen.queryByRole("menuitem", { name: "Discard changes" }) === null).toBe(true)
 })
 
@@ -400,4 +402,60 @@ test("a view without changes is left without a question", async () => {
   await user.click(screen.getByRole("tab", { name: "Plan" }))
   expect(screen.queryByRole("alertdialog") === null).toBe(true)
   expect(adapter.read().get("view")).toBe("v2")
+})
+
+test("the filter line saves or discards the unsaved changes of the open view", async () => {
+  const { adapter, store, user } = await setup("view=v1&layout=board&q=bug")
+  await user.click(await screen.findByRole("button", { name: "Discard" }))
+  const dialog = await screen.findByRole("alertdialog")
+  await user.click(within(dialog).getByRole("button", { name: "Discard changes" }))
+  await waitFor(() => expect(adapter.read().get("q")).toBeNull())
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Discard" }) === null).toBe(true))
+
+  await user.click(screen.getByRole("combobox", { name: "Search and filter" }))
+  await user.keyboard("login")
+  await user.keyboard("{Escape}")
+  await user.click(await screen.findByRole("button", { name: "Save" }))
+  await waitFor(async () => expect((await store.list())[0]?.params).toContain("q=login"))
+})
+
+test("Save options saves the changes as a new view", async () => {
+  const { store, user } = await setup("view=v1&layout=board&q=bug")
+  await user.click(await screen.findByRole("button", { name: "Save options" }))
+  await user.click(await screen.findByRole("menuitem", { name: "Save as new view" }))
+  await waitFor(async () => expect((await store.list()).length).toBe(3))
+})
+
+const viewMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(screen.getByRole("button", { name: "View" }))
+  await user.click(await screen.findByRole("menuitem", { name }))
+}
+
+test("the View menu renames the open view, Enter keeping the name", async () => {
+  const { store, user } = await setup("view=v1&layout=board")
+  await viewMenu(user, "Rename view")
+  const name = screen.getByRole("textbox", { name: "Rename" })
+  expect(document.activeElement === name).toBe(true)
+  await user.clear(name)
+  await user.keyboard("Sprint{Enter}")
+  await waitFor(async () => expect((await store.list())[0]?.name).toBe("Sprint"))
+})
+
+test("the View menu duplicates, saves and deletes the open view", async () => {
+  const { store, user } = await setup("view=v1&layout=board&q=bug")
+  await viewMenu(user, "Save changes")
+  await waitFor(async () => expect((await store.list())[0]?.params).toContain("q=bug"))
+  await viewMenu(user, "Duplicate view")
+  await waitFor(async () => expect((await store.list()).length).toBe(3))
+  await viewMenu(user, "Delete view")
+  const dialog = await screen.findByRole("alertdialog")
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }))
+  await waitFor(async () => expect((await store.list()).length).toBe(2))
+})
+
+test("without a saved view open, the View menu only sets the display", async () => {
+  const { user } = await setup("layout=chart")
+  await user.click(screen.getByRole("button", { name: "View" }))
+  await screen.findByRole("menu")
+  expect(screen.queryByRole("menuitem", { name: "Rename view" }) === null).toBe(true)
 })

@@ -27,11 +27,15 @@
     color: var(--muted-foreground);
   }
 
-  /* Table: one grid, so the columns of every row line up. */
+  /* Table: one grid, so the columns of every row line up. A column is never narrower than what it
+     holds: on a narrow screen the table scrolls, and the first column, the titles, stays. */
   [data-slot="table"] {
     display: grid;
     grid-template-columns: repeat(var(--dv-cols), auto);
     overflow-x: auto;
+    /* Scrolling to a focused cell leaves room for the titles pinned in front of it. */
+    scroll-padding-inline-start: 45%;
+    container-type: inline-size;
     border: 1px solid var(--border);
   }
 
@@ -42,6 +46,42 @@
     border-bottom: 1px solid var(--border);
   }
 
+  [data-slot="table"] [role="row"] > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    min-width: min(9rem, 40cqi);
+    max-width: 45cqi;
+    overflow-wrap: anywhere;
+    background: var(--background);
+    border-inline-end: 1px solid var(--border);
+  }
+
+  [data-slot="table-header"],
+  [data-slot="table-cell"] > :not([data-slot="table-input"], [data-slot="table-error"]) {
+    white-space: nowrap;
+  }
+
+  [data-slot="table"] [role="row"] > :first-child > * {
+    white-space: normal;
+  }
+
+  /* A long value is cut; opening the item shows all of it. */
+  [data-slot="table-cell"] [data-type] {
+    display: inline-block;
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+
+  /* A finger needs more than a pointer does. */
+  @media (pointer: coarse) {
+    [data-slot="table-cell"] button {
+      min-height: 2.75rem;
+    }
+  }
+
   [data-slot="table"] [role="row"]:last-child {
     border-bottom: 0;
   }
@@ -50,7 +90,6 @@
   [data-slot="table-cell"],
   [data-slot="table"] [role="columnheader"] {
     padding: 6px 10px;
-    min-width: 0;
   }
 
   [data-slot="table-header"] {
@@ -66,10 +105,18 @@
     content: " \2193";
   }
 
-  .dv-group [role="rowheader"] {
-    grid-column: 1 / -1;
-    padding: 6px 10px;
+  [data-slot="table"] .dv-group {
     background: var(--muted);
+  }
+
+  /* A group's name spans the table and stays in sight while it scrolls. */
+  [data-slot="table"] .dv-group [role="rowheader"] {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: 100cqi;
+    padding: 6px 10px;
+    background: none;
+    border: 0;
     font-weight: 600;
   }
 

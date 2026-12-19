@@ -59,6 +59,7 @@ const viewerFiles = [
     "use-view-state.ts",
     "view-header.tsx",
     "view-tabs.tsx",
+    "filter-box.tsx",
     "toolbar.tsx",
     "detail.tsx",
     "confirm.tsx",

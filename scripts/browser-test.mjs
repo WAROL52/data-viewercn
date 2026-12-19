@@ -132,6 +132,38 @@ const checks = {
     press("Tab")
     assert.equal(js(`!!document.activeElement.closest("[data-slot=table]")`), false)
   },
+  "table: on a narrow screen no cell overlaps, and the title stays in sight": async () => {
+    browser("set", "viewport", "360", "800")
+    try {
+      await open("/hybrid")
+      const grid = "document.querySelector('[data-slot=table]')"
+      assert.equal(js("document.documentElement.scrollWidth"), 360)
+      assert.deepEqual(
+        js(
+          `[...${grid}.querySelectorAll('[role=gridcell],[role=columnheader]')].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)`,
+        ),
+        [],
+      )
+      const title = `Math.round(${grid}.querySelector('[data-slot=table-cell]').getBoundingClientRect().x)`
+      const before = js(title)
+      js(`${grid}.scrollLeft = ${grid}.scrollWidth`)
+      assert.equal(js(title), before)
+      // A cell reached by keyboard is not left under the pinned titles: to the end of a row, then
+      // back to its second column.
+      js(`${grid}.scrollLeft = 0`)
+      browser("focus", "[data-slot=table-header]")
+      press("ArrowDown", "End", ...Array(6).fill("ArrowLeft"))
+      assert.equal(js("document.activeElement.textContent"), "Done")
+      assert.equal(
+        js(
+          `document.activeElement.getBoundingClientRect().left >= ${grid}.querySelector('[data-slot=table-cell]').getBoundingClientRect().right - 1`,
+        ),
+        true,
+      )
+    } finally {
+      browser("set", "viewport", "1280", "800")
+    }
+  },
   "table: a click stays in the editor, and a refused value says why in the cell": async () => {
     await open("/hybrid")
     browser("focus", "[data-slot=table-header]")

@@ -87,7 +87,7 @@ test("parseQuery reads every operator", () => {
   })
   assert.equal((c("no:due") as { negate: boolean }).negate, true)
   assert.equal((c("-no:due") as { negate: boolean }).negate, false)
-  assert.deepEqual(c("-"), { type: "text", text: "-", negate: false })
+  assert.deepEqual(parseQuery("-").groups, [])
   assert.deepEqual(c(":x"), { type: "text", text: ":x", negate: false })
   assert.deepEqual(c('"a:b"'), { type: "text", text: "a:b", negate: false })
   assert.deepEqual(c("-word"), { type: "text", text: "word", negate: true })
@@ -138,7 +138,9 @@ test("resolveRelativeDate handles @today", () => {
 
 test("matchQuery filters by field type", () => {
   assert.deepEqual(ids(""), [1, 2, 3, 4])
-  assert.deepEqual(ids("title:cart"), [2])
+  // As on GitHub, a text field is matched whole, or with *.
+  assert.deepEqual(ids("title:cart"), [])
+  assert.deepEqual(ids("title:*cart*"), [2])
   assert.deepEqual(ids('status:"in progress"'), [2])
   assert.deepEqual(ids("status:Terminé"), [3])
   assert.deepEqual(ids("status:todo,done"), [1, 3])
@@ -165,7 +167,8 @@ test("matchQuery handles OR, exclusion, text and presence", () => {
   assert.deepEqual(ids("-status:Todo"), [2, 3, 4])
   assert.deepEqual(ids("-points:>2"), [3, 4])
   assert.deepEqual(ids("login"), [1])
-  assert.deepEqual(ids("terminé"), [3])
+  // General text reads titles and text fields, not options.
+  assert.deepEqual(ids("terminé"), [])
   assert.deepEqual(ids("-login title:page"), [])
   assert.deepEqual(ids("has:due"), [1, 2, 3])
   assert.deepEqual(ids("no:due"), [4])

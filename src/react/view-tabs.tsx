@@ -50,26 +50,18 @@ import { defaultState, LAYOUTS, type Layout, parseState, serializeState } from "
 import { isModified, type SavedView, type ViewStore, viewParams } from "../model/store.ts"
 import { useConfirm } from "./confirm.tsx"
 import { LAYOUT_ICONS } from "./layout-icons.ts"
-import { useViewer } from "./viewer.tsx"
+import { type OpenViewAction, useViewer } from "./viewer.tsx"
 
 const parts = createParts(viewStrip, { item: "div", input: "input" })
 
-type ViewAction =
-  | "rename"
-  | "duplicate"
-  | "save"
-  | "save-as"
-  | "discard"
-  | "left"
-  | "right"
-  | "delete"
+type ViewAction = OpenViewAction | "left" | "right"
 
 export interface ViewTabsProps {
   store: ViewStore
 }
 
 export function ViewTabs({ store }: ViewTabsProps): ReactNode {
-  const { fields, state, api, t } = useViewer()
+  const { fields, state, api, t, setOpenView } = useViewer()
   const [views, setViews] = useState<SavedView[]>([])
   const [defaultId, setDefaultId] = useState<string>()
   const [tabs] = useState(() => createTabsController())
@@ -158,6 +150,23 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
     await place({ ...copy, params: shown }, view.id)
   }
   const newName = (): string => t("tabs.newName", { n: views.length + 1 })
+  const discard = (view: SavedView): void =>
+    ask({
+      title: t("tabs.discardTitle", { name: view.name }),
+      description: t("tabs.unsavedDescription"),
+      confirmLabel: t("tabs.discard"),
+      run: () => show(view),
+    })
+
+  // The filter line and the View menu act on the open view through the tabs, which hold the store.
+  const runOpen = useRef<(action: OpenViewAction) => unknown>(undefined)
+  const openId = current?.id
+  const unsaved = modified && !current?.autosave
+  useEffect(() => {
+    if (openId === undefined) return
+    setOpenView({ unsaved, run: (action) => void runOpen.current?.(action) })
+    return () => setOpenView(undefined)
+  }, [openId, unsaved, setOpenView])
 
   const remove = async (view: SavedView): Promise<void> => {
     const index = views.findIndex((v) => v.id === view.id)
@@ -193,13 +202,7 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
             duplicate: () => (view === current ? duplicate(view) : leave(() => duplicate(view))),
             save: () => store.set(view.id, { params }).then(reload),
             "save-as": () => add({ name: newName(), params }, view.id),
-            discard: () =>
-              ask({
-                title: t("tabs.discardTitle", { name: view.name }),
-                description: t("tabs.unsavedDescription"),
-                confirmLabel: t("tabs.discard"),
-                run: () => show(view),
-              }),
+            discard: () => discard(view),
             left: () => move(view.id, index - 1),
             right: () => move(view.id, index + 1),
             delete: () =>
@@ -211,6 +214,7 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
           }
           await actions[action]()
         }
+        runOpen.current = (action) => current && run(action, current)
         return (
           <>
             {/* The tabs scroll; "New view" follows them and stays in sight. The line under the row is
