@@ -1,9 +1,9 @@
 "use client"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { type DashboardDef, defaultDashboard } from "../../src/model/dashboard.ts"
 import type { Fields, Item } from "../../src/model/fields.ts"
-import { createStorageViewStore } from "../../src/model/store.ts"
+import { createStorageViewStore, type ViewStore } from "../../src/model/store.ts"
 import { ItemDetail } from "../../src/react/detail.tsx"
 import { Layouts } from "../../src/react/layouts.tsx"
 import { Toolbar } from "../../src/react/toolbar.tsx"
@@ -29,10 +29,8 @@ export function Viewer(props: { mode: "ssr" | "csr" | "hybrid"; fields: Fields; 
   })
   const [items, setItems] = useState(props.data)
   const [dashboard, setDashboard] = useState<DashboardDef>(defaultDashboard)
-  const store = useMemo(
-    () => (typeof window === "undefined" ? undefined : createStorageViewStore(window.localStorage)),
-    [],
-  )
+  const [store, setStore] = useState<ViewStore>()
+  useEffect(() => setStore(createStorageViewStore(window.localStorage)), [])
   if (!mounted) return <p>Loading…</p>
   return (
     <DataViewer

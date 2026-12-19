@@ -6,6 +6,15 @@ import { spawn, spawnSync } from "node:child_process"
 const PORT = Number(process.env.PLAYGROUND_PORT ?? 47231)
 const base = `http://localhost:${PORT}`
 
+const busy = await fetch(base, { signal: AbortSignal.timeout(2000) }).then(
+  () => true,
+  () => false,
+)
+if (busy) {
+  console.error(`Port ${PORT} is already in use: stop that server or set PLAYGROUND_PORT.`)
+  process.exit(1)
+}
+
 const build = spawnSync("pnpm", ["--filter", "data-viewercn-playground", "build"], {
   stdio: "inherit",
 })

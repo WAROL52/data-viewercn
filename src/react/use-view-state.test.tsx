@@ -55,6 +55,16 @@ test("a change shows at once, then gives way to whatever the router reports", ()
   expect(screen.getByText("chart")).toBeTruthy()
 })
 
+test("going back to an earlier search is not mistaken for a change still on its way", () => {
+  const { Host, change, land } = slowRouter("")
+  render(<Host />)
+  change(parse("layout=board"), "layout-press")
+  land("layout=board")
+  land("")
+  expect(screen.queryByText("board")).toBeNull()
+  expect(screen.getByText("table")).toBeTruthy()
+})
+
 test("closing an item replaces the history entry and every other change pushes one", () => {
   const { Host, calls, change } = slowRouter("item=1")
   render(<Host />)

@@ -24,16 +24,21 @@ export function useViewState(
   fields: Fields,
   { search, navigate }: ViewLocation,
 ): [ViewState, (next: ViewState, details: ViewerChangeDetails) => void] {
-  const [pending, setPending] = useState<{ from: string; query: string } | null>(null)
-  const query = pending?.from === search ? pending.query : search
+  const [pending, setPending] = useState<string | null>(null)
+  const [seen, setSeen] = useState(search)
+  if (seen !== search) {
+    setSeen(search)
+    setPending(null)
+  }
+  const query = pending ?? search
   const state = useMemo(() => parseState(new URLSearchParams(query), fields), [query, fields])
   const set = useCallback(
     (next: ViewState, details: ViewerChangeDetails) => {
       const merged = mergeParams(new URLSearchParams(query), serializeState(next)).toString()
-      setPending({ from: search, query: merged })
+      setPending(merged)
       navigate(merged, details.reason === "item-close" ? "replace" : "push")
     },
-    [query, search, navigate],
+    [query, navigate],
   )
   return [state, set]
 }
