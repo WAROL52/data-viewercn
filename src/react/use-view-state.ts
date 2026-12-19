@@ -1,47 +1,53 @@
 "use client"
 
-/** The view state in the URL (Q6): read with `useSyncExternalStore`, written through a `UrlAdapter`. */
-import { useCallback, useMemo, useSyncExternalStore } from "react"
+/** The view state in the URL (Q6), driven by the host's router: it gives the query string and a way to navigate. */
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
 import type { ViewerChangeDetails } from "../core/viewer/viewer.ts"
 import type { Fields } from "../model/fields.ts"
 import { parseState, serializeState, type ViewState } from "../model/state.ts"
-import {
-  createHistoryAdapter,
-  createMemoryUrlAdapter,
-  type UrlAdapter,
-} from "../model/url-adapter.ts"
+import { mergeParams, type UrlAdapter } from "../model/url-adapter.ts"
 
-export interface UseViewStateOptions {
-  /** Where the state lives. Defaults to the browser's History API, or memory on the server. */
-  adapter?: UrlAdapter
-  /** The query string to render with on the server, like Next's `searchParams`. */
-  search?: string
+export interface ViewLocation {
+  /** The current query string, without the `?`: your router's search params. */
+  search: string
+  /** Goes to a new query string on the same page: `router.push` or `router.replace`. */
+  navigate: (search: string, mode: "push" | "replace") => void
 }
 
-/** The view state and the function that changes it, to pass to `DataViewer` as `value` and `onValueChange`. */
+/**
+ * The view state and the function that changes it, to pass to `DataViewer` as `value` and `onValueChange`.
+ *
+ * The router stays the one source of truth. A change shows at once, even when the navigation finishes
+ * later, and gives way to `search` as soon as the router reports a new one.
+ */
 export function useViewState(
   fields: Fields,
-  options: UseViewStateOptions = {},
+  { search, navigate }: ViewLocation,
 ): [ViewState, (next: ViewState, details: ViewerChangeDetails) => void] {
-  const { adapter: given, search = "" } = options
-  const adapter = useMemo(
-    () =>
-      given ??
-      (typeof window === "undefined"
-        ? createMemoryUrlAdapter(search)
-        : createHistoryAdapter(window)),
-    [given, search],
-  )
-  const snapshot = useSyncExternalStore(
-    adapter.subscribe,
-    () => adapter.read().toString(),
-    () => search,
-  )
-  const state = useMemo(() => parseState(new URLSearchParams(snapshot), fields), [snapshot, fields])
+  const [pending, setPending] = useState<{ from: string; query: string } | null>(null)
+  const query = pending?.from === search ? pending.query : search
+  const state = useMemo(() => parseState(new URLSearchParams(query), fields), [query, fields])
   const set = useCallback(
-    (next: ViewState, details: ViewerChangeDetails) =>
-      adapter.write(serializeState(next), details.reason === "item-close" ? "replace" : "push"),
-    [adapter],
+    (next: ViewState, details: ViewerChangeDetails) => {
+      const merged = mergeParams(new URLSearchParams(query), serializeState(next)).toString()
+      setPending({ from: search, query: merged })
+      navigate(merged, details.reason === "item-close" ? "replace" : "push")
+    },
+    [query, search, navigate],
   )
   return [state, set]
+}
+
+/** A `ViewLocation` for apps without a router, on a `UrlAdapter` (the History API, or memory in tests). */
+export function useAdapterLocation(adapter: UrlAdapter, serverSearch = ""): ViewLocation {
+  const search = useSyncExternalStore(
+    adapter.subscribe,
+    () => adapter.read().toString(),
+    () => serverSearch,
+  )
+  const navigate = useCallback(
+    (next: string, mode: "push" | "replace") => adapter.write(new URLSearchParams(next), mode),
+    [adapter],
+  )
+  return { search, navigate }
 }

@@ -1,4 +1,5 @@
 "use client"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { type DashboardDef, defaultDashboard } from "../../src/model/dashboard.ts"
 import type { Fields, Item } from "../../src/model/fields.ts"
@@ -16,15 +17,16 @@ const TODAY = "2026-03-10"
  * `ssr`: the server renders the page for the URL it got, then the page takes over.
  * `csr`: nothing renders on the server. `hybrid`: like `ssr`, with edits kept in memory.
  */
-export function Viewer(props: {
-  mode: "ssr" | "csr" | "hybrid"
-  fields: Fields
-  data: Item[]
-  search: string
-}) {
+export function Viewer(props: { mode: "ssr" | "csr" | "hybrid"; fields: Fields; data: Item[] }) {
   const [mounted, setMounted] = useState(props.mode !== "csr")
   useEffect(() => setMounted(true), [])
-  const [value, onValueChange] = useViewState(props.fields, { search: props.search })
+  const router = useRouter()
+  const pathname = usePathname()
+  const search = useSearchParams().toString()
+  const [value, onValueChange] = useViewState(props.fields, {
+    search,
+    navigate: (next, mode) => router[mode](next ? `${pathname}?${next}` : pathname),
+  })
   const [items, setItems] = useState(props.data)
   const [dashboard, setDashboard] = useState<DashboardDef>(defaultDashboard)
   const store = useMemo(

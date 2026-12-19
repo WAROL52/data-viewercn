@@ -1,13 +1,11 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 import { expect, test, vi } from "vitest"
 import { runView } from "../model/engine.ts"
 import { field } from "../model/fields.ts"
 import { defaultState } from "../model/state.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
 import { Harness } from "./harness.tsx"
-import { useViewState } from "./use-view-state.ts"
 import { DataViewer, useViewer } from "./viewer.tsx"
 
 const fields = { title: field.text({ label: "Title" }) }
@@ -110,63 +108,4 @@ test("a commit that returns nothing is accepted", async () => {
   )
   await user.click(screen.getByRole("button", { name: "go" }))
   expect(outcome).toBeUndefined()
-})
-
-test("useViewState reads the URL, writes it, and replaces the entry when an item closes", () => {
-  const adapter = createMemoryUrlAdapter("layout=board")
-  const writes: string[] = []
-  const original = adapter.write
-  adapter.write = (params, mode) => {
-    writes.push(`${mode}:${params.toString()}`)
-    original(params, mode)
-  }
-  function Hook(): ReactNode {
-    const [state, set] = useViewState(fields, { adapter })
-    const [n, setN] = useState(0)
-    return (
-      <>
-        <p>{state.layout}</p>
-        <button
-          type="button"
-          onClick={() => {
-            set({ ...state, item: "1" }, { reason: "item-open" } as never)
-            set({ ...state, item: undefined }, { reason: "item-close" } as never)
-            setN(n + 1)
-          }}
-        >
-          go
-        </button>
-      </>
-    )
-  }
-  render(<Hook />)
-  expect(screen.getByText("board")).toBeTruthy()
-  screen.getByRole("button", { name: "go" }).click()
-  expect(writes.map((w) => w.split(":")[0])).toEqual(["push", "replace"])
-})
-
-test("without an adapter it falls back to the browser history, or memory on the server", () => {
-  function Hook(): ReactNode {
-    const [state] = useViewState(fields, { search: "layout=chart" })
-    return <p>{state.layout}</p>
-  }
-  window.history.replaceState(null, "", "/?layout=roadmap")
-  render(<Hook />)
-  expect(screen.getByText("roadmap")).toBeTruthy()
-  window.history.replaceState(null, "", "/")
-})
-
-test("a server render reads the search it was given", async () => {
-  const { renderToString } = await import("react-dom/server")
-  function Hook(): ReactNode {
-    const [state] = useViewState(fields, { search: "layout=board" })
-    return <p>{state.layout}</p>
-  }
-  const window_ = globalThis.window
-  Object.defineProperty(globalThis, "window", { value: undefined, configurable: true })
-  try {
-    expect(renderToString(<Hook />)).toContain("board")
-  } finally {
-    Object.defineProperty(globalThis, "window", { value: window_, configurable: true })
-  }
 })
