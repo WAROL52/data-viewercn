@@ -34,7 +34,13 @@ export function filterItems(items: Item[], fields: Fields, q: string, ctx?: Matc
 
 export function sliceItems(items: Item[], fields: Fields, key?: string, value?: string): Item[] {
   if (!key || value === undefined) return items
-  return items.filter((i) => valueKey(fields[key], i[key]) === value)
+  const def = fields[key]
+  // A date axis of a chart is cut by month, so `YYYY-MM` stands for every day of that month.
+  const month = def?.type === "date" && /^\d{4}-\d{2}$/.test(value)
+  return items.filter((i) => {
+    const cell = valueKey(def, i[key])
+    return (month ? cell.slice(0, 7) : cell) === value
+  })
 }
 
 export function sortItems(items: Item[], fields: Fields, rules: SortRule[]): Item[] {

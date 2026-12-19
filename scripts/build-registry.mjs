@@ -42,8 +42,8 @@ const items = [
     name: "data-viewercn-react",
     description:
       "The viewer root, the URL state hook, toolbar, item detail and saved view tabs, on ui-sdk.",
-    dependencies: [sdkCore, sdkReact, "react"],
-    devDependencies: ["@types/react"],
+    dependencies: [sdkCore, sdkReact, "react", "react-dom"],
+    devDependencies: ["@types/react", "@types/react-dom"],
     registryDependencies: [`${prefix}data-viewercn-model`],
     files: [
       core("viewer"),
@@ -51,6 +51,13 @@ const items = [
         react,
       ),
     ],
+  },
+  {
+    name: "data-viewercn-styles",
+    description:
+      "Default stylesheet of the layouts, over ui-sdk's web.css. Import it in the global stylesheet.",
+    dependencies: [sdkCore],
+    files: [{ path: "src/react/data-viewercn.css", folder: "react" }],
   },
   layout(
     "table",
@@ -68,7 +75,7 @@ const items = [
   {
     name: "data-viewercn",
     description: "Everything: the five layouts and the component that picks one from the URL.",
-    registryDependencies: ["table", "board", "roadmap", "chart", "dashboard"].map(
+    registryDependencies: ["styles", "table", "board", "roadmap", "chart", "dashboard"].map(
       (n) => `${prefix}data-viewercn-${n}`,
     ),
     files: ["layouts.tsx", "index.ts"].map(react),

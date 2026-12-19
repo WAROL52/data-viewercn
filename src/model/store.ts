@@ -139,8 +139,13 @@ export function createStorageViewStore(
   })
 }
 
+/** What a saved view stores of a state: everything but which view and which item are open. */
+export function viewParams(state: ViewState): string {
+  const { view: _view, item: _item, ...rest } = state
+  return serializeState(rest).toString()
+}
+
 /** True when the state differs from what the saved view stores (the tab shows "modified"). */
 export function isModified(view: SavedView, state: ViewState, fields: Fields): boolean {
-  const saved = serializeState(parseState(new URLSearchParams(view.params), fields))
-  return saved.toString() !== serializeState(state).toString()
+  return viewParams(parseState(new URLSearchParams(view.params), fields)) !== viewParams(state)
 }

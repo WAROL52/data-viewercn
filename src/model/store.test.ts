@@ -100,3 +100,10 @@ test("isModified compares canonical states", () => {
   assert.equal(isModified(view, { ...defaultState(), layout: "board", q: "a" }, fields), false)
   assert.equal(isModified(view, { ...defaultState(), layout: "board", q: "b" }, fields), true)
 })
+
+test("isModified ignores which view and which item are open", () => {
+  const fields = { status: field.text() }
+  const view = { id: "v1", name: "a", params: "layout=board" }
+  const state = { ...defaultState(), layout: "board" as const, view: "v1", item: "3" }
+  assert.equal(isModified(view, state, fields), false)
+})

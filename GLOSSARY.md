@@ -11,12 +11,20 @@ L'ensemble des valeurs (layout, filtre, tri, groupement, champs visibles, slice,
 _À éviter_ : settings, préférences.
 
 **Vue sauvegardée**
-Un état de vue nommé, persisté par le `ViewStore` (localStorage par défaut) et rappelable via un onglet.
+Un état de vue nommé (sans l'item ouvert), persisté par le `ViewStore` (localStorage par défaut) et rappelable via un onglet.
 _À éviter_ : favori, preset.
 
-**Cœur**
-La partie sans framework ni DOM : modèle de champs, état de vue, (dé)sérialisation URL, moteur filtre/tri/groupe, agrégats, modèle de chart.
+**Modèle**
+Les données pures, sans framework ni DOM : champs, état de vue, (dé)sérialisation URL, moteur filtre/tri/groupe, agrégats, modèles de vue.
 _À éviter_ : engine, lib.
+
+**Cœur**
+Les primitives d'interaction, sans framework : ce que le clavier, le pointeur et un agent peuvent faire dans chaque layout. S'appuie sur le modèle.
+_À éviter_ : modèle, composants.
+
+**Adaptateur**
+La partie propre à un framework qui rend le cœur à l'écran. React est le seul livré.
+_À éviter_ : wrapper, binding.
 
 **Schema provider**
 Un petit adaptateur optionnel qui lit la structure d'un schéma (champs, types, enums) et la convertit en définitions de champs data-viewercn.

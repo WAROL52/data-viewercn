@@ -5,6 +5,7 @@
 - Le gestionnaire de paquets est **pnpm**. N'utilisez pas npm (pas de `package-lock.json`).
 - `pnpm install` : installer les dépendances (`--frozen-lockfile` en CI).
 - `pnpm run check` : typecheck, biome, tests et couverture. À lancer avant tout commit.
+- `pnpm run test:browser` : parcours clavier, souris et contrastes dans un vrai navigateur (`agent-browser` installé ; construit le playground, voir `PLAYGROUND_PORT`).
 - `pnpm run test:install` : installe chaque item de `registry.json` dans un projet vide avec le CLI shadcn, puis compile (accès réseau npm requis).
 
 ## Règles du dépôt

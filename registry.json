@@ -83,8 +83,13 @@
     {
       "name": "data-viewercn-react",
       "description": "The viewer root, the URL state hook, toolbar, item detail and saved view tabs, on ui-sdk.",
-      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "react"],
-      "devDependencies": ["@types/react"],
+      "dependencies": [
+        "@ui-sdk/core@0.1.0-beta.26",
+        "@ui-sdk/react@0.1.0-beta.26",
+        "react",
+        "react-dom"
+      ],
+      "devDependencies": ["@types/react", "@types/react-dom"],
       "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-model"],
       "type": "registry:file",
       "files": [
@@ -117,6 +122,19 @@
           "path": "src/react/view-tabs.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/view-tabs.tsx"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-styles",
+      "description": "Default stylesheet of the layouts, over ui-sdk's web.css. Import it in the global stylesheet.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26"],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/data-viewercn.css",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/data-viewercn.css"
         }
       ]
     },
@@ -222,6 +240,7 @@
       "name": "data-viewercn",
       "description": "Everything: the five layouts and the component that picks one from the URL.",
       "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-styles",
         "WAROL52/data-viewercn/data-viewercn-table",
         "WAROL52/data-viewercn/data-viewercn-board",
         "WAROL52/data-viewercn/data-viewercn-roadmap",

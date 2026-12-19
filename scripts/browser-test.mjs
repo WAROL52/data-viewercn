@@ -1,0 +1,275 @@
+// Drives the playground in a real browser with agent-browser (npm i -g agent-browser): what jsdom
+// can't tell, like real focus, real pointers and the colors that are painted (pnpm run test:browser).
+
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { startPlayground } from "./playground-server.mjs"
+
+const SESSION = "data-viewercn-test"
+
+function browser(...args) {
+  const run = spawnSync("agent-browser", ["--session", SESSION, "--json", ...args], {
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  if (run.error) throw run.error
+  const reply = JSON.parse(run.stdout)
+  if (!reply.success) throw new Error(`agent-browser ${args.join(" ")}: ${reply.error}`)
+  return reply.data
+}
+
+const js = (code) => browser("eval", code).result
+const press = (...keys) => {
+  for (const key of keys) browser("press", key)
+}
+const click = (role, name) => browser("find", "role", role, "click", "--name", name)
+const param = (key) => js(`new URLSearchParams(location.search).get("${key}")`)
+const focused = () =>
+  js(`[document.activeElement.dataset.slot, document.activeElement.getAttribute("aria-label")]`)
+const labels = (selector) =>
+  js(
+    `[...document.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.getAttribute("aria-label") ?? e.textContent)`,
+  )
+
+/** Waits for the page to reach a value, then returns what it last saw. */
+async function until(read, done) {
+  let value = read()
+  for (let i = 0; i < 40 && !done(value); i++) {
+    await new Promise((r) => setTimeout(r, 100))
+    value = read()
+  }
+  return value
+}
+const becomes = async (read, expected) => {
+  const wanted = JSON.stringify(expected)
+  assert.deepEqual(await until(read, (v) => JSON.stringify(v) === wanted), expected)
+}
+
+/** Text under 4.5:1 and control edges or chart marks under 3:1, as painted (WCAG 1.4.3, 1.4.11). */
+const CONTRAST = `(() => {
+  const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 })
+    .getContext("2d", { willReadFrequently: true })
+  const rgba = (color) => {
+    ctx.clearRect(0, 0, 1, 1)
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 1, 1)
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+    return [r, g, b, a / 255]
+  }
+  const over = ([r, g, b, a], under) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a))
+  const behind = (el) => {
+    const layers = []
+    for (let e = el; e; e = e.parentElement) layers.push(rgba(getComputedStyle(e).backgroundColor))
+    const canvas = matchMedia("(prefers-color-scheme: dark)").matches ? [0, 0, 0] : [255, 255, 255]
+    return layers.reduceRight((under, layer) => over(layer, under), canvas)
+  }
+  const light = (rgb) => {
+    const [r, g, b] = rgb.map((c) => {
+      const v = c / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a, b) => {
+    const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+  const seen = (el) =>
+    el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+    el.getBoundingClientRect().width > 1 &&
+    !el.closest("[inert], [aria-disabled=true], :disabled, [data-disabled], nextjs-portal")
+  const failures = []
+  const check = (el, color, under, min, what) => {
+    const found = ratio(over(rgba(color), under), under)
+    if (found < min) {
+      const name = (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)
+      failures.push(what + " " + found.toFixed(2) + ":1 " + (el.dataset.slot || el.tagName) + " " + name)
+    }
+  }
+  for (const el of document.body.querySelectorAll("*")) {
+    if (!seen(el)) continue
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
+    const style = getComputedStyle(el)
+    const svg = el instanceof SVGElement
+    check(el, svg ? style.fill : style.color, behind(el), 4.5, "text")
+  }
+  for (const el of document.querySelectorAll("input[data-slot], [data-slot=select-trigger], button[data-slot=button]")) {
+    if (seen(el)) check(el, getComputedStyle(el).borderTopColor, behind(el.parentElement), 3, "edge")
+  }
+  for (const el of document.querySelectorAll("[data-slot=chart-mark] :is(rect, path)")) {
+    const fill = getComputedStyle(el).fill
+    if (seen(el) && rgba(fill)[3] > 0) check(el, fill, behind(el.closest("svg")), 3, "mark")
+  }
+  return failures
+})()`
+
+const { base, stop } = await startPlayground()
+const open = async (path) => {
+  browser("open", base + path)
+  // The page answers keys and clicks once React has taken it over.
+  await becomes(
+    () =>
+      js(
+        `!!document.querySelector("main *") && Object.keys(document.querySelector("[data-slot=viewer]") ?? {}).some((k) => k.startsWith("__react"))`,
+      ),
+    true,
+  )
+}
+
+const checks = {
+  "table: a cell is edited from the keyboard, and the grid is one tab stop": async () => {
+    await open("/hybrid")
+    browser("focus", "[data-slot=table-cell]")
+    press("Enter", "Control+a")
+    browser("keyboard", "type", "Signin")
+    press("Enter")
+    await becomes(
+      () => js(`document.querySelector("[data-slot=table-cell]").textContent`),
+      "Signin",
+    )
+    press("Tab")
+    assert.equal(js(`!!document.activeElement.closest("[data-slot=table]")`), false)
+  },
+  "table: a click stays in the editor, and a refused value says why in the cell": async () => {
+    await open("/hybrid")
+    browser("focus", "[data-slot=table-header]")
+    press("ArrowDown", "ArrowRight", "Enter")
+    browser("click", "[data-slot=table-input]")
+    press("Control+a")
+    browser("keyboard", "type", "Nope")
+    press("Enter")
+    await becomes(
+      () => js(`document.querySelector("[data-slot=table-cell] [role=alert]")?.textContent ?? ""`),
+      "Choose one of: Todo, In progress, Done.",
+    )
+  },
+  "board: Space carries a card to the next list, Enter opens it": async () => {
+    await open("/hybrid?layout=board")
+    browser("focus", "[data-slot=board-card]")
+    press("Space", "ArrowRight", "Space")
+    await becomes(
+      () => labels('[aria-label="In progress"] [role=option]').includes("Email receipts"),
+      true,
+    )
+    press("Enter")
+    await becomes(() => param("item"), "4")
+  },
+  "roadmap: arrows move a bar, Enter and a click open it, a drag does not": async () => {
+    await open("/hybrid?layout=roadmap")
+    const bar = "[data-slot=roadmap-bar][data-span-id='1']"
+    browser("focus", bar)
+    press("ArrowRight")
+    await becomes(() => labels(bar), ["Login page, Feb 3, 2026 – Feb 14, 2026"])
+    const box = js(
+      `(() => { const r = document.querySelector("${bar}").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`,
+    )
+    const [x, y] = box.map(Math.round)
+    browser("mouse", "move", String(x), String(y))
+    browser("mouse", "down")
+    browser("mouse", "move", String(x + 60), String(y))
+    browser("mouse", "up")
+    await until(
+      () => labels(bar)[0],
+      (name) => !name.includes("Feb 3,"),
+    )
+    assert.equal(param("item"), null)
+    press("Enter")
+    await becomes(() => param("item"), "1")
+    await open("/hybrid?layout=roadmap")
+    browser("click", bar)
+    await becomes(() => param("item"), "1")
+  },
+  "chart: a mark of a date axis keeps the items of its month": async () => {
+    await open("/hybrid?layout=chart&chart=column&x=start")
+    browser("click", "[data-slot=chart-mark]")
+    await becomes(() => param("sliceValue"), "2026-02")
+    await becomes(() => js(`document.querySelectorAll("[data-slot=chart-mark]").length`), 1)
+  },
+  "dashboard: a section's menu works from the keyboard, and removing asks first": async () => {
+    await open("/hybrid?layout=dashboard")
+    click("button", "Edit dashboard")
+    browser("focus", "[data-slot=dashboard-section] [data-slot=menu-trigger]")
+    press("Enter")
+    await becomes(() => labels("[role=menuitem]").includes("Delete"), true)
+    click("menuitem", "Delete")
+    await becomes(() => labels("[role=alertdialog]").length, 1)
+    click("button", "Delete")
+    await becomes(() => labels("[data-slot=dashboard-section]").includes("Items"), false)
+    click("button", "Add section")
+    click("menuitem", "Stat")
+    await becomes(() => labels("[data-slot=dashboard-section]").includes("Stat"), true)
+  },
+  "view tabs: create, rename, duplicate and delete": async () => {
+    await open("/hybrid")
+    js("localStorage.clear()")
+    await open("/hybrid")
+    const tabs = () => labels("[role=tab]")
+    click("button", "New view")
+    await becomes(tabs, ["View 1"])
+    click("button", "View options")
+    click("menuitem", "Rename")
+    await becomes(() => focused()[1], "Rename")
+    press("Control+a")
+    browser("keyboard", "type", "Sprint")
+    press("Enter")
+    await becomes(tabs, ["Sprint"])
+    click("button", "View options")
+    click("menuitem", "Duplicate")
+    await becomes(tabs, ["Sprint", "Sprint (copy)"])
+    click("button", "View options")
+    click("menuitem", "Delete")
+    click("button", "Delete")
+    await becomes(tabs, ["Sprint (copy)"])
+  },
+}
+
+for (const scheme of ["light", "dark"]) {
+  checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {
+    browser("set", "media", scheme)
+    const failures = []
+    const measure = async (where) => {
+      // Popups fade in: measure once nothing is animating.
+      await becomes(() => js("document.getAnimations().length"), 0)
+      failures.push(...js(CONTRAST).map((f) => `${where}: ${f}`))
+    }
+    for (const path of [
+      "",
+      "?group=status",
+      "?layout=board",
+      "?layout=roadmap",
+      "?layout=chart&chart=pie",
+      "?layout=dashboard",
+    ]) {
+      await open(`/hybrid${path}`)
+      await measure(path || "table")
+    }
+    await open("/hybrid?item=1")
+    await measure("detail")
+    await open("/hybrid")
+    click("combobox", "Sort by")
+    await measure("select")
+    assert.deepEqual(failures, [])
+  }
+}
+
+let failed = 0
+try {
+  browser("set", "viewport", "1280", "800")
+  for (const [name, check] of Object.entries(checks)) {
+    try {
+      browser("errors", "--clear")
+      await check()
+      assert.deepEqual(browser("errors").errors, [], "the page threw")
+      console.log(`  ok    ${name}`)
+    } catch (e) {
+      failed++
+      console.log(
+        `  FAIL  ${name}\n        ${e.message.split("\n").slice(0, 40).join("\n        ")}`,
+      )
+    }
+  }
+} finally {
+  browser("close")
+  stop()
+}
+process.exitCode = failed ? 1 : 0

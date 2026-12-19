@@ -38,6 +38,8 @@ export interface RoadmapOptions {
   defaultSpans?: RoadmapSpan[]
   /** Runs when a bar wants to change. `details.cancel()` refuses it. */
   onSpansChange?: (spans: RoadmapSpan[], details: RoadmapChangeDetails) => void
+  /** Runs when a bar is pressed, or Enter is pressed on it. */
+  onOpen?: (id: string) => void
   /** First and last day of the scale, as day numbers. `max` is exclusive. */
   min?: number
   max?: number
@@ -62,11 +64,11 @@ type RoadmapState = {
   readOnly: boolean
 }
 
-const KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete", "Backspace"]
+const KEYS = ["Enter", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete", "Backspace"]
 
 /**
  * A roadmap: tracks hold bars. Arrow keys move the focused bar, Shift with an arrow
- * resizes its end, Delete removes it, and a drag moves it or pulls an edge.
+ * resizes its end, Enter or a press opens it, Delete removes it, and a drag moves it or pulls an edge.
  * @experimental
  */
 export const roadmap = definePrimitive({
@@ -75,6 +77,7 @@ export const roadmap = definePrimitive({
     spans: "value",
     defaultSpans: "value",
     onSpansChange: "callback",
+    onOpen: "callback",
     min: "number",
     max: "number",
     tracks: "value",
@@ -121,6 +124,8 @@ export const roadmap = definePrimitive({
       /** Sets both ends of a bar at once, for a form, a menu or an agent. */
       setDates: (id: string, start: number, end: number): boolean =>
         spans.update(id, { start, end }),
+      /** Opens a bar. */
+      open: (id: string): void => context.options().onOpen?.(id),
       /** Removes a bar. */
       remove: (id: string): boolean => spans.remove(id),
     }
@@ -132,15 +137,16 @@ export const roadmap = definePrimitive({
     }),
     track: slot<{ value: string }>({
       props: { value: "string" },
-      attrs: (state, { key, api }) => ({
-        "data-lanes": String(
-          Math.max(
-            1,
-            ...[...stackSpans(api.spans.spansOn(state, key)).values()].map((l) => l.lanes),
-          ),
-        ),
-        style: "position:relative;touch-action:none;user-select:none",
-      }),
+      attrs: (state, { key, api }) => {
+        const lanes = Math.max(
+          1,
+          ...[...stackSpans(api.spans.spansOn(state, key)).values()].map((l) => l.lanes),
+        )
+        return {
+          "data-lanes": String(lanes),
+          style: `position:relative;touch-action:none;user-select:none;--dv-lanes:${lanes}`,
+        }
+      },
       on: { pointerdown: (event, { api, key }) => api.spans.trackPointerdown(event, key) },
       bind: (el, { api, key }) => api.spans.bindTrack(el, key),
     }),
@@ -160,9 +166,15 @@ export const roadmap = definePrimitive({
           style: api.spans.spanStyle(span, lane),
         }
       },
+      press: ({ api, key }) => api.open(key),
       on: {
         pointerdown: (event, { api, key }) => api.spans.spanPointerdown(event, key),
-        keydown: (event, { api, key }) => api.spans.keydown(event, key),
+        keydown: (event, { api, key }) => {
+          if (event.key !== "Enter") return api.spans.keydown(event, key)
+          event.preventDefault()
+          api.open(key)
+          return true
+        },
       },
       bind: (el, { api, key }) => api.spans.bindSpan(el, key),
     }),
@@ -172,5 +184,5 @@ export const roadmap = definePrimitive({
       attrs: (_state, { props }) => ({ "data-span-edge": props.edge }),
     }),
   }),
-  agent: { actions: ["setDates", "remove"] },
+  agent: { actions: ["setDates", "remove", "open"] },
 })

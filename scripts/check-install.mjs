@@ -138,6 +138,9 @@ try {
       verifier(installe === attendu, `${cible} is installed with the registry content`)
     }
 
+    // A stylesheet has nothing for tsc to compile.
+    if (item.files.every((f) => f.path.endsWith(".css"))) continue
+
     const tsc = join(racine, "node_modules/typescript/bin/tsc")
     const compilation = await lancer(
       process.execPath,

@@ -60,6 +60,7 @@ export function RoadmapView(): ReactNode {
         tracks={scale.tracks}
         label={t("layout.roadmap")}
         readOnly={!editable || !model.startKey}
+        onOpen={(id) => api.openItem(id)}
         describe={(span) =>
           `${span.title}, ${formatDate(fromDay(span.start), locale)} – ${formatDate(fromDay(span.end - 1), locale)}`
         }

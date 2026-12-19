@@ -179,9 +179,14 @@ export const table = definePrimitive({
           api.open(parseCellId(props.value).row)
           return true
         },
-        dblclick: (event, { api, props }) => api.edit.dblclick(event, props.value),
-        pointerdown: (event, { api, props }) =>
-          api.grid.focus(props, { reason: "item-press", event }),
+        // Inside the editor, the pointer belongs to the text: it places the caret and selects words.
+        dblclick: (event, { api, props, store }) => {
+          if (store.get().editing !== props.value) api.edit.dblclick(event, props.value)
+        },
+        pointerdown: (event, { api, props, store }) => {
+          if (store.get().editing !== props.value)
+            api.grid.focus(props, { reason: "item-press", event })
+        },
       },
       bind: (el, { api, props }) => api.grid.bind(el, props),
     }),

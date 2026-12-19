@@ -152,8 +152,11 @@ export const dashboard = definePrimitive({
         style: state.editing ? "touch-action:none;user-select:none" : undefined,
       }),
       on: {
-        keydown: (event, { el, api, key }) =>
-          api.transfer.keydown(event, key) || api.roving.keydown(event, el as HTMLElement),
+        keydown: (event, { el, api, key }) => {
+          // A key pressed on a control inside the section belongs to that control.
+          if (event.target !== el) return false
+          return api.transfer.keydown(event, key) || api.roving.keydown(event, el as HTMLElement)
+        },
         pointerdown: (event, { api, key }) => api.transfer.pointerdown(event, key),
       },
       bind: (el, part) => {

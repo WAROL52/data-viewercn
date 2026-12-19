@@ -135,3 +135,45 @@ test("headers announce the sort direction", () => {
     screen.getByRole("columnheader", { name: /Sort by Title/ }).getAttribute("aria-sort"),
   ).toBe("descending")
 })
+
+test("the Open buttons are not tab stops of their own: the grid has one", () => {
+  render(
+    <Harness fields={fields} items={items}>
+      <TableView />
+    </Harness>,
+  )
+  const buttons = screen.getAllByRole("button", { name: /^Open/ })
+  expect(buttons.map((b) => b.getAttribute("tabindex"))).toEqual(["-1", "-1"])
+})
+
+test("a refused value shows its message inside the cell being edited", async () => {
+  const user = userEvent.setup()
+  render(
+    <Harness fields={fields} items={items} onItemChange={() => {}}>
+      <TableView />
+    </Harness>,
+  )
+  await user.dblClick(screen.getByRole("gridcell", { name: "3" }))
+  const input = screen.getByRole("textbox", { name: "Edit Points" })
+  await user.clear(input)
+  await user.type(input, "abc")
+  await user.keyboard("{Enter}")
+  const cell = screen.getByRole("textbox", { name: "Edit Points" }).closest('[role="gridcell"]')
+  expect(input.isConnected).toBe(true)
+  expect(cell === null).toBe(false)
+  expect(within(cell as HTMLElement).queryByRole("alert") === null).toBe(false)
+})
+
+test("a click inside the editor places the caret and keeps the editor", async () => {
+  const user = userEvent.setup()
+  render(
+    <Harness fields={fields} items={items} onItemChange={() => {}}>
+      <TableView />
+    </Harness>,
+  )
+  await user.dblClick(screen.getByRole("gridcell", { name: "3" }))
+  const input = screen.getByRole("textbox", { name: "Edit Points" })
+  await user.click(input)
+  await user.dblClick(input)
+  expect(input.isConnected).toBe(true)
+})

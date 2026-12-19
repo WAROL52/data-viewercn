@@ -307,7 +307,8 @@ export function ChartView(): ReactNode {
       config={config}
       t={t}
       locale={locale}
-      onSelect={(key) => void api.setSlice(config.x, key === OTHER_KEY ? "" : key)}
+      // "Other" stands for several values, which a slice can't hold: it clears the slice.
+      onSelect={(key) => void (key === OTHER_KEY ? api.setSlice("") : api.setSlice(config.x, key))}
     />
   )
 }

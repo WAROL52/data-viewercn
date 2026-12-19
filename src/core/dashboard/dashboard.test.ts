@@ -125,3 +125,21 @@ test("an agent moves a section by name", async () => {
 test("it renders on the server", () => {
   checkServer(dashboard, options(), markup)
 })
+
+test("keys pressed on a control inside a section stay with the control", async () => {
+  const view = mount(
+    dashboard,
+    options(),
+    `<root><row value="r1"><section value="s1"><button type="button">Actions</button></section></row></root>`,
+  )
+  try {
+    await view.keys("Tab", "Tab")
+    expect(document.activeElement?.tagName).toBe("BUTTON")
+    await view.keys("Space")
+    expect(view.state.moving).toBeNull()
+    await view.keys("Enter")
+    expect(view.state.moving).toBeNull()
+  } finally {
+    view.unmount()
+  }
+})

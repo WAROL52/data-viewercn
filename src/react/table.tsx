@@ -76,6 +76,7 @@ export function TableView(): ReactNode {
       onSort={(column, details) => api.sortBy(column, { event: details.event })}
       onOpen={(row) => api.openItem(row)}
       className="dv-table"
+      style={{ "--dv-cols": cols } as object}
     >
       <parts.Row value="header" className="dv-row dv-head">
         {model.columns.map((column, col) => (
@@ -121,11 +122,14 @@ export function TableView(): ReactNode {
                 <parts.Cell key={id} value={id} row={at} col={col}>
                   {(cell) =>
                     cell.editing ? (
-                      <parts.Input
-                        aria-label={t("common.edit", {
-                          field: fieldLabel(column.key, fields[column.key]),
-                        })}
-                      />
+                      <>
+                        <parts.Input
+                          aria-label={t("common.edit", {
+                            field: fieldLabel(column.key, fields[column.key]),
+                          })}
+                        />
+                        <parts.Error>{(error) => error.message}</parts.Error>
+                      </>
                     ) : (
                       <CellValue field={column.key} item={item} />
                     )
@@ -134,14 +138,14 @@ export function TableView(): ReactNode {
               )
             })}
             <parts.Cell value={cellId(row.id, "")} row={at} col={model.columns.length}>
-              <Button onClick={() => api.openItem(row.id)}>
+              {/* Out of the tab order: the grid has one stop, and Enter on the cell opens the item. */}
+              <Button tabIndex={-1} onClick={() => api.openItem(row.id)}>
                 {t("table.open", { item: row.id })}
               </Button>
             </parts.Cell>
           </parts.Row>
         )
       })}
-      <parts.Error>{(error) => error.message}</parts.Error>
     </parts.Root>
   )
 }

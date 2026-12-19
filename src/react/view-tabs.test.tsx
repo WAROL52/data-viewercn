@@ -101,3 +101,23 @@ test("without a current view there is no options menu", async () => {
   await setup()
   expect(screen.queryByRole("button", { name: "View options" })).toBeNull()
 })
+
+test("Rename puts the focus in the name field", async () => {
+  const { user } = await setup("view=v1&layout=board")
+  await user.click(screen.getByRole("button", { name: "View options" }))
+  await user.click(screen.getByRole("menuitem", { name: "Rename" }))
+  const name = screen.getByRole("textbox", { name: "Rename" })
+  await waitFor(() => expect(document.activeElement === name).toBe(true))
+})
+
+test("deleting the view being renamed closes the form", async () => {
+  const { store, user } = await setup("view=v1&layout=board")
+  await user.click(screen.getByRole("button", { name: "View options" }))
+  await user.click(screen.getByRole("menuitem", { name: "Rename" }))
+  await user.click(screen.getByRole("button", { name: "View options" }))
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }))
+  const dialog = await screen.findByRole("alertdialog")
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }))
+  await waitFor(async () => expect(await store.list()).toHaveLength(1))
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Rename" }) === null).toBe(true))
+})

@@ -42,6 +42,18 @@ test("filterItems and sliceItems", () => {
   assert.deepEqual(ids(sliceItems(items, fields, "status", "")), [3])
 })
 
+test("a month slices a date field, as pressing a mark of a date axis does", () => {
+  const dated = [
+    { id: 1, due: "2026-03-01" },
+    { id: 2, due: "2026-03-31T10:00:00Z" },
+    { id: 3, due: "2026-04-01" },
+    { id: 4, due: null },
+  ]
+  assert.deepEqual(ids(sliceItems(dated, fields, "due", "2026-03")), [1, 2])
+  assert.deepEqual(ids(sliceItems(dated, fields, "due", "2026-03-01")), [1])
+  assert.deepEqual(ids(sliceItems(dated, fields, "due", "")), [4])
+})
+
 test("sortItems sorts by several fields with empty values last", () => {
   assert.equal(sortItems(items, fields, []), items)
   assert.deepEqual(

@@ -156,6 +156,7 @@ test("overlapping bars share a track in lanes", () => {
   )
   try {
     expect(view.part("track", "Ana")?.getAttribute("data-lanes")).toBe("2")
+    expect(view.part("track", "Ana")?.getAttribute("style")).toContain("--dv-lanes: 2")
     expect(view.part("bar", "a")?.getAttribute("style")).not.toBe(
       view.part("bar", "b")?.getAttribute("style"),
     )
@@ -218,4 +219,29 @@ test("an agent finds the roadmap by name and sets the dates of a bar", async () 
 test("it renders on the server and works in both reading directions", async () => {
   checkServer(roadmap, options(), markup)
   await checkDirection(roadmap, options(), markup)
+})
+
+test("pressing a bar or Enter on it opens it", async () => {
+  const opened: string[] = []
+  const view = open(options({ onOpen: (id) => void opened.push(id) }))
+  try {
+    await view.click(view.part("bar", "b") as HTMLElement)
+    await view.keys("Enter")
+    expect(opened).toEqual(["b", "b"])
+    view.api.open("a")
+    expect(opened.at(-1)).toBe("a")
+  } finally {
+    view.unmount()
+  }
+})
+
+test("a drag does not open the bar", async () => {
+  const opened: string[] = []
+  const view = open(options({ onOpen: (id) => void opened.push(id) }))
+  try {
+    await view.drag(view.part("bar", "a") as HTMLElement, { by: { x: 40, y: 0 } })
+    expect(opened).toEqual([])
+  } finally {
+    view.unmount()
+  }
 })

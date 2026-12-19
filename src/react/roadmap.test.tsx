@@ -137,3 +137,15 @@ test("when every item is scheduled there is no unscheduled list", () => {
   )
   expect(screen.queryByText("Not scheduled")).toBeNull()
 })
+
+test("pressing a bar opens its item", async () => {
+  const adapter = createMemoryUrlAdapter()
+  const user = userEvent.setup()
+  render(
+    <Harness fields={fields} items={items} adapter={adapter} today="2026-03-10">
+      <RoadmapView />
+    </Harness>,
+  )
+  await user.click(screen.getByRole("group", { name: /^Cart/ }))
+  expect(adapter.read().get("item")).toBe("2")
+})

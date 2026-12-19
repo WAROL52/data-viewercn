@@ -175,3 +175,18 @@ test("in a right-to-left page Left carries a card to the next list", async () =>
     document.documentElement.dir = ""
   }
 })
+
+test("Enter opens a card instead of picking it up, and still drops a card picked up with Space", async () => {
+  const opened: string[] = []
+  const view = open(options({ onOpen: (id) => void opened.push(id) }))
+  try {
+    await view.keys("Tab", "Enter")
+    expect(opened).toEqual(["1"])
+    expect(view.state.moving).toBeNull()
+    await view.keys("Space", "ArrowRight", "Enter")
+    expect(view.state.lists[done]).toContain("1")
+    expect(opened).toEqual(["1"])
+  } finally {
+    view.unmount()
+  }
+})

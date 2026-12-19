@@ -120,7 +120,7 @@ test("pressing the Other mark clears the slice", async () => {
     </Harness>,
   )
   await user.click(screen.getByRole("button", { name: /^Other/ }))
-  expect(adapter.read().get("sliceValue") ?? "").toBe("")
+  expect(adapter.read().get("slice")).toBeNull()
 })
 
 test("a chart of zeros draws without dividing by zero, and a legend can hide its values", () => {

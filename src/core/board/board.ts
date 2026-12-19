@@ -156,8 +156,15 @@ export const board = definePrimitive({
       }),
       press: ({ api, key }) => api.open(key),
       on: {
-        keydown: (event, { el, api, key }) =>
-          api.transfer.keydown(event, key) || api.roving.keydown(event, el as HTMLElement),
+        keydown: (event, { el, api, key, store }) => {
+          // Enter opens, unless the card is picked up and Enter drops it. Space picks it up.
+          if (event.key === "Enter" && !store.get().moving) {
+            event.preventDefault()
+            api.open(key)
+            return true
+          }
+          return api.transfer.keydown(event, key) || api.roving.keydown(event, el as HTMLElement)
+        },
         pointerdown: (event, { api, key }) => api.transfer.pointerdown(event, key),
       },
       bind: (el, part) => {
