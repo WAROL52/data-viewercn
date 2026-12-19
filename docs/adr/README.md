@@ -5,4 +5,6 @@ Un fichier par décision, numéroté, avec : contexte, décision, conséquences.
 - [0001 — Mêmes outils qu'api-storecn et couverture à 100 %](0001-outils-comme-api-storecn-couverture-100.md)
 - [0002 — Composants React en `.ts` avec `createElement`](0002-react-en-ts-avec-createelement.md)
 - [0003 — Rendu des charts en SVG dans l'adaptateur React](0003-chart-svg-dans-l-adaptateur.md)
-- [0004 — Le cœur de l'interaction repose sur @ui-sdk/core](0004-le-coeur-repose-sur-ui-sdk.md)
+- [0004 — data-viewercn est construit sur UI SDK](0004-le-coeur-repose-sur-ui-sdk.md)
+- [0005 — Structure en trois couches : model, core, react](0005-structure-model-core-react.md)
+- [0006 — Vitest, JSX et seuils de couverture standard](0006-outillage-vitest-jsx.md)

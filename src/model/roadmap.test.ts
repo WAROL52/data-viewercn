@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 import { field } from "./fields.ts"
 import { addDays, buildRoadmap, dateFieldKeys, roadmapPatch } from "./roadmap.ts"
 import { defaultState, type Zoom } from "./state.ts"

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 import { boardPatch, buildBoard, defaultColumnKey } from "./board.ts"
 import { field } from "./fields.ts"
 import { defaultState } from "./state.ts"

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 import { field } from "./fields.ts"
 import {
   defaultState,
@@ -169,4 +169,10 @@ test("resolveChart fills gaps from the fields", () => {
   assert.equal(full.group, "status")
   assert.equal(full.maxSlices, 3)
   assert.equal(full.type, "pie")
+})
+
+test("a slice field without a value leaves the slice unfiltered", () => {
+  const state = parseState(new URLSearchParams("slice=status"), fields)
+  assert.equal(state.slice, "status")
+  assert.equal("sliceValue" in state, false)
 })

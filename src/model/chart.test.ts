@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 import { buildChartModel, CHART_COLORS, isStacked, OTHER_KEY } from "./chart.ts"
 import { field } from "./fields.ts"
 import type { ChartConfig } from "./state.ts"

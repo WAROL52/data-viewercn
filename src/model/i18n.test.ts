@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 import { createTranslator, en, formatDate, formatNumber, fr } from "./i18n.ts"
 
 test("both dictionaries have the same keys", () => {

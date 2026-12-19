@@ -1,24 +1,20 @@
-# 0004 — Le cœur de l'interaction repose sur @ui-sdk/core
+# 0004 — data-viewercn est construit sur UI SDK
 
 ## Contexte
 
-Le cœur actuel (état, moteur, modèles) est pur, mais l'interaction (clavier, focus, ARIA, glisser-déposer) était écrite à la main dans l'adaptateur React. UI SDK (`@ui-sdk/core`, Apache-2.0, en bêta) fournit ces comportements sans framework, et un pont `createAgent` qui laisse un agent lire et piloter les composants.
+La première version écrivait à la main l'interaction (clavier, focus, ARIA, glisser-déposer) dans un adaptateur React. UI SDK (`@ui-sdk/core`, Apache-2.0, bêta) fournit ces comportements sans framework, des composants prêts à l'emploi (Tabs, Menu, Select, Combobox, Drawer, AlertDialog...), un kit de test et un pont `createAgent` qui laisse un agent lire et piloter l'interface. Le projet vise la durée : peu de code maison, des conventions partagées avec une bibliothèque maintenue.
 
 ## Décision
 
-- Chaque vue devient une **primitive** (`definePrimitive`) dans `src/core/`, écrite à partir des comportements d'UI SDK (`createSpans`, `createTransfer`, `createReorder`, `createGridFocus`, `createSelection`, ...). Elle déclare ses actions pour les agents (`agent: { actions }`).
-- Les modèles de données existants (`fields`, `query`, `state`, `engine`, `chart`, `board`, `roadmap`, `dashboard`, `store`, `i18n`) ne changent pas : ils deviennent le contenu des `api` des primitives.
-- Les adaptateurs ne font que rendre (`createParts`) : pas de gestion de touches, de focus ni d'ARIA.
-- Dépendance assumée sur une version exacte (`0.1.0-beta.26`) tant qu'UI SDK est en bêta ; on suit ses mises à jour. Chaque item de registry concerné déclare `dependencies: ["@ui-sdk/core@<version>"]`.
-- `@ui-sdk/core` est la seule dépendance permise du cœur. Il reste sans React, sans routeur et sans lib de validation.
-
-## Preuve (essai sur la roadmap)
-
-`src/core/roadmap-primitive.ts` : barres sur pistes, déplacées et redimensionnées au clavier ou au pointeur, avec l'action d'agent `setDates`. Les tests utilisent `@ui-sdk/core/testing` (`mount`, `checkServer`, `checkDirection`) sous `node --test` avec jsdom (`src/core/ui-env.test.ts`), plus un appel `createAgent().act()` dont le changement porte `source: "agent"`. Trois mutations volontaires (clavier, `setDates`, liste d'actions) font échouer les tests. L'item de registry s'installe et compile.
+1. **On s'adapte à UI SDK, jamais l'inverse.** Avant d'écrire un composant, on lit ses docs (`node_modules/@ui-sdk/core/docs`) et on suit le skill `ui-sdk`. Ce qu'UI SDK livre (composant ou comportement) n'est pas réécrit.
+2. **Chaque vue est une primitive** (`definePrimitive`) écrite avec ses comportements : `createGridFocus`, `createSelection` et `createInlineEdit` pour la table, `createTransfer` pour le board, `createSpans` pour la roadmap, `createReorder` et `createTransfer` pour le dashboard.
+3. **Les contrôles de l'interface sont des composants UI SDK** (Toolbar, SegmentedControl, Select, Autocomplete, Tabs, Menu, Drawer, AlertDialog, Pagination...). Un agent ne voit que des composants UI SDK : pas de `<button>` ni de `<input>` nus.
+4. **Chaque primitive déclare `agent: { actions }`**, des étiquettes uniques et `data-agent-confirm` sur toute action destructrice. Chaque interface a un test `createAgent`.
+5. **Version figée** (`0.1.0-beta.26`) tant qu'UI SDK est en bêta. Les mises à jour sont suivies au rythme d'UI SDK ; les items de registry déclarent `dependencies: ["@ui-sdk/core@<version>", "@ui-sdk/react@<version>"]`.
 
 ## Conséquences
 
-- Remplace en partie l'ADR 0002 (adaptateur en `createElement` écrit à la main) et l'ADR 0003 (le rendu SVG du chart reste valable : UI SDK n'a pas de chart).
-- Les primitives lisent leurs options dans l'état (`state` + `sync`), pas dans `attrs` : `checkServer` l'exige.
-- `rerenderOf` n'est pas public : les changements d'options en cours de vie se testent via l'adaptateur.
-- Chaque interface a un test d'agent (étiquettes uniques, actions listées, `data-agent-confirm` sur les actions destructrices).
+- Le cœur de l'interaction devient agnostique : le même code peut être rendu par les adaptateurs Vue, Svelte, Solid, Web Components et Angular d'UI SDK. Seul l'adaptateur React est livré en v1.
+- Les décisions du design (Q1, Q4, Q11) restent vraies : cœur sans React, adaptateurs séparés, registry découpée par brique.
+- Remplace l'ADR 0002 (adaptateur écrit à la main). L'ADR 0003 (rendu SVG des graphiques) reste valable : UI SDK n'a pas de composant chart.
+- Un risque assumé : l'API d'UI SDK peut changer pendant la bêta. La parade est la version figée, les tests de primitive et un seul endroit par primitive qui touche aux comportements.

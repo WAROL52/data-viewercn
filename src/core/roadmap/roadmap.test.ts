@@ -1,10 +1,8 @@
-import "./ui-env.test.ts"
 import assert from "node:assert/strict"
-import { test } from "node:test"
-
-const { checkDirection, checkServer, mount } = await import("@ui-sdk/core/testing")
-const { createAgent } = await import("@ui-sdk/core/agent")
-const { roadmapPrimitive } = await import("./roadmap-primitive.ts")
+import { createAgent } from "@ui-sdk/core/agent"
+import { checkDirection, checkServer, mount } from "@ui-sdk/core/testing"
+import { test } from "vitest"
+import { roadmapPrimitive } from "./roadmap.ts"
 
 const markup = `<root><track value="Ana"><bar value="a">Login</bar></track><track value="Bo"><bar value="b">Cart</bar></track></root>`
 const options = () => ({
