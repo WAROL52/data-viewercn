@@ -166,6 +166,9 @@ export const en = {
   "table.filterBy": "Filter by {value}",
   "tabs.renameView": "Rename view",
   "tabs.deleteView": "Delete view",
+  "toolbar.fields": "Fields",
+  "toolbar.row": "{label}:",
+  "slice.close": "Stop slicing",
 } as const
 
 export type MessageKey = keyof typeof en
@@ -337,6 +340,9 @@ export const fr: Messages = {
   "table.filterBy": "Filtrer par {value}",
   "tabs.renameView": "Renommer la vue",
   "tabs.deleteView": "Supprimer la vue",
+  "toolbar.fields": "Champs",
+  "toolbar.row": "{label} :",
+  "slice.close": "Arrêter le découpage",
 }
 
 export type MessageParams = Record<string, string | number>

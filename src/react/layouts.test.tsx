@@ -68,3 +68,9 @@ test("an empty result says so", () => {
   )
   expect(screen.getByText("No item matches this view.")).toBeTruthy()
 })
+
+test("a slice puts its panel beside the layout, even when it leaves nothing", () => {
+  show("table", "&slice=status&sliceValue=done&q=Login")
+  expect(screen.getByRole("group", { name: "status" })).toBeTruthy()
+  expect(screen.getByText("No item matches this view.")).toBeTruthy()
+})

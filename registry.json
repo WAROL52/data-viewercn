@@ -287,6 +287,24 @@
       ]
     },
     {
+      "name": "data-viewercn-slice-panel",
+      "description": "The side panel of \"Slice by\": the values of a field with their counts.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "toggle-group"
+      ],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/slice-panel.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/slice-panel.tsx"
+        }
+      ]
+    },
+    {
       "name": "data-viewercn",
       "description": "Everything: the five layouts and the component that picks one from the URL.",
       "registryDependencies": [
@@ -295,7 +313,8 @@
         "WAROL52/data-viewercn/data-viewercn-board",
         "WAROL52/data-viewercn/data-viewercn-roadmap",
         "WAROL52/data-viewercn/data-viewercn-chart",
-        "WAROL52/data-viewercn/data-viewercn-dashboard"
+        "WAROL52/data-viewercn/data-viewercn-dashboard",
+        "WAROL52/data-viewercn/data-viewercn-slice-panel"
       ],
       "type": "registry:file",
       "files": [

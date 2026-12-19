@@ -98,6 +98,12 @@ export const viewer = definePrimitive({
       /** Sets the search and filter text. */
       setQuery: (q: string, options: Reasoned = {}): boolean =>
         update((v) => ({ ...v, q }), "query-submit")(options),
+      /** Chooses the fields shown, in their order, or all of them with none. */
+      setFields: (keys: string[], options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { fields: _, ...rest } = v
+          return keys.length > 0 ? { ...rest, fields: keys } : rest
+        }, "columns-change")(options),
       /** Sorts by a field, cycling ascending, descending and off, as a header press does. */
       sortBy: (field: string, options: Reasoned = {}): boolean =>
         update((v) => ({ ...v, sort: nextSort(v.sort, field) }), "sort-press")(options),
@@ -126,11 +132,15 @@ export const viewer = definePrimitive({
           (v) => ({ ...v, aggregate: field ? { op: "sum", field } : { op: "count" } }),
           "sum-change",
         )(options),
-      /** Slices by a field and one of its values, or clears the slice with no field. */
-      setSlice: (field: string, value = "", options: Reasoned = {}): boolean =>
+      /**
+       * Slices by a field: one of its values (`""` for the items without one), or all of them
+       * without a value. An empty field clears the slice.
+       */
+      setSlice: (field: string, value?: string, options: Reasoned = {}): boolean =>
         update((v) => {
           const { slice: _s, sliceValue: _v, ...rest } = v
-          return field ? { ...rest, slice: field, sliceValue: value } : rest
+          if (!field) return rest
+          return { ...rest, slice: field, ...(value === undefined ? {} : { sliceValue: value }) }
         }, "slice-change")(options),
       /** Opens an item in the detail panel. */
       openItem: (id: string, options: Reasoned = {}): boolean =>
@@ -161,6 +171,7 @@ export const viewer = definePrimitive({
       "setZoom",
       "setGroup",
       "setColumns",
+      "setFields",
       "setSum",
       "setSlice",
       "openItem",

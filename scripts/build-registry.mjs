@@ -112,11 +112,24 @@ const items = [
     ["data-viewercn-chart"],
   ),
   {
+    name: "data-viewercn-slice-panel",
+    description: 'The side panel of "Slice by": the values of a field with their counts.',
+    dependencies: [sdkCore, sdkReact, "lucide-react"],
+    registryDependencies: [`${prefix}data-viewercn-react`, ...shadcnOf([react("slice-panel.tsx")])],
+    files: [react("slice-panel.tsx")],
+  },
+  {
     name: "data-viewercn",
     description: "Everything: the five layouts and the component that picks one from the URL.",
-    registryDependencies: ["styles", "table", "board", "roadmap", "chart", "dashboard"].map(
-      (n) => `${prefix}data-viewercn-${n}`,
-    ),
+    registryDependencies: [
+      "styles",
+      "table",
+      "board",
+      "roadmap",
+      "chart",
+      "dashboard",
+      "slice-panel",
+    ].map((n) => `${prefix}data-viewercn-${n}`),
     files: ["layouts.tsx", "index.ts"].map(react),
   },
 ]

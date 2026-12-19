@@ -182,3 +182,52 @@ test("an option of a select is offered with its color", async () => {
   const option = screen.getByRole("option", { name: "open" })
   expect((option.firstElementChild as HTMLElement).style.background).toBe("red")
 })
+
+const openView = async (user: User) => {
+  await user.click(screen.getByRole("button", { name: "View" }))
+  await screen.findByRole("menu")
+}
+
+test("the View menu lays out the layouts side by side and says what each option holds", async () => {
+  const { adapter, user } = setup("sort=title%3Adesc")
+  await openView(user)
+  expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
+    "Table",
+    "Board",
+    "Roadmap",
+    "Chart",
+    "Dashboard",
+  ])
+  const rows = screen.getAllByRole("menuitem").map((i) => i.textContent)
+  expect(rows).toEqual([
+    "Fields:Title, status, Estimate",
+    "Group by:None",
+    "Sort by:Title",
+    "Field sum:None",
+    "Slice by:None",
+  ])
+  expect(screen.getByRole("menuitem", { name: /Sort by.*descending/ })).toBeTruthy()
+  await user.click(screen.getByRole("menuitemradio", { name: "Board" }))
+  expect(adapter.read().get("layout")).toBe("board")
+})
+
+test("Fields shows and hides columns, the title always staying", async () => {
+  const { adapter, user } = setup()
+  await openView(user)
+  await user.click(screen.getByRole("menuitem", { name: /Fields/ }))
+  const title = await screen.findByRole("menuitemcheckbox", { name: "Title" })
+  expect(title.getAttribute("aria-disabled")).toBe("true")
+  await user.click(screen.getByRole("menuitemcheckbox", { name: "Estimate" }))
+  expect(adapter.read().get("fields")).toBe("title,status")
+  // The list stays open, to choose several.
+  await user.click(screen.getByRole("menuitemcheckbox", { name: "Estimate" }))
+  expect(adapter.read().get("fields")).toBeNull()
+})
+
+test("Slice by chooses the field of the side panel", async () => {
+  const { adapter, user } = setup()
+  await choose(user, /Slice by/, "status")
+  expect(adapter.read().get("slice")).toBe("status")
+  await choose(user, /Slice by/, "None")
+  expect(adapter.read().get("slice")).toBeNull()
+})

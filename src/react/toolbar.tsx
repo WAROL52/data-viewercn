@@ -6,22 +6,32 @@
  */
 
 import {
+  ArrowDownWideNarrowIcon,
+  ArrowUpDownIcon,
+  ArrowUpNarrowWideIcon,
   ChevronDownIcon,
+  Columns3Icon,
   CopyIcon,
+  ListIcon,
+  ListOrderedIcon,
+  type LucideIcon,
   PencilIcon,
+  Rows2Icon,
   SaveIcon,
   Settings2Icon,
+  TableColumnsSplitIcon,
   Trash2Icon,
+  ZoomInIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -41,46 +51,110 @@ interface Choice {
   label: string
 }
 
-/** One option of the view, as a submenu that says what is chosen. */
-function Option({
-  name,
+/** A row of the View menu: an option, what it holds, and a submenu to change it. */
+function Row({
+  icon: Icon,
   label,
+  value,
+  empty = false,
+  name,
+  children,
+}: {
+  icon: LucideIcon
+  label: string
+  value: ReactNode
+  /** Nothing is chosen. */
+  empty?: boolean
+  name?: string
+  children: ReactNode
+}): ReactNode {
+  const { t } = useViewer()
+  return (
+    <DropdownMenuSub>
+      {/* The value takes the free room, the arrow follows it. */}
+      <DropdownMenuSubTrigger aria-label={name} className="gap-3 py-2 [&>svg:last-child]:ms-0">
+        <Icon aria-hidden="true" className="text-muted-foreground" />
+        <span className="text-muted-foreground">{t("toolbar.row", { label })}</span>
+        <span
+          className={`ms-auto flex min-w-0 items-center gap-1.5 ps-3 ${empty ? "italic text-muted-foreground" : ""}`}
+        >
+          {value}
+        </span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="min-w-44">{children}</DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
+}
+
+/** A row that picks one of a few values. */
+function Choose({
+  name,
   value,
   choices,
   onChange,
   children,
+  ...row
 }: {
-  name: string
+  icon: LucideIcon
   label: string
+  name: string
   value: string
   choices: Choice[]
   onChange: (value: string) => void
   children?: ReactNode
 }): ReactNode {
   return (
-    <DropdownMenuSub>
-      {/* The value takes the free room, the arrow follows it. */}
-      <DropdownMenuSubTrigger className="[&>svg:last-child]:ms-0">
-        {label}
-        <span className="ms-auto ps-4 text-muted-foreground">
-          {choices.find((choice) => choice.value === value)?.label}
+    <Row
+      {...row}
+      empty={value === ""}
+      value={<span className="truncate">{choices.find((c) => c.value === value)?.label}</span>}
+    >
+      <DropdownMenuRadioGroup name={name} value={value} onValueChange={(v) => onChange(String(v))}>
+        {choices.map((choice) => (
+          <DropdownMenuRadioItem key={choice.value} value={choice.value}>
+            {choice.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+      {children}
+    </Row>
+  )
+}
+
+/** The columns of the table: any of them, but the first text field, which names the items. */
+function FieldsRow(): ReactNode {
+  const { fields, state, api, t } = useViewer()
+  const all = Object.keys(fields)
+  const shown = state.fields ?? all
+  const title = all.find((key) => fields[key]?.type === "text")
+  const show = (key: string, on: boolean): void => {
+    const next = all.filter((k) => (k === key ? on : shown.includes(k)))
+    void api.setFields(next.length === all.length ? [] : next)
+  }
+  return (
+    <Row
+      icon={ListIcon}
+      label={t("toolbar.fields")}
+      value={
+        <span className="truncate">
+          {shown.map((key) => fieldLabel(key, fields[key])).join(", ")}
         </span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="min-w-44">
-        <DropdownMenuRadioGroup
-          name={name}
-          value={value}
-          onValueChange={(v) => onChange(String(v))}
-        >
-          {choices.map((choice) => (
-            <DropdownMenuRadioItem key={choice.value} value={choice.value}>
-              {choice.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {children}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+      }
+    >
+      <DropdownMenuGroup>
+        {all.map((key) => (
+          <DropdownMenuCheckboxItem
+            key={key}
+            value={key}
+            checked={shown.includes(key)}
+            disabled={key === title}
+            onCheckedChange={(on) => show(key, on)}
+          >
+            {fieldLabel(key, fields[key])}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuGroup>
+    </Row>
   )
 }
 
@@ -94,47 +168,84 @@ export function ViewOptions(): ReactNode {
       .map(([value, def]) => ({ value, label: fieldLabel(value, def) })),
   ]
   const sort = state.sort[0]
+  const sortLabel = sort ? fieldLabel(sort.field, fields[sort.field]) : none.label
+  const SortIcon = sort?.dir === "desc" ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" size="lg" />}>
         <Settings2Icon data-icon="inline-start" aria-hidden="true" />
         {t("toolbar.view")}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("toolbar.layout")}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            name="layout"
-            value={state.layout}
-            onValueChange={(layout) => void api.setLayout(String(layout))}
-          >
-            {LAYOUTS.map((layout) => {
-              const Icon = LAYOUT_ICONS[layout]
-              return (
-                <DropdownMenuRadioItem key={layout} value={layout}>
-                  <Icon aria-hidden="true" />
-                  {t(`layout.${layout}`)}
-                </DropdownMenuRadioItem>
-              )
-            })}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <Option
+      <DropdownMenuContent align="end" className="w-96 max-w-[calc(100vw-1rem)] p-3">
+        {/* The layouts side by side, as segments: still radio items of the menu. */}
+        <DropdownMenuRadioGroup
+          name="layout"
+          aria-label={t("toolbar.layout")}
+          className="grid grid-cols-3 gap-1 rounded-lg border p-1"
+          value={state.layout}
+          onValueChange={(layout) => void api.setLayout(String(layout))}
+        >
+          {LAYOUTS.map((layout) => {
+            const Icon = LAYOUT_ICONS[layout]
+            return (
+              <DropdownMenuRadioItem
+                key={layout}
+                value={layout}
+                className="justify-center border border-transparent px-2 py-1.5 text-muted-foreground data-checked:border-border data-checked:bg-muted data-checked:font-medium data-checked:text-foreground [&>span:first-child]:hidden"
+              >
+                <Icon aria-hidden="true" />
+                {t(`layout.${layout}`)}
+              </DropdownMenuRadioItem>
+            )
+          })}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuGroup className="mt-3">
+          {state.layout === "table" ? <FieldsRow /> : null}
+          {state.layout === "board" ? (
+            <Choose
+              icon={Columns3Icon}
+              name="columns"
+              label={t("toolbar.columns")}
+              value={state.columns ?? ""}
+              choices={choices("select")}
+              onChange={(field) => void api.setColumns(field)}
+            />
+          ) : null}
+          <Choose
+            icon={Rows2Icon}
             name="group"
             label={t("toolbar.group")}
             value={state.group ?? ""}
             choices={choices()}
             onChange={(field) => void api.setGroup(field)}
           />
-          <Option
-            name="sort"
+          <Row
+            icon={ArrowUpDownIcon}
             label={t("toolbar.sortBy")}
-            value={sort?.field ?? ""}
-            choices={choices()}
-            onChange={(field) => void api.setSort(field, sort?.dir)}
+            empty={!sort}
+            {...(sort
+              ? {
+                  name: `${t("toolbar.row", { label: t("toolbar.sortBy") })} ${sortLabel}, ${t(`toolbar.${sort.dir}`)}`,
+                }
+              : {})}
+            value={
+              <>
+                {sort ? <SortIcon aria-hidden="true" /> : null}
+                <span className="truncate">{sortLabel}</span>
+              </>
+            }
           >
+            <DropdownMenuRadioGroup
+              name="sort"
+              value={sort?.field ?? ""}
+              onValueChange={(field) => void api.setSort(String(field), sort?.dir)}
+            >
+              {choices().map((choice) => (
+                <DropdownMenuRadioItem key={choice.value} value={choice.value}>
+                  {choice.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
             {sort ? (
               <>
                 <DropdownMenuSeparator />
@@ -148,25 +259,26 @@ export function ViewOptions(): ReactNode {
                 </DropdownMenuRadioGroup>
               </>
             ) : null}
-          </Option>
-          {state.layout === "board" ? (
-            <Option
-              name="columns"
-              label={t("toolbar.columns")}
-              value={state.columns ?? ""}
-              choices={choices("select")}
-              onChange={(field) => void api.setColumns(field)}
-            />
-          ) : null}
-          <Option
+          </Row>
+          <Choose
+            icon={ListOrderedIcon}
             name="sum"
             label={t("toolbar.aggregate")}
             value={state.aggregate.op === "sum" ? String(state.aggregate.field) : ""}
             choices={choices("number")}
             onChange={(field) => void api.setSum(field)}
           />
+          <Choose
+            icon={TableColumnsSplitIcon}
+            name="slice"
+            label={t("toolbar.slice")}
+            value={state.slice ?? ""}
+            choices={choices()}
+            onChange={(field) => void api.setSlice(field)}
+          />
           {state.layout === "roadmap" ? (
-            <Option
+            <Choose
+              icon={ZoomInIcon}
               name="zoom"
               label={t("toolbar.zoom")}
               value={state.zoom}

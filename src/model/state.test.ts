@@ -176,3 +176,8 @@ test("a slice field without a value leaves the slice unfiltered", () => {
   assert.equal(state.slice, "status")
   assert.equal("sliceValue" in state, false)
 })
+
+test("a slice on no value survives the URL", () => {
+  const sliced = { ...defaultState(), slice: "title", sliceValue: "" }
+  assert.equal(parseState(serializeState(sliced), fields).sliceValue, "")
+})

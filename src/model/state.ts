@@ -213,7 +213,8 @@ export function serializeState(state: ViewState): URLSearchParams {
   set("group", state.group)
   set("columns", state.columns)
   set("slice", state.slice)
-  if (state.slice) set("sliceValue", state.sliceValue)
+  // An empty value is a value: the items without one.
+  if (state.slice && state.sliceValue !== undefined) p.set("sliceValue", state.sliceValue)
   if (state.aggregate.op !== "count") p.set("agg", aggText(state.aggregate))
   set("fields", state.fields?.join(","))
   if (state.zoom !== "month") p.set("zoom", state.zoom)

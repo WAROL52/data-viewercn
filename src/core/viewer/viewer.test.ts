@@ -221,3 +221,28 @@ test("the board's columns and the summed field are set by name, and cleared with
     view.unmount()
   }
 })
+
+test("setFields chooses the fields shown, none meaning all", () => {
+  const view = open()
+  try {
+    expect(view.api.setFields(["title", "status"])).toBe(true)
+    expect(view.state.value.fields).toEqual(["title", "status"])
+    view.api.setFields([])
+    expect(view.state.value).toEqual(defaultState())
+  } finally {
+    view.unmount()
+  }
+})
+
+test("a slice without a value shows everything, and an empty value is a value", () => {
+  const view = open()
+  try {
+    view.api.setSlice("team")
+    expect(view.state.value.slice).toBe("team")
+    expect("sliceValue" in view.state.value).toBe(false)
+    view.api.setSlice("team", "")
+    expect(view.state.value.sliceValue).toBe("")
+  } finally {
+    view.unmount()
+  }
+})
