@@ -1,17 +1,16 @@
 "use client"
 
 /** Chart layout (Q5, Q22, ADR 0010): the chart model, its statistics, drawing and data table. */
-import { SettingsIcon, XIcon } from "lucide-react"
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
+import { XIcon } from "lucide-react"
+import { type ReactNode, useCallback, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { buildChartModel, chartOptions, OTHER_KEY } from "../model/chart.ts"
 import { type Fields, fieldLabel, type Item, optionLabel } from "../model/fields.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { type ChartConfig, resolveChart } from "../model/state.ts"
 import { ChartGraphic } from "./chart-echarts.tsx"
+import { ChartMenu } from "./chart-menu.tsx"
 import { nameOf } from "./chart-option.ts"
-import { ChartPanel } from "./chart-panel.tsx"
 import { useViewer } from "./viewer.tsx"
 
 const statText = (id: string, v: number, locale: string): string =>
@@ -86,7 +85,6 @@ type Before =
 export function ChartView(): ReactNode {
   const { fields, state, result, t, locale, api } = useViewer()
   const config = useMemo(() => resolveChart(state.chart, fields), [state.chart, fields])
-  const [configuring, setConfiguring] = useState(false)
   // The slicing as it was before the chart filtered, to give it back.
   const before = useRef<Before>(undefined)
   const { slice, sliceValue } = state
@@ -126,57 +124,45 @@ export function ChartView(): ReactNode {
   // A pie has no grouping.
   const group = chartOptions(config.type).group ? config.group : undefined
   return (
-    <Collapsible
-      open={configuring}
-      onOpenChange={(open) => setConfiguring(open)}
-      className="dv-chart-layout"
-    >
-      <div ref={plot} className="dv-chart-main">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="dv-chart-title">
-            {group
-              ? t("chart.titleGrouped", {
-                  agg: measured,
-                  x: nameOfField(config.x),
-                  group: nameOfField(group),
-                })
-              : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
-          </h2>
-          {filter ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="me-auto"
-              aria-label={t("toolbar.clear", { field: filter })}
-              onClick={(event) => {
-                unslice()
-                // Pressed from the keyboard, the button goes: the focus goes back to the chart.
-                if (event.detail !== 0) return
-                const marks = plot.current as HTMLDivElement
-                ;(marks.querySelector('[data-slot="chart-mark"]') as HTMLElement).focus()
-              }}
-            >
-              {filter}
-              <XIcon aria-hidden="true" />
-            </Button>
-          ) : null}
-          <CollapsibleTrigger render={<Button variant="outline" />}>
-            <SettingsIcon aria-hidden="true" />
-            {t("chart.configure")}
-          </CollapsibleTrigger>
-        </div>
-        <ChartBlock
-          items={result.items}
-          fields={fields}
-          config={config}
-          t={t}
-          locale={locale}
-          onSelect={select}
-        />
+    <div ref={plot} className="dv-chart-main">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="dv-chart-title">
+          {group
+            ? t("chart.titleGrouped", {
+                agg: measured,
+                x: nameOfField(config.x),
+                group: nameOfField(group),
+              })
+            : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
+        </h2>
+        {filter ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="me-auto"
+            aria-label={t("toolbar.clear", { field: filter })}
+            onClick={(event) => {
+              unslice()
+              // Pressed from the keyboard, the button goes: the focus goes back to the chart.
+              if (event.detail !== 0) return
+              const marks = plot.current as HTMLDivElement
+              ;(marks.querySelector('[data-slot="chart-mark"]') as HTMLElement).focus()
+            }}
+          >
+            {filter}
+            <XIcon aria-hidden="true" />
+          </Button>
+        ) : null}
+        <ChartMenu config={config} />
       </div>
-      <CollapsibleContent className="dv-chart-side">
-        <ChartPanel config={config} onClose={() => setConfiguring(false)} />
-      </CollapsibleContent>
-    </Collapsible>
+      <ChartBlock
+        items={result.items}
+        fields={fields}
+        config={config}
+        t={t}
+        locale={locale}
+        onSelect={select}
+      />
+    </div>
   )
 }

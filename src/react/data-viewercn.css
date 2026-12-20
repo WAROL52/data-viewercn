@@ -1088,16 +1088,8 @@
     margin: 0;
   }
 
-  .dv-chart-layout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
   .dv-chart-main {
     display: grid;
-    flex: 999 1 24rem;
     gap: 1rem;
     min-width: 0;
   }
@@ -1106,21 +1098,6 @@
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
-  }
-
-  .dv-chart-side {
-    flex: 1 1 16rem;
-  }
-
-  .dv-chart-panel {
-    display: grid;
-    align-content: start;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    gap: 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 0.5rem);
-    padding: 0.75rem;
   }
 
   .dv-chart-plot {

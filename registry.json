@@ -183,6 +183,11 @@
           "target": "~/data-viewercn/react/roadmap-menus.tsx"
         },
         {
+          "path": "src/react/menu-row.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/menu-row.tsx"
+        },
+        {
           "path": "src/react/use-menus.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/use-menus.ts"
@@ -331,10 +336,7 @@
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
         "button",
-        "collapsible",
-        "checkbox",
-        "field",
-        "select"
+        "dropdown-menu"
       ],
       "type": "registry:file",
       "files": [
@@ -359,9 +361,9 @@
           "target": "~/data-viewercn/react/chart-option.ts"
         },
         {
-          "path": "src/react/chart-panel.tsx",
+          "path": "src/react/chart-menu.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-panel.tsx"
+          "target": "~/data-viewercn/react/chart-menu.tsx"
         }
       ]
     },

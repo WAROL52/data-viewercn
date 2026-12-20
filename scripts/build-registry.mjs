@@ -71,6 +71,7 @@ const viewerFiles = [
     "row-menu.tsx",
     "group-line.tsx",
     "roadmap-menus.tsx",
+    "menu-row.tsx",
     "use-menus.ts",
     "use-fill-height.ts",
     "layout-icons.ts",
@@ -124,7 +125,7 @@ const items = [
   layout("chart", "Chart layout: ECharts bar, line, area and pie charts, configured beside them.", [
     react("chart-echarts.tsx"),
     react("chart-option.ts"),
-    react("chart-panel.tsx"),
+    react("chart-menu.tsx"),
   ]),
   layout(
     "dashboard",

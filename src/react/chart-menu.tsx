@@ -1,0 +1,199 @@
+"use client"
+
+/** "Configure": the menu under the chart's button, with the options its layout has (Q22). */
+
+import {
+  ArrowUpDownIcon,
+  ChartColumnIcon,
+  ChartPieIcon,
+  EyeIcon,
+  GroupIcon,
+  HashIcon,
+  MoveHorizontalIcon,
+  MoveVerticalIcon,
+  SettingsIcon,
+  SigmaIcon,
+} from "lucide-react"
+import type { ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { chartOptions } from "../model/chart.ts"
+import { fieldLabel, titleField } from "../model/fields.ts"
+import { CHART_STATS, CHART_TYPES, type ChartConfig } from "../model/state.ts"
+import { Choose, Row } from "./menu-row.tsx"
+import { useViewer } from "./viewer.tsx"
+
+/** A row that ticks any of a few values. */
+function Checks<T extends string>(props: {
+  icon: typeof EyeIcon
+  label: string
+  offered: readonly T[]
+  chosen: T[]
+  nameOf: (value: T) => string
+  onChange: (chosen: T[]) => void
+}): ReactNode {
+  const { t } = useViewer()
+  const ticked = props.offered.filter((value) => props.chosen.includes(value))
+  return (
+    <Row
+      icon={props.icon}
+      label={props.label}
+      empty={ticked.length === 0}
+      value={
+        <span className="truncate">
+          {ticked.length > 0 ? ticked.map(props.nameOf).join(", ") : t("chart.noGroup")}
+        </span>
+      }
+    >
+      <DropdownMenuGroup>
+        {props.offered.map((value) => (
+          <DropdownMenuCheckboxItem
+            key={value}
+            value={value}
+            checked={props.chosen.includes(value)}
+            onCheckedChange={(on) =>
+              props.onChange(
+                on ? [...props.chosen, value] : props.chosen.filter((v) => v !== value),
+              )
+            }
+          >
+            {props.nameOf(value)}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuGroup>
+    </Row>
+  )
+}
+
+const SLICES = [3, 4, 5, 6, 8]
+
+export function ChartMenu({ config }: { config: ChartConfig }): ReactNode {
+  const { fields, api, t } = useViewer()
+  const set = (patch: Partial<ChartConfig>) => void api.setChart(patch)
+  const options = chartOptions(config.type)
+  const byValue = Object.entries(fields)
+    .filter(([key]) => key !== titleField(fields))
+    .map(([value, def]) => ({ value, label: fieldLabel(value, def) }))
+  const numbers = byValue.filter((c) => fields[c.value]?.type === "number")
+  const firstNumber = numbers[0]?.value
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" />}>
+        <SettingsIcon aria-hidden="true" />
+        {t("chart.configure")}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-2">
+        <DropdownMenuGroup>
+          <Choose
+            icon={ChartColumnIcon}
+            name="layout"
+            label={t("chart.type")}
+            value={config.type}
+            choices={CHART_TYPES.map((value) => ({ value, label: t(`chart.type.${value}`) }))}
+            onChange={(type) => set({ type: type as ChartConfig["type"] })}
+          />
+          <Choose
+            icon={MoveHorizontalIcon}
+            name="x"
+            label={t("chart.x")}
+            value={config.x}
+            choices={byValue}
+            onChange={(x) => set({ x })}
+          />
+          {options.group ? (
+            <Choose
+              icon={GroupIcon}
+              name="group"
+              label={t("chart.group")}
+              value={config.group ?? ""}
+              choices={[{ value: "", label: t("chart.noGroup") }, ...byValue]}
+              onChange={(group) => set({ group })}
+            />
+          ) : null}
+          {firstNumber ? (
+            <Choose
+              icon={MoveVerticalIcon}
+              name="y"
+              label={t("chart.y")}
+              value={config.y.op}
+              choices={(["count", "sum", "avg", "min", "max"] as const).map((value) => ({
+                value,
+                label: t(`agg.${value}`),
+              }))}
+              onChange={(op) =>
+                set({
+                  y:
+                    op === "count"
+                      ? { op }
+                      : { op: op as ChartConfig["y"]["op"], field: config.y.field ?? firstNumber },
+                })
+              }
+            />
+          ) : null}
+          {config.y.field ? (
+            <Choose
+              icon={SigmaIcon}
+              name="field"
+              label={t("chart.field")}
+              value={config.y.field}
+              choices={numbers}
+              onChange={(field) => set({ y: { op: config.y.op, field } })}
+            />
+          ) : null}
+          {options.sort ? (
+            <Choose
+              icon={ArrowUpDownIcon}
+              name="order"
+              label={t("chart.sort")}
+              value={config.sort}
+              choices={(["none", "asc", "desc"] as const).map((value) => ({
+                value,
+                label: t(`chart.sort.${value}`),
+              }))}
+              onChange={(sort) => set({ sort: sort as ChartConfig["sort"] })}
+            />
+          ) : null}
+          {options.maxSlices ? (
+            <Choose
+              icon={ChartPieIcon}
+              name="slices"
+              label={t("chart.maxSlices")}
+              value={String(config.maxSlices ?? 0)}
+              choices={[
+                { value: "0", label: t("chart.allSlices") },
+                ...SLICES.map((n) => ({ value: String(n), label: String(n) })),
+              ]}
+              onChange={(n) => set({ maxSlices: Number(n) })}
+            />
+          ) : null}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <Checks
+            icon={EyeIcon}
+            label={t("chart.flags")}
+            offered={options.flags}
+            chosen={config.flags}
+            nameOf={(flag) => t(`chart.flag.${flag}`)}
+            onChange={(flags) => set({ flags })}
+          />
+          <Checks
+            icon={HashIcon}
+            label={t("chart.stats")}
+            offered={CHART_STATS}
+            chosen={config.stats}
+            nameOf={(stat) => t(`chart.stat.${stat}`)}
+            onChange={(stats) => set({ stats })}
+          />
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
