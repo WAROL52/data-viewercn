@@ -20,6 +20,8 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 }
+// jsdom draws nothing: ECharts then estimates the width of its texts.
+HTMLCanvasElement.prototype.getContext = () => null
 document.head.append(
   Object.assign(document.createElement("style"), {
     textContent: "[popover] { display: block !important }",

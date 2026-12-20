@@ -45,6 +45,7 @@ const layout = (name, description, extra = [], dependsOn = []) => {
       sdkCore,
       sdkReact,
       ...(["board", "dashboard", "roadmap", "table"].includes(name) ? ["lucide-react"] : []),
+      ...(name === "chart" ? ["echarts@6.1.0", "lucide-react"] : []),
     ],
     registryDependencies: [
       `${prefix}data-viewercn-react`,
@@ -120,7 +121,9 @@ const items = [
     react("roadmap-scroll.ts"),
     react("roadmap-markers.tsx"),
   ]),
-  layout("chart", "Chart layout: SVG bar, line, area and pie charts, configured beside them.", [
+  layout("chart", "Chart layout: ECharts bar, line, area and pie charts, configured beside them.", [
+    react("chart-echarts.tsx"),
+    react("chart-option.ts"),
     react("chart-panel.tsx"),
   ]),
   layout(

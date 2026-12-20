@@ -123,21 +123,7 @@ test("without a number field, only counting is offered", async () => {
   expect(screen.queryByRole("combobox", { name: "Y-axis" })).toBeNull()
 })
 
-test("one series needs no legend, and is named after what it measures", () => {
-  open("layout=chart&x=status&cflags=legend,dataTable")
-  expect(screen.queryByRole("list") === null).toBe(true)
+test("one series is named after what it measures", () => {
+  open("layout=chart&x=status&cflags=dataTable")
   expect(screen.getByRole("columnheader", { name: "Count" })).toBeTruthy()
-})
-
-test("hovering a mark shows its values", async () => {
-  const { user } = open("layout=chart&x=status&cgroup=team")
-  expect(screen.getByRole("button", { name: /^To do: / }).getAttribute("data-slot")).toBe(
-    "chart-mark",
-  )
-  await user.hover(screen.getByRole("button", { name: /^To do: / }))
-  const [card] = await screen.findAllByTestId("chart-tip")
-  expect(card?.textContent).toBe("To doa1b0")
-  // Outside the drawing, where an HTML card can show.
-  expect(card?.closest("svg") === null).toBe(true)
-  expect(card?.closest("[hidden]") === null).toBe(true)
 })

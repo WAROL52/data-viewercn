@@ -1,15 +1,6 @@
 import { expect, test } from "vitest"
-import { buildChartModel, chartOptions, NEUTRAL, niceScale, OTHER_KEY } from "./chart.ts"
+import { buildChartModel, chartOptions, NEUTRAL, OTHER_KEY } from "./chart.ts"
 import { CHART_TYPES, resolveChart } from "./state.ts"
-
-test("the value axis ends on a round number, with even steps", () => {
-  expect(niceScale(60)).toEqual({ max: 60, ticks: [0, 10, 20, 30, 40, 50, 60] })
-  expect(niceScale(51)).toEqual({ max: 60, ticks: [0, 10, 20, 30, 40, 50, 60] })
-  expect(niceScale(8)).toEqual({ max: 8, ticks: [0, 2, 4, 6, 8] })
-  expect(niceScale(1300)).toEqual({ max: 1400, ticks: [0, 200, 400, 600, 800, 1000, 1200, 1400] })
-  expect(niceScale(0.3)).toEqual({ max: 0.3, ticks: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3] })
-  expect(niceScale(0)).toEqual({ max: 1, ticks: [0, 1] })
-})
 
 test("each type has its own options", () => {
   expect(chartOptions("column")).toEqual({

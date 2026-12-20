@@ -98,9 +98,12 @@ const CONTRAST = `(() => {
   for (const el of document.querySelectorAll("[data-slot=input-group], input[data-slot=input]:not([data-slot=input-group] *)")) {
     if (seen(el)) check(el, getComputedStyle(el).borderTopColor, behind(el.parentElement), 3, "edge")
   }
-  for (const el of document.querySelectorAll("[data-slot=chart-mark] :is(rect, path)")) {
+  for (const el of document.querySelectorAll("[data-slot=chart-drawing] path")) {
     const fill = getComputedStyle(el).fill
-    if (seen(el) && rgba(fill)[3] > 0) check(el, fill, behind(el.closest("svg")), 3, "mark")
+    // ECharts lays invisible paths over its legend, to take the pointer.
+    if (seen(el) && fill !== "none" && rgba(fill)[3] > 0 && Number(getComputedStyle(el).fillOpacity) > 0) {
+      check(el, fill, behind(el.closest("svg")), 3, "mark")
+    }
   }
   return failures
 })()`
@@ -216,7 +219,8 @@ const checks = {
   },
   "chart: a mark of a date axis keeps the items of its month": async () => {
     await open("/hybrid?layout=chart&chart=column&x=start")
-    browser("click", "[data-slot=chart-mark]")
+    browser("focus", "[data-slot=chart-mark]")
+    press("Enter")
     await becomes(() => param("sliceValue"), "2026-02")
     await becomes(() => js(`document.querySelectorAll("[data-slot=chart-mark]").length`), 1)
   },

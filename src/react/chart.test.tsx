@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { expect, test } from "vitest"
+import { type ECharts, getInstanceByDom } from "echarts/core"
+import { renderToString } from "react-dom/server"
+import { expect, test, vi } from "vitest"
 import { field } from "../model/fields.ts"
 import { createTranslator } from "../model/i18n.ts"
 import {
@@ -48,7 +50,7 @@ test.each(CHART_TYPES)(
     )
     expect(container.querySelector("svg")).toBeTruthy()
     expect(screen.getAllByRole("button").length).toBeGreaterThan(1)
-    expect(container.querySelector(".dv-legend")).toBeTruthy()
+    expect(container.textContent).toContain("Items")
     expect(container.querySelector(".dv-stats")).toBeTruthy()
     expect(container.querySelector("table.dv-data")).toBeTruthy()
   },
@@ -64,23 +66,27 @@ test.each(CHART_TYPES)("a %s chart without extras still draws", (type) => {
       locale="en"
     />,
   )
-  expect(container.querySelector("svg")).toBeTruthy()
-  expect(container.querySelector(".dv-legend")).toBeNull()
+  expect(container.querySelector('[data-slot="chart-drawing"] svg')).toBeTruthy()
+  expect(container.querySelector("table")).toBeNull()
 })
 
-test("a pie of one slice is a full circle, and slices past the limit merge into Other", () => {
-  const one = render(
+test("the server writes the drawing, with the texts of the data escaped", () => {
+  const html = renderToString(
     <ChartBlock
-      items={[{ id: 1, status: "todo" }]}
+      items={[{ id: 1, status: "<img src=x>" }]}
       fields={fields}
-      config={config("pie")}
+      config={config("column")}
       t={t}
       locale="en"
     />,
   )
-  expect(one.container.querySelector("path")?.getAttribute("d")).toContain("A 120 120 0 1 1")
-  one.unmount()
-  const merged = render(
+  expect(html).toContain("<svg")
+  expect(html).toContain("&lt;img")
+  expect(html).not.toContain("<img")
+})
+
+test("slices past the limit merge into Other", () => {
+  render(
     <ChartBlock
       items={items}
       fields={fields}
@@ -90,33 +96,6 @@ test("a pie of one slice is a full circle, and slices past the limit merge into 
     />,
   )
   expect(screen.getByRole("button", { name: /Other/ })).toBeTruthy()
-  merged.unmount()
-})
-
-test("labels that would not fit are cut, and standing ones thinned out", () => {
-  const long = Array.from({ length: 30 }, (_, i) => `Team number ${i} of the whole company`)
-  const many = long.map((team, id) => ({ id, team }))
-  const def = { team: field.select(long.map((value) => ({ value }))) }
-  const drawn = (type: ChartType) =>
-    render(
-      <ChartBlock
-        items={many}
-        fields={def}
-        config={resolveChart({ type, x: "team" }, def)}
-        t={t}
-        locale="en"
-      />,
-    ).container
-  const labels = (container: HTMLElement) =>
-    [...container.querySelectorAll('[data-slot="chart-mark"] > text')]
-      .map((el) => el.textContent ?? "")
-      .filter((text) => text.startsWith("T"))
-  const columns = labels(drawn("column"))
-  expect(columns.length).toBeLessThan(30)
-  expect(columns[0]?.endsWith("…")).toBe(true)
-  const bars = labels(drawn("bar"))
-  expect(bars).toHaveLength(30)
-  expect(bars[0]?.endsWith("…")).toBe(true)
 })
 
 test("no item means nothing to chart", () => {
@@ -149,29 +128,83 @@ test("pressing the Other mark clears the slice", async () => {
   expect(adapter.read().get("slice")).toBeNull()
 })
 
-test("a chart of zeros draws without dividing by zero, and a legend can hide its values", () => {
+test("a chart of zeros still draws", () => {
   const zeros = items.map((i) => ({ ...i, points: 0 }))
-  const pie = render(
+  for (const type of ["pie", "column"] as const) {
+    const { container, unmount } = render(
+      <ChartBlock
+        items={zeros}
+        fields={fields}
+        config={config(type, { y: { op: "sum", field: "points" } })}
+        t={t}
+        locale="en"
+      />,
+    )
+    expect(container.querySelector("svg")).toBeTruthy()
+    unmount()
+  }
+})
+
+/** The ECharts instance of the drawing on screen. */
+const drawn = (): ECharts =>
+  getInstanceByDom(document.querySelector('[data-slot="chart-drawing"]') as HTMLElement) as ECharts
+
+test("a mark that takes the focus is shown in the drawing, until it leaves", async () => {
+  const user = userEvent.setup()
+  render(<ChartBlock items={items} fields={fields} config={config("column")} t={t} locale="en" />)
+  const action = vi.spyOn(drawn(), "dispatchAction")
+  await user.tab()
+  expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 0 })
+  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: 0 })
+  await user.keyboard("{ArrowRight}")
+  expect(action).toHaveBeenCalledWith({ type: "downplay", dataIndex: 0 })
+  expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 1 })
+})
+
+test.each([
+  ["column", "xAxisIndex"],
+  ["bar", "yAxisIndex"],
+] as const)("in a %s chart, pressing anywhere in a category's band selects it", (type, axis) => {
+  const onSelect = vi.fn()
+  render(
     <ChartBlock
-      items={zeros}
+      items={items}
       fields={fields}
-      config={config("pie", { y: { op: "sum", field: "points" }, flags: ["legend"], stats: [] })}
+      config={config(type)}
       t={t}
       locale="en"
+      onSelect={onSelect}
     />,
   )
-  expect(pie.container.querySelector(".dv-legend b")).toBeNull()
-  pie.unmount()
-  const bars = render(
+  const chart = drawn()
+  const middle = chart.convertToPixel({ [axis]: 0 }, 1) as number
+  const at =
+    axis === "xAxisIndex"
+      ? { offsetX: middle, offsetY: 100 }
+      : { offsetX: chart.getWidth() / 2, offsetY: middle }
+  chart.getZr().trigger("click", at as never)
+  expect(onSelect).toHaveBeenLastCalledWith("done")
+  onSelect.mockClear()
+  chart.getZr().trigger("click", { offsetX: 1, offsetY: 1 } as never)
+  expect(onSelect).not.toHaveBeenCalled()
+})
+
+test("in a pie, pressing a slice selects its category", () => {
+  const onSelect = vi.fn()
+  const { unmount } = render(
     <ChartBlock
-      items={zeros}
+      items={items}
       fields={fields}
-      config={config("column", { y: { op: "sum", field: "points" } })}
+      config={config("pie")}
       t={t}
       locale="en"
+      onSelect={onSelect}
     />,
   )
-  expect(bars.container.querySelector("svg")).toBeTruthy()
+  const chart = drawn() as unknown as { trigger: (name: string, event: object) => void }
+  chart.trigger("click", { dataIndex: 1 })
+  expect(onSelect).toHaveBeenCalledWith("done")
+  unmount()
 })
 
 test("ChartBlock without a select handler still lets a mark be pressed", async () => {

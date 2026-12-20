@@ -321,13 +321,17 @@
     },
     {
       "name": "data-viewercn-chart",
-      "description": "Chart layout: SVG bar, line, area and pie charts, configured beside them.",
-      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
+      "description": "Chart layout: ECharts bar, line, area and pie charts, configured beside them.",
+      "dependencies": [
+        "@ui-sdk/core@0.1.0-beta.26",
+        "@ui-sdk/react@0.1.0-beta.26",
+        "echarts@6.1.0",
+        "lucide-react"
+      ],
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
         "button",
         "collapsible",
-        "tooltip",
         "checkbox",
         "field",
         "select"
@@ -343,6 +347,16 @@
           "path": "src/react/chart.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/chart.tsx"
+        },
+        {
+          "path": "src/react/chart-echarts.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-echarts.tsx"
+        },
+        {
+          "path": "src/react/chart-option.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-option.ts"
         },
         {
           "path": "src/react/chart-panel.tsx",

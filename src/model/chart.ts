@@ -40,20 +40,6 @@ export interface ChartModel {
   max: number
 }
 
-/** How many steps a value axis aims for, at most. */
-const STEPS = 7
-
-/** The end of a value axis and where it is marked: round steps of 1, 2 or 5 times a power of ten. */
-export function niceScale(max: number): { max: number; ticks: number[] } {
-  if (max <= 0) return { max: 1, ticks: [0, 1] }
-  const power = 10 ** Math.floor(Math.log10(max / STEPS))
-  const step = power * ([1, 2, 5, 10].find((n) => n * power * STEPS >= max) as number)
-  const count = Math.ceil(max / step - 1e-9)
-  // Rounded, so that steps of fractions don't drift.
-  const at = (n: number): number => Number((n * step).toPrecision(12))
-  return { max: at(count), ticks: Array.from({ length: count + 1 }, (_, n) => at(n)) }
-}
-
 /** The options a type of chart has (Q22): the panel shows no other. */
 export function chartOptions(type: ChartConfig["type"]): {
   group: boolean

@@ -1,5 +1,7 @@
 # 0003 — Rendu des charts en SVG dans l'adaptateur React
 
+Remplacé par l'ADR 0010.
+
 ## Contexte
 
 La décision Q5 de `docs/data-viewercn-design.md` prévoit un modèle de chart dans le cœur, rendu par l'adaptateur avec shadcn chart / Recharts. Ajouter Recharts impose une dépendance lourde et un item de plus à installer pour toute vue Chart ou Dashboard.
