@@ -15,6 +15,7 @@ import {
   MoveVerticalIcon,
   SettingsIcon,
   SigmaIcon,
+  SparklesIcon,
   TargetIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
@@ -28,7 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { chartOptions } from "../model/chart.ts"
+import { chartOptions, chartVariants, variantOf } from "../model/chart.ts"
 import { fieldLabel, titleField } from "../model/fields.ts"
 import { CHART_STATS, CHART_TYPES, type ChartConfig } from "../model/state.ts"
 import { Choose, Row } from "./menu-row.tsx"
@@ -117,6 +118,17 @@ export function ChartMenu({
               (value) => ({ value, label: t(`chart.type.${value}`) }),
             )}
             onChange={(type) => set({ type: type as ChartConfig["type"] })}
+          />
+          <Choose
+            icon={SparklesIcon}
+            name="variant"
+            label={t("chart.variant")}
+            value={variantOf(config)}
+            choices={chartVariants(config).map((value) => ({
+              value,
+              label: t(`chart.variant.${value}`),
+            }))}
+            onChange={(variant) => set({ variant: variant as ChartConfig["variant"] })}
           />
           {axis ? (
             <Choose

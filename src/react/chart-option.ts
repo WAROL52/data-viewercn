@@ -1,6 +1,6 @@
 /** The chart model (Q5, Q22) as ECharts options (ADR 0010). Plain data: nothing here draws. */
 import type { EChartsCoreOption } from "echarts/core"
-import { type ChartModel, isStacked, OTHER_KEY } from "../model/chart.ts"
+import { type ChartModel, isStacked, OTHER_KEY, variantOf } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import {
   calendar,
@@ -16,6 +16,7 @@ import {
   sunburst,
   years,
 } from "./chart-shapes.ts"
+import { withVariant } from "./chart-variants.ts"
 
 /** Theme colours, as CSS variables: the drawing follows a change of theme by itself. */
 const TEXT = "var(--foreground, CanvasText)"
@@ -55,6 +56,8 @@ export function targetOf(
   if (type === "radar") return all(series)
   if (type === "treemap") return at(1 + mark * (group ? series + 1 : 1))
   if (type === "gauge") return at(0, mark)
+  // Under a waterfall lies the series that holds it up.
+  if (variantOf(model.config) === "waterfall") return at(mark, 1)
   // One calendar for each year, its days counted from its first.
   if (type === "calendar") {
     const year = key.slice(0, 4)
@@ -72,6 +75,7 @@ const lies = (type: ChartModel["config"]["type"]): boolean =>
 /** Lying bars need room for each category, more when several bars share it. */
 export function chartHeight(model: ChartModel, width = 640): number {
   const { type } = model.config
+  if (variantOf(model.config) === "polar") return 420
   if (type === "calendar") return calendarHeight(model)
   if (type === "gauge")
     return Math.ceil(model.categories.length / gaugeColumns(model, width)) * DIAL
@@ -100,6 +104,15 @@ export interface ChartOptionInput {
 }
 
 export function chartOption(input: ChartOptionInput): EChartsCoreOption {
+  return withVariant(plain(input), {
+    model: input.model,
+    colors: { text: TEXT, muted: MUTED, grid: LINE, surface: SURFACE },
+    fmt: (v) => formatNumber(Number(v), input.locale),
+  })
+}
+
+/** The option of a type, before its variant. */
+function plain(input: ChartOptionInput): EChartsCoreOption {
   const { model, t, locale, width, animate, font } = input
   const { type, flags, y } = model.config
   const fmt = (v: unknown): string => formatNumber(Number(v), locale)

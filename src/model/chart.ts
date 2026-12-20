@@ -1,7 +1,7 @@
 /** The chart model (Q5, Q22): what to draw, independent of any rendering library. */
 import { aggregate, orderedKeys } from "./engine.ts"
 import { type Fields, fieldLabel, type Item, optionLabel, valueKey } from "./fields.ts"
-import type { ChartConfig, ChartFlag, ChartStat } from "./state.ts"
+import type { ChartConfig, ChartFlag, ChartStat, ChartVariant } from "./state.ts"
 
 // A palette validated for colour blindness in both themes, in the order that keeps neighbours apart.
 export const CHART_COLORS = [
@@ -115,6 +115,46 @@ export function chartOptions(type: ChartConfig["type"]): {
     maxSlices: false,
     flags: ["values", ...own, "average", "zoom", "legend", "legendValues", "dataTable"],
   }
+}
+
+/** The looks a type offers, the usual one first. */
+export function chartVariants({ type, group }: ChartConfig): ChartVariant[] {
+  const bars: ChartVariant[] = ["default", "background", "pill", "gradient"]
+  switch (type) {
+    case "column":
+    case "bar":
+      // A waterfall adds one series up: it has no room for a second.
+      return [...bars, "segments", "polar", ...(group ? [] : (["waterfall"] as const))]
+    case "stacked-column":
+    case "stacked-bar":
+      return [...bars, "polar"]
+    case "line":
+      return ["default", "smooth", "step", "dashed", "endLabels"]
+    case "area":
+      return ["default", "smooth", "step", "gradient"]
+    case "pie":
+      return ["default", "rose", "half", "rounded", "inside"]
+    case "heatmap":
+      return ["default", "bubbles", "warm", "steps"]
+    case "treemap":
+      return ["default", "rounded", "faded"]
+    case "sunburst":
+      return ["default", "rounded", "faded", "outside"]
+    case "sankey":
+      return ["default", "straight", "rounded", "thick"]
+    case "calendar":
+      return ["default", "green", "bubbles"]
+    case "radar":
+      return ["default", "shaded", "dashed", "dots"]
+    default:
+      return ["default", "ring", "speed", "half"]
+  }
+}
+
+/** The look asked for, if the type has it. */
+export function variantOf(config: ChartConfig): ChartVariant {
+  const asked = config.variant ?? "default"
+  return chartVariants(config).includes(asked) ? asked : "default"
 }
 
 export const OTHER_KEY = "__other__"

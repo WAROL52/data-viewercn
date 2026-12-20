@@ -39,6 +39,7 @@ function open(query = "layout=chart", shown: Parameters<typeof Harness>[0]["fiel
     order: "Sort by value",
     slices: "Max slices",
     third: "Then by",
+    variant: "Variant",
     target: "Target",
     display: "Display",
     statistics: "Statistics",
@@ -198,4 +199,12 @@ test("along a calendar go the date fields", async () => {
   await menu()
   await userEvent.click(await screen.findByRole("menuitem", { name: /^X-axis/ }))
   expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["Due"])
+})
+
+test("each layout offers its own looks", async () => {
+  const { adapter, pick } = open("layout=chart&chart=pie")
+  await pick("variant", "Rose")
+  expect(adapter.read().get("cvar")).toBe("rose")
+  await pick("variant", "Standard")
+  expect(adapter.read().get("cvar")).toBeNull()
 })

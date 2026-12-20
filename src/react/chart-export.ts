@@ -16,7 +16,7 @@ export function svgFile(svg: SVGSVGElement): string {
   const copy = svg.cloneNode(true) as SVGSVGElement
   const copies = copy.querySelectorAll("*")
   svg.querySelectorAll("*").forEach((element, i) => {
-    for (const name of ["fill", "stroke"]) {
+    for (const name of ["fill", "stroke", "stop-color"]) {
       if (THEMED.test(element.getAttribute(name) ?? ""))
         copies[i]?.setAttribute(name, getComputedStyle(element).getPropertyValue(name))
     }

@@ -149,6 +149,7 @@ export const viewer = definePrimitive({
           const chart = { ...v.chart, ...patch }
           for (const key of ["group", "third", "maxSlices", "target"] as const)
             if (!chart[key]) delete chart[key]
+          if (chart.variant === "default") delete chart.variant
           return { ...v, chart }
         }, "chart-change")(options),
       /** Sets the roadmap's time scale. Anything else is refused. */

@@ -8,7 +8,7 @@ import { createParts } from "@ui-sdk/react/primitive"
 import type { ECharts, EChartsCoreOption } from "echarts/core"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { chart } from "../core/chart/chart.ts"
-import type { ChartModel } from "../model/chart.ts"
+import { type ChartModel, variantOf } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option.ts"
 import { hasLevels, levelMarks } from "./chart-shapes.ts"
@@ -142,6 +142,9 @@ export function ChartGraphic({
         "visualMap",
         "radar",
         "calendar",
+        "polar",
+        "angleAxis",
+        "radiusAxis",
       ],
     })
     // What was pointed at before the change would otherwise stay enlarged.
@@ -151,6 +154,13 @@ export function ChartGraphic({
   useEffect(() => {
     if (!drawing) return
     // These carry their category: slices, tiles, rings, nodes, days and dials.
+    if (variantOf(model.config) === "polar") {
+      // Round a centre there is no band to press: the bar itself.
+      drawing.on("click", (e) => onSelect(markKeys(model)[e.dataIndex as number] as string))
+      return () => {
+        drawing.off("click")
+      }
+    }
     if (["pie", "treemap", "sunburst", "sankey", "calendar", "gauge"].includes(type)) {
       // A sunburst that is drilled into keeps its clicks.
       if (type === "sunburst" && model.config.flags.includes("drill")) return

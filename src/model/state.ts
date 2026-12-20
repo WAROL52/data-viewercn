@@ -55,6 +55,37 @@ export const CHART_FLAGS = [
   "byCategory",
 ] as const
 export type ChartFlag = (typeof CHART_FLAGS)[number]
+/** The other ways the drawings can look; which of them a type has is in the chart model. */
+export const CHART_VARIANTS = [
+  "default",
+  "background",
+  "pill",
+  "gradient",
+  "segments",
+  "polar",
+  "waterfall",
+  "smooth",
+  "step",
+  "dashed",
+  "endLabels",
+  "rose",
+  "half",
+  "rounded",
+  "inside",
+  "bubbles",
+  "warm",
+  "steps",
+  "faded",
+  "outside",
+  "straight",
+  "thick",
+  "green",
+  "shaded",
+  "dots",
+  "ring",
+  "speed",
+] as const
+export type ChartVariant = (typeof CHART_VARIANTS)[number]
 export const CHART_STATS = [
   "total",
   "count",
@@ -80,6 +111,8 @@ export interface ChartConfig {
   group?: string
   /** A third level, under the grouping: sunburst and sankey. */
   third?: string
+  /** Another look of the same type; one it doesn't have is left aside. */
+  variant?: ChartVariant
   /** Where a gauge ends; left out, a round number above its value. */
   target?: number
   y: Aggregate
@@ -151,6 +184,7 @@ export function resolveChart(chart: Partial<ChartConfig> | undefined, fields: Fi
     ...(group ? { group } : {}),
     ...(chart?.third ? { third: chart.third } : {}),
     ...(chart?.target ? { target: chart.target } : {}),
+    ...(chart?.variant ? { variant: chart.variant } : {}),
     y: chart?.y ?? { op: "count" },
     // Several series are told apart by the legend.
     flags: chart?.flags ?? (chart?.group ? ["values", "legend"] : ["values"]),
@@ -271,6 +305,8 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   if (cgroup) chart.group = cgroup
   const third = known(get("cthird"), fields)
   if (third) chart.third = third
+  const variant = oneOf(CHART_VARIANTS, get("cvar"))
+  if (variant && variant !== "default") chart.variant = variant
   const target = Number(get("ctarget"))
   if (Number.isFinite(target) && target > 0) chart.target = target
   const y = parseAggregate(get("y"), fields)
@@ -333,6 +369,7 @@ export function serializeState(state: ViewState): URLSearchParams {
     set("x", c.x)
     set("cgroup", c.group)
     set("cthird", c.third)
+    set("cvar", c.variant)
     if (c.target) p.set("ctarget", String(c.target))
     if (c.y) set("y", aggText(c.y))
     if (c.flags) p.set("cflags", c.flags.join(","))
@@ -373,6 +410,7 @@ export const STATE_KEYS = [
   "x",
   "cgroup",
   "cthird",
+  "cvar",
   "ctarget",
   "y",
   "cflags",
