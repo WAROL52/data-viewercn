@@ -34,6 +34,11 @@
           "target": "~/data-viewercn/model/engine.ts"
         },
         {
+          "path": "src/model/export.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/export.ts"
+        },
+        {
           "path": "src/model/fields.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/model/fields.ts"
@@ -166,6 +171,11 @@
           "path": "src/react/confirm.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/confirm.tsx"
+        },
+        {
+          "path": "src/react/download.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/download.ts"
         },
         {
           "path": "src/react/row-menu.tsx",
@@ -443,6 +453,25 @@
       ]
     },
     {
+      "name": "data-viewercn-actions",
+      "description": "Buttons for the view header: copy the link, export CSV or JSON, full screen, and reset, export or import the dashboard.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "WAROL52/data-viewercn/data-viewercn-styles",
+        "button",
+        "dropdown-menu"
+      ],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/view-actions.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-actions.tsx"
+        }
+      ]
+    },
+    {
       "name": "data-viewercn-slice-panel",
       "description": "The side panel of \"Slice by\": the values of a field with their counts.",
       "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
@@ -471,7 +500,8 @@
         "WAROL52/data-viewercn/data-viewercn-roadmap",
         "WAROL52/data-viewercn/data-viewercn-chart",
         "WAROL52/data-viewercn/data-viewercn-dashboard",
-        "WAROL52/data-viewercn/data-viewercn-slice-panel"
+        "WAROL52/data-viewercn/data-viewercn-slice-panel",
+        "WAROL52/data-viewercn/data-viewercn-actions"
       ],
       "type": "registry:file",
       "files": [

@@ -325,6 +325,33 @@ const checks = {
       ],
     )
   },
+  "view actions: full screen covers the page, its menus above": async () => {
+    await open("/demo?layout=table")
+    click("button", "Full screen")
+    await becomes(
+      () =>
+        js(`(() => {
+          const view = document.querySelector("[data-slot=viewer][data-full]")
+          const box = view.getBoundingClientRect()
+          return [box.top, box.left, box.height === innerHeight, view.querySelector("[data-slot=table]").getBoundingClientRect().bottom <= innerHeight]
+        })()`),
+      [0, 0, true, true],
+    )
+    click("button", "Export")
+    await becomes(() => labels("[role=menuitem]"), ["CSV", "JSON"])
+    await becomes(
+      () =>
+        js(`(() => {
+          const item = document.querySelector("[role=menuitem]")
+          const box = item.getBoundingClientRect()
+          return item.contains(document.elementFromPoint(box.x + 4, box.y + 4))
+        })()`),
+      true,
+    )
+    press("Escape")
+    click("button", "Exit full screen")
+    await becomes(() => labels("[data-slot=viewer][data-full]").length, 0)
+  },
   "view tabs: create, rename, duplicate and delete": async () => {
     await open("/hybrid")
     js("localStorage.clear()")

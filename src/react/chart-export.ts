@@ -1,4 +1,5 @@
 /** The drawing as a file, SVG or PNG. */
+import { download } from "./download.ts"
 
 const THEMED = /var\(|light-dark\(/
 
@@ -28,13 +29,6 @@ export function svgFile(svg: SVGSVGElement): string {
   copy.prepend(behind)
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg")
   return new XMLSerializer().serializeToString(copy)
-}
-
-function download(url: string, name: string): void {
-  const link = document.createElement("a")
-  link.href = url
-  link.download = name
-  link.click()
 }
 
 export function exportChart(svg: SVGSVGElement, format: "svg" | "png"): void {

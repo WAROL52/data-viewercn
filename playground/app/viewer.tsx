@@ -1,10 +1,7 @@
 "use client"
-import { ChartLine, Copy, Ellipsis, PanelRight, Trash2, Workflow } from "lucide-react"
+import { Copy, Trash2 } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { ButtonGroup } from "@/components/ui/button-group"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { Calendar } from "../../src/model/calendar.ts"
 import type { Fields, Item } from "../../src/model/fields.ts"
@@ -14,6 +11,7 @@ import { Layouts } from "../../src/react/layouts.tsx"
 import { Toolbar } from "../../src/react/toolbar.tsx"
 import { useStoredDashboard } from "../../src/react/use-stored-dashboard.ts"
 import { useViewState } from "../../src/react/use-view-state.ts"
+import { CopyLink, DashboardMenu, ExportMenu, FullScreen } from "../../src/react/view-actions.tsx"
 import { ViewHeader } from "../../src/react/view-header.tsx"
 import { ViewTabs } from "../../src/react/view-tabs.tsx"
 import { DataViewer } from "../../src/react/viewer.tsx"
@@ -78,27 +76,12 @@ export function Viewer(props: {
               setItems((all) => all.map((i) => (i.id === item.id ? { ...i, ...patch } : i)))
       }
     >
-      {/* The app's own tools: placeholders here, to show where they go. */}
+      {/* The app places the tools it wants here, its own among them. */}
       <ViewHeader title="@demo's untitled project">
-        <Badge variant="outline">Add status update</Badge>
-        <ButtonGroup>
-          <Button variant="outline">
-            <ChartLine data-icon="inline-start" aria-hidden="true" />
-            Insights
-          </Button>
-          <Button variant="outline">
-            <Workflow data-icon="inline-start" aria-hidden="true" />
-            Workflows <Badge variant="secondary">7</Badge>
-          </Button>
-        </ButtonGroup>
-        <ButtonGroup>
-          <Button variant="outline" size="icon" aria-label="Toggle panel">
-            <PanelRight aria-hidden="true" />
-          </Button>
-          <Button variant="outline" size="icon" aria-label="Project menu">
-            <Ellipsis aria-hidden="true" />
-          </Button>
-        </ButtonGroup>
+        <CopyLink />
+        <ExportMenu name="issues" />
+        <FullScreen />
+        <DashboardMenu value={dashboard} onValueChange={setDashboard} />
       </ViewHeader>
       {store ? <ViewTabs store={store} /> : null}
       <Toolbar />

@@ -16,6 +16,17 @@
     color: var(--foreground);
   }
 
+  /* Full screen: the viewer covers the page, under its own menus and dialogs. */
+  [data-slot="viewer"][data-full] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    overflow: auto;
+    padding: 1rem;
+    background: var(--background);
+    justify-content: flex-start;
+  }
+
   :where([data-slot="dv-dashboard-bar"]) {
     display: flex;
     flex-wrap: wrap;

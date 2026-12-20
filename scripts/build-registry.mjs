@@ -68,6 +68,7 @@ const viewerFiles = [
     "toolbar.tsx",
     "detail.tsx",
     "confirm.tsx",
+    "download.ts",
     "row-menu.tsx",
     "group-line.tsx",
     "roadmap-menus.tsx",
@@ -140,6 +141,18 @@ const items = [
     ["table", "board", "roadmap", "chart", "slice-panel"].map((n) => `data-viewercn-${n}`),
   ),
   {
+    name: "data-viewercn-actions",
+    description:
+      "Buttons for the view header: copy the link, export CSV or JSON, full screen, and reset, export or import the dashboard.",
+    dependencies: [sdkCore, sdkReact, "lucide-react"],
+    registryDependencies: [
+      `${prefix}data-viewercn-react`,
+      `${prefix}data-viewercn-styles`,
+      ...shadcnOf([react("view-actions.tsx")]),
+    ],
+    files: [react("view-actions.tsx")],
+  },
+  {
     name: "data-viewercn-slice-panel",
     description: 'The side panel of "Slice by": the values of a field with their counts.',
     dependencies: [sdkCore, sdkReact, "lucide-react"],
@@ -157,6 +170,7 @@ const items = [
       "chart",
       "dashboard",
       "slice-panel",
+      "actions",
     ].map((n) => `${prefix}data-viewercn-${n}`),
     files: ["layouts.tsx", "index.ts"].map(react),
   },
