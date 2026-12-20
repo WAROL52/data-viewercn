@@ -21,12 +21,13 @@ const fields = {
   status: field.select([{ value: "todo", label: "To do" }, { value: "done" }]),
   team: field.select([{ value: "a" }, { value: "b" }]),
   points: field.number({ label: "Points" }),
+  due: field.date(),
 }
 const items = [
-  { id: 1, status: "todo", team: "a", points: 3 },
-  { id: 2, status: "todo", team: "b", points: 4 },
-  { id: 3, status: "done", team: "a", points: 5 },
-  { id: 4, status: null, team: "b", points: 1 },
+  { id: 1, status: "todo", team: "a", points: 3, due: "2026-03-02" },
+  { id: 2, status: "todo", team: "b", points: 4, due: "2026-03-04" },
+  { id: 3, status: "done", team: "a", points: 5, due: "2027-01-05" },
+  { id: 4, status: null, team: "b", points: 1, due: null },
 ]
 const t = createTranslator()
 
@@ -142,9 +143,9 @@ test("a mark that takes the focus is shown in the drawing, until it leaves", asy
   const action = vi.spyOn(drawn(), "dispatchAction")
   await user.tab()
   expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 0 })
-  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: [0] })
+  expect(action).toHaveBeenCalledWith({ type: "highlight", seriesIndex: 0, dataIndex: [0] })
   await user.keyboard("{ArrowRight}")
-  expect(action).toHaveBeenCalledWith({ type: "downplay", dataIndex: [0] })
+  expect(action).toHaveBeenCalledWith({ type: "downplay", seriesIndex: 0, dataIndex: [0] })
   expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 1 })
 })
 
@@ -200,7 +201,7 @@ test("in a pie, pressing a slice selects its category", () => {
   )
   const chart = drawn() as unknown as { trigger: (name: string, event: object) => void }
   chart.trigger("click", { data: { key: "done" } })
-  expect(onSelect).toHaveBeenCalledWith("done")
+  expect(onSelect).toHaveBeenCalledWith("done", undefined)
   unmount()
 })
 
@@ -273,7 +274,7 @@ test("a heatmap has one cell for each series of a category", async () => {
   expect(options().tooltip[0].formatter({ value: [0, 1, 1] })).toBe("To do · b: <b>1</b>")
   const action = vi.spyOn(drawn(), "dispatchAction")
   await user.tab()
-  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: [0, 1] })
+  expect(action).toHaveBeenCalledWith({ type: "highlight", seriesIndex: 0, dataIndex: [0, 1] })
 })
 
 test("a treemap has one tile for each category, holding its series", async () => {
@@ -297,18 +298,22 @@ test("a treemap has one tile for each category, holding its series", async () =>
   const action = vi.spyOn(drawn(), "dispatchAction")
   await user.tab()
   await user.keyboard("{ArrowRight}")
-  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: [4] })
+  expect(action).toHaveBeenCalledWith({ type: "highlight", seriesIndex: 0, dataIndex: [4] })
   const chart = drawn() as unknown as { trigger: (name: string, event: object) => void }
   chart.trigger("click", { data: { key: "done" } })
   chart.trigger("click", { data: {} })
-  expect(onSelect.mock.calls).toEqual([["done"]])
+  expect(onSelect.mock.calls).toEqual([["done", undefined]])
   rerender(tiles([], ""))
   expect(options().series[0].data[0].children).toBeUndefined()
   expect(options().series[0].label.formatter({ name: "a", value: 2 })).toBe("a")
   const flat = vi.spyOn(drawn(), "dispatchAction")
   await user.tab({ shift: true })
   await user.tab()
-  expect(flat).toHaveBeenCalledWith({ type: "highlight", dataIndex: [expect.any(Number)] })
+  expect(flat).toHaveBeenCalledWith({
+    type: "highlight",
+    seriesIndex: 0,
+    dataIndex: [expect.any(Number)],
+  })
 })
 
 test("the developer has the last word on the options", () => {

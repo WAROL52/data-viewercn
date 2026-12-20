@@ -145,11 +145,11 @@ export const viewer = definePrimitive({
       setChart: (patch: Partial<ChartConfig>, options: Reasoned = {}): boolean =>
         (patch.type === undefined || CHART_TYPES.includes(patch.type)) &&
         update((v) => {
-          const { group, maxSlices, ...rest } = { ...v.chart, ...patch }
-          return {
-            ...v,
-            chart: { ...rest, ...(group ? { group } : {}), ...(maxSlices ? { maxSlices } : {}) },
-          }
+          // An empty one is left out.
+          const chart = { ...v.chart, ...patch }
+          for (const key of ["group", "third", "maxSlices", "target"] as const)
+            if (!chart[key]) delete chart[key]
+          return { ...v, chart }
         }, "chart-change")(options),
       /** Sets the roadmap's time scale. Anything else is refused. */
       setZoom: (zoom: string, options: Reasoned = {}): boolean =>

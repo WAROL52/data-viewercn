@@ -75,7 +75,7 @@ test("invalid values fall back to defaults", () => {
       zoom: "decade",
       start: "ghost",
       end: "ghost",
-      chart: "radar",
+      chart: "bubble",
       x: "ghost",
       cgroup: "ghost",
       y: "median:points",

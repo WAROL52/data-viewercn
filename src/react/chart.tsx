@@ -5,7 +5,13 @@ import type { EChartsCoreOption } from "echarts/core"
 import { XIcon } from "lucide-react"
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
-import { buildChartModel, type ChartModel, chartOptions, OTHER_KEY } from "../model/chart.ts"
+import {
+  buildChartModel,
+  type ChartModel,
+  chartOptions,
+  OTHER_KEY,
+  TOTAL_KEY,
+} from "../model/chart.ts"
 import { type Fields, fieldLabel, type Item, optionLabel } from "../model/fields.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { type ChartConfig, resolveChart } from "../model/state.ts"
@@ -34,19 +40,24 @@ export function ChartBlock(props: {
   config: ChartConfig
   t: Translator
   locale: string
-  onSelect?: (key: string) => void
+  onSelect?: (key: string, field?: string) => void
 }): ReactNode {
   const { config, t, locale, items, fields } = props
   const model = useMemo(() => {
     const built = buildChartModel(items, fields, config)
     // Without a grouping, the one series is named after what it measures.
-    return config.group
-      ? built
-      : { ...built, series: built.series.map((s) => ({ ...s, label: t(`agg.${config.y.op}`) })) }
+    if (built.config.group) return built
+    const measure = t(`agg.${config.y.op}`)
+    return {
+      ...built,
+      // A gauge of everything has no category: it is named after what it measures, too.
+      categories: built.categories.map((c) => (c.key === TOTAL_KEY ? { ...c, label: measure } : c)),
+      series: built.series.map((s) => ({ ...s, label: measure })),
+    }
   }, [items, fields, config, t])
   const flags = config.flags
   const customize = useContext(ChartOptionsContext)
-  if (items.length === 0) return <p className="dv-empty">{t("chart.empty")}</p>
+  if (model.categories.length === 0) return <p className="dv-empty">{t("chart.empty")}</p>
   return (
     <figure className="dv-chart">
       {model.stats.length ? (
@@ -67,28 +78,75 @@ export function ChartBlock(props: {
         customize={customize}
       />
       {flags.includes("dataTable") ? (
-        <table className="dv-data">
-          <thead>
-            <tr>
-              <th />
-              {model.series.map((s) => (
-                <th key={s.key}>{nameOf(t, s.label, s.key)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {model.categories.map((c, i) => (
-              <tr key={c.key}>
-                <th>{nameOf(t, c.label, c.key)}</th>
-                {model.series.map((s) => (
-                  <td key={s.key}>{formatNumber(s.values[i] as number, locale)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable model={model} fields={fields} t={t} locale={locale} />
       ) : null}
     </figure>
+  )
+}
+
+/** What is drawn, as a table: a row for each category, or for each way down the levels. */
+function DataTable({
+  model,
+  fields,
+  t,
+  locale,
+}: {
+  model: ChartModel
+  fields: Fields
+  t: Translator
+  locale: string
+}): ReactNode {
+  const { levels, paths } = model
+  if (levels.length)
+    return (
+      <table className="dv-data">
+        <thead>
+          <tr>
+            {levels.map((level) => (
+              <th key={level.field}>{fieldLabel(level.field, fields[level.field])}</th>
+            ))}
+            <th>{t(`agg.${model.config.y.op}`)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paths.map((path) => (
+            <tr key={JSON.stringify(path.keys)}>
+              {levels.map((level, depth) => {
+                const key = path.keys[depth] as string
+                const node = level.nodes.find((n) => n.key === key)
+                return (
+                  <th key={level.field} scope="row">
+                    {nameOf(t, node?.label as string, key)}
+                  </th>
+                )
+              })}
+              <td>{formatNumber(path.value, locale)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )
+  return (
+    <table className="dv-data">
+      <thead>
+        <tr>
+          <th />
+          {model.series.map((s) => (
+            <th key={s.key}>{nameOf(t, s.label, s.key)}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {model.categories.map((c, i) => (
+          <tr key={c.key}>
+            <th scope="row">{nameOf(t, c.label, c.key)}</th>
+            {model.series.map((s) => (
+              <td key={s.key}>{formatNumber(s.values[i] as number, locale)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -111,19 +169,21 @@ export function ChartView(): ReactNode {
     else api.setSlice(slice as string)
   }, [api, slice, sliceValue])
   const select = useCallback(
-    (key: string): void => {
+    (key: string, field: string = config.x): void => {
+      // A gauge of everything stands for all the items: nothing to filter.
+      if (key === TOTAL_KEY) return
       // "Other" stands for several values, which a slice can't hold: it clears the slice.
       if (key === OTHER_KEY) {
         api.setSlice("")
         return
       }
-      if (slice === config.x && sliceValue === key) {
+      if (slice === field && sliceValue === key) {
         unslice()
         return
       }
       // A filtered chart shows that one category only: what is there now is what to give back.
-      before.current = { slice, sliceValue, field: config.x, value: key }
-      api.setSlice(config.x, key)
+      before.current = { slice, sliceValue, field, value: key }
+      api.setSlice(field, key)
     },
     [api, config.x, slice, sliceValue, unslice],
   )
@@ -136,19 +196,27 @@ export function ChartView(): ReactNode {
   const measured = config.y.field
     ? t("chart.aggOf", { agg: t(`agg.${config.y.op}`), field: nameOfField(config.y.field) })
     : t("chart.countItems")
-  // A pie has no grouping.
-  const group = chartOptions(config.type).group ? config.group : undefined
+  const options = chartOptions(config.type)
+  // A pie has no grouping; only some drawings have a third level.
+  const groups = [
+    options.group ? config.group : undefined,
+    options.third ? config.third : undefined,
+  ]
+  const group = groups
+    .filter((f): f is string => Boolean(f))
+    .map(nameOfField)
+    .join(", ")
+  // A gauge of everything has no axis.
+  const whole = config.type === "gauge" && !config.flags.includes("byCategory")
   return (
     <div ref={plot} className="dv-chart-main">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="dv-chart-title">
-          {group
-            ? t("chart.titleGrouped", {
-                agg: measured,
-                x: nameOfField(config.x),
-                group: nameOfField(group),
-              })
-            : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
+          {whole
+            ? measured
+            : group
+              ? t("chart.titleGrouped", { agg: measured, x: nameOfField(config.x), group })
+              : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
         </h2>
         {filter ? (
           <Button

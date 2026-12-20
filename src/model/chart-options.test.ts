@@ -21,7 +21,7 @@ test("each type has its own options", () => {
   // Cells and tiles name themselves.
   for (const type of CHART_TYPES)
     expect(chartOptions(type).flags.includes("legend")).toBe(
-      type !== "heatmap" && type !== "treemap",
+      !["heatmap", "treemap", "sunburst", "sankey", "calendar", "gauge"].includes(type),
     )
 })
 

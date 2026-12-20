@@ -361,6 +361,11 @@
           "target": "~/data-viewercn/react/chart-engine.ts"
         },
         {
+          "path": "src/react/chart-shapes.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-shapes.ts"
+        },
+        {
           "path": "src/react/chart-export.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/chart-export.ts"

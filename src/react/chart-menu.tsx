@@ -10,10 +10,12 @@ import {
   EyeIcon,
   GroupIcon,
   HashIcon,
+  ListTreeIcon,
   MoveHorizontalIcon,
   MoveVerticalIcon,
   SettingsIcon,
   SigmaIcon,
+  TargetIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
@@ -89,6 +91,12 @@ export function ChartMenu({
   const byValue = Object.entries(fields)
     .filter(([key]) => key !== titleField(fields))
     .map(([value, def]) => ({ value, label: fieldLabel(value, def) }))
+  const dates = byValue.filter((c) => fields[c.value]?.type === "date")
+  const along = config.type === "calendar" ? dates : byValue
+  // A gauge of everything has no axis.
+  const axis = config.type !== "gauge" || config.flags.includes("byCategory")
+  const none = { value: "", label: t("chart.noGroup") }
+  const targets = [...new Set([10, 25, 50, 100, 250, 500, 1000, config.target ?? 10])]
   const numbers = byValue.filter((c) => fields[c.value]?.type === "number")
   const firstNumber = numbers[0]?.value
   return (
@@ -104,25 +112,59 @@ export function ChartMenu({
             name="layout"
             label={t("chart.type")}
             value={config.type}
-            choices={CHART_TYPES.map((value) => ({ value, label: t(`chart.type.${value}`) }))}
+            // A calendar needs dates.
+            choices={CHART_TYPES.filter((type) => type !== "calendar" || dates.length > 0).map(
+              (value) => ({ value, label: t(`chart.type.${value}`) }),
+            )}
             onChange={(type) => set({ type: type as ChartConfig["type"] })}
           />
-          <Choose
-            icon={MoveHorizontalIcon}
-            name="x"
-            label={t("chart.x")}
-            value={config.x}
-            choices={byValue}
-            onChange={(x) => set({ x })}
-          />
+          {axis ? (
+            <Choose
+              icon={MoveHorizontalIcon}
+              name="x"
+              label={t("chart.x")}
+              value={config.x}
+              choices={along}
+              onChange={(x) => set({ x })}
+            />
+          ) : null}
           {options.group ? (
             <Choose
               icon={GroupIcon}
               name="group"
               label={t("chart.group")}
               value={config.group ?? ""}
-              choices={[{ value: "", label: t("chart.noGroup") }, ...byValue]}
+              // A flow goes somewhere: it always has its second level.
+              choices={config.type === "sankey" ? byValue : [none, ...byValue]}
               onChange={(group) => set({ group })}
+            />
+          ) : null}
+          {options.third && config.group ? (
+            <Choose
+              icon={ListTreeIcon}
+              name="third"
+              label={t("chart.third")}
+              value={config.third ?? ""}
+              choices={[
+                none,
+                ...byValue.filter((c) => c.value !== config.x && c.value !== config.group),
+              ]}
+              onChange={(third) => set({ third })}
+            />
+          ) : null}
+          {options.target ? (
+            <Choose
+              icon={TargetIcon}
+              name="target"
+              label={t("chart.target")}
+              value={config.target ? String(config.target) : ""}
+              choices={[
+                { value: "", label: t("chart.auto") },
+                ...targets
+                  .sort((a, b) => a - b)
+                  .map((n) => ({ value: String(n), label: String(n) })),
+              ]}
+              onChange={(n) => set({ target: Number(n) })}
             />
           ) : null}
           {firstNumber ? (

@@ -38,15 +38,60 @@ export interface ChartModel {
   /** Sum of every drawn value, and the largest drawn value (stack total when stacked). */
   total: number
   max: number
+  /** The levels of a sunburst or a sankey, and what goes along each way down them. */
+  levels: { field: string; nodes: { key: string; label: string; color: string }[] }[]
+  paths: { keys: string[]; value: number }[]
+  /** Where a gauge ends. */
+  target: number
 }
 
 /** The options a type of chart has (Q22): the panel shows no other. */
 export function chartOptions(type: ChartConfig["type"]): {
   group: boolean
+  third?: boolean
+  target?: boolean
   sort: boolean
   maxSlices: boolean
   flags: ChartFlag[]
 } {
+  if (type === "sunburst")
+    return {
+      group: true,
+      third: true,
+      sort: true,
+      maxSlices: false,
+      flags: ["values", "donut", "centerTotal", "rotate", "drill", "dataTable"],
+    }
+  if (type === "sankey")
+    return {
+      group: true,
+      third: true,
+      sort: true,
+      maxSlices: false,
+      flags: ["values", "vertical", "gradient", "alignLeft", "draggable", "dataTable"],
+    }
+  if (type === "calendar")
+    return {
+      group: false,
+      sort: false,
+      maxSlices: false,
+      flags: ["values", "vertical", "monday", "dataTable"],
+    }
+  if (type === "radar")
+    return {
+      group: true,
+      sort: true,
+      maxSlices: false,
+      flags: ["values", "filled", "circle", "ownScale", "legend", "legendValues", "dataTable"],
+    }
+  if (type === "gauge")
+    return {
+      group: false,
+      target: true,
+      sort: false,
+      maxSlices: false,
+      flags: ["values", "needle", "zones", "byCategory", "dataTable"],
+    }
   if (type === "pie")
     return {
       group: false,
@@ -73,12 +118,55 @@ export function chartOptions(type: ChartConfig["type"]): {
 }
 
 export const OTHER_KEY = "__other__"
+/** The one mark of a gauge of everything. */
+export const TOTAL_KEY = "__total__"
 export const isStacked = (type: ChartConfig["type"]): boolean =>
   type === "stacked-bar" || type === "stacked-column"
 
-const bucketKey = (fields: Fields, key: string, item: Item): string => {
+/** Dates are gathered by month, or by day where each day has its place. */
+const bucketKey = (fields: Fields, key: string, item: Item, days = false): string => {
   const k = valueKey(fields[key], item[key])
-  return fields[key]?.type === "date" ? k.slice(0, 7) : k
+  return fields[key]?.type === "date" && !days ? k.slice(0, 7) : k
+}
+
+/** A round number at or above a value: where an axis would end. */
+function roundUp(value: number): number {
+  if (value <= 0) return 100
+  const unit = 10 ** Math.floor(Math.log10(value))
+  return [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => n >= value) as number
+}
+
+/** The levels of a hierarchy, and the value of each way down them. */
+function hierarchy(
+  items: Item[],
+  fields: Fields,
+  config: ChartConfig,
+): Pick<ChartModel, "levels" | "paths"> {
+  const names = [config.x, config.group, config.third].filter((f): f is string => Boolean(f))
+  const ways = new Map<string, { keys: string[]; items: Item[] }>()
+  for (const item of items) {
+    const keys = names.map((f) => bucketKey(fields, f, item))
+    const id = JSON.stringify(keys)
+    const way = ways.get(id) ?? { keys, items: [] }
+    way.items.push(item)
+    ways.set(id, way)
+  }
+  const levels = names.map((field, depth) => {
+    const present = new Set([...ways.values()].map((w) => w.keys[depth] as string))
+    return {
+      field,
+      nodes: orderedKeys(fields, field, present).map((key, i) => ({
+        key,
+        label: key === "" ? "" : optionLabel(fields[field], key),
+        color: colorOf(fields, field, key, i),
+      })),
+    }
+  })
+  const paths = [...ways.values()].map((w) => ({
+    keys: w.keys,
+    value: numeric(aggregate(w.items, config.y, fields)),
+  }))
+  return { levels, paths }
 }
 
 /** For what is no category of its own: items without a value, and the rest merged together. */
@@ -101,24 +189,36 @@ function median(values: number[]): number {
     : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2
 }
 
-export function buildChartModel(items: Item[], fields: Fields, config: ChartConfig): ChartModel {
+export function buildChartModel(all: Item[], fields: Fields, asked: ChartConfig): ChartModel {
+  // A grouping left over from another type would cut what this one draws into pieces.
+  const config: ChartConfig = chartOptions(asked.type).group
+    ? asked
+    : { ...asked, group: undefined }
+  const days = config.type === "calendar"
+  // A day is needed to have a place in a calendar.
+  const items = days
+    ? all.filter(
+        (i) => fields[config.x]?.type === "date" && valueKey(fields[config.x], i[config.x]),
+      )
+    : all
+  const whole = config.type === "gauge" && !config.flags.includes("byCategory")
   const cells = new Map<string, Item[]>()
   const xKeys = new Set<string>()
   const gKeys = new Set<string>()
   for (const item of items) {
-    const x = bucketKey(fields, config.x, item)
+    const x = whole ? TOTAL_KEY : bucketKey(fields, config.x, item, days)
     const g = config.group ? bucketKey(fields, config.group, item) : ""
     xKeys.add(x)
     gKeys.add(g)
     cells.set(`${x}\u0000${g}`, [...(cells.get(`${x}\u0000${g}`) ?? []), item])
   }
-  let xs = orderedKeys(fields, config.x, xKeys)
+  let xs = whole ? [...xKeys] : orderedKeys(fields, config.x, xKeys)
   const gs = config.group ? orderedKeys(fields, config.group, gKeys) : [""]
   const value = (x: string, g: string): number =>
     numeric(aggregate(cells.get(`${x}\u0000${g}`) ?? [], config.y, fields))
   const totalOf = (x: string): number => gs.reduce((sum, g) => sum + value(x, g), 0)
 
-  if (config.sort !== "none") {
+  if (config.sort !== "none" && chartOptions(config.type).sort) {
     const dir = config.sort === "asc" ? 1 : -1
     xs = xs.slice().sort((a, b) => dir * (totalOf(a) - totalOf(b)))
   }
@@ -178,13 +278,16 @@ export function buildChartModel(items: Item[], fields: Fields, config: ChartConf
         return total > 0 ? (Math.max(...totals) / total) * 100 : 0
     }
   }
+  const tree = config.type === "sunburst" || config.type === "sankey"
   return {
     config,
+    ...(tree ? hierarchy(items, fields, config) : { levels: [], paths: [] }),
+    target: config.target ?? roundUp(Math.max(0, ...totals)),
     categories: xs.map((key, i) => ({
       key,
       color: colorOf(fields, config.x, key, i),
       label:
-        key === ""
+        key === "" || key === TOTAL_KEY
           ? ""
           : fields[config.x]?.type === "date"
             ? key

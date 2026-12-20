@@ -308,7 +308,7 @@ test("setChart changes parts of the chart and drops the empty ones", () => {
     expect(view.api.setChart({ type: "pie", x: "status", group: "team", maxSlices: 4 })).toBe(true)
     view.api.setChart({ group: "", maxSlices: 0 })
     expect(view.state.value.chart).toEqual({ type: "pie", x: "status" })
-    expect(view.api.setChart({ type: "radar" as "pie" })).toBe(false)
+    expect(view.api.setChart({ type: "bubble" as "pie" })).toBe(false)
     expect(view.state.value.chart?.type).toBe("pie")
   } finally {
     view.unmount()

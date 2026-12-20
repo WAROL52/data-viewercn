@@ -1,10 +1,22 @@
 /** What draws the charts: the parts of ECharts they use, loaded on its own (ADR 0010). */
-import { BarChart, HeatmapChart, LineChart, PieChart, TreemapChart } from "echarts/charts"
 import {
+  BarChart,
+  GaugeChart,
+  HeatmapChart,
+  LineChart,
+  PieChart,
+  RadarChart,
+  SankeyChart,
+  SunburstChart,
+  TreemapChart,
+} from "echarts/charts"
+import {
+  CalendarComponent,
   DataZoomComponent,
   GridComponent,
   LegendComponent,
   MarkLineComponent,
+  RadarComponent,
   TitleComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -19,6 +31,12 @@ use([
   PieChart,
   HeatmapChart,
   TreemapChart,
+  SunburstChart,
+  SankeyChart,
+  RadarChart,
+  GaugeChart,
+  CalendarComponent,
+  RadarComponent,
   DataZoomComponent,
   GridComponent,
   LegendComponent,

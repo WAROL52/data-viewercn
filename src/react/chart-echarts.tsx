@@ -10,7 +10,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { chart } from "../core/chart/chart.ts"
 import type { ChartModel } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
-import { chartHeight, chartOption, dataIndices, markKeys, nameOf } from "./chart-option.ts"
+import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option.ts"
 
 /**
  * ECharts is loaded apart, so that the other layouts don't carry it. Not with `lazy`: a suspended
@@ -71,7 +71,7 @@ export interface ChartGraphicProps {
   model: ChartModel
   t: Translator
   locale: string
-  onSelect: (key: string) => void
+  onSelect: (key: string, field?: string) => void
   /** The developer's last word on the options. */
   customize: (option: EChartsCoreOption, model: ChartModel) => EChartsCoreOption
 }
@@ -84,13 +84,14 @@ export function ChartGraphic({
   customize,
 }: ChartGraphicProps): ReactNode {
   const [width, measure] = useWidth()
+  const [focused, setFocused] = useState<number>()
   const [engine, setEngine] = useState(() => loaded)
   useEffect(() => {
     if (!engine) void load().then(setEngine)
   }, [engine])
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [drawing, setDrawing] = useState<ECharts>()
-  const height = chartHeight(model)
+  const height = chartHeight(model, width)
   const keys = markKeys(model)
   const descriptions = descriptionsOf(model, t, locale)
   const { type } = model.config
@@ -114,6 +115,7 @@ export function ChartGraphic({
       width,
       animate,
       font: getComputedStyle(drawing.getDom()).fontFamily,
+      focused,
     })
     // Merged rather than started again, so that a change moves from one drawing to the next.
     drawing.setOption(customize(option, model), {
@@ -126,22 +128,43 @@ export function ChartGraphic({
         "title",
         "dataZoom",
         "visualMap",
+        "radar",
+        "calendar",
       ],
     })
     // What was pointed at before the change would otherwise stay enlarged.
     drawing.dispatchAction({ type: "downplay" })
-  }, [drawing, model, t, locale, width, height, customize])
+  }, [drawing, model, t, locale, width, height, customize, focused])
 
   useEffect(() => {
     if (!drawing) return
-    // Slices and tiles carry their category.
-    if (type === "pie" || type === "treemap") {
+    // These carry their category: slices, tiles, rings, nodes, days and dials.
+    if (["pie", "treemap", "sunburst", "sankey", "calendar", "gauge"].includes(type)) {
+      // A sunburst that is drilled into keeps its clicks.
+      if (type === "sunburst" && model.config.flags.includes("drill")) return
       drawing.on("click", (e) => {
-        const { key } = e.data as { key?: string }
-        if (key !== undefined) onSelect(key)
+        // The root of a tree and a link of a flow are no category.
+        const { key, field } = (e.data ?? {}) as { key?: string; field?: string }
+        if (key !== undefined) onSelect(key, field)
       })
       return () => {
         drawing.off("click")
+      }
+    }
+    if (type === "radar") {
+      // The category whose axis is nearest, going round from the top as the axes do.
+      const around = (e: { offsetX: number; offsetY: number }) => {
+        const middle = model.config.flags.includes("legend") ? 0.47 : 0.5
+        const dx = e.offsetX - drawing.getWidth() / 2
+        const dy = e.offsetY - drawing.getHeight() * middle
+        if (Math.hypot(dx, dy) > Math.min(drawing.getWidth(), drawing.getHeight()) / 2) return
+        const turn = (Math.atan2(-dx, -dy) / (2 * Math.PI) + 1) % 1
+        const keys = markKeys(model)
+        onSelect(keys[Math.round(turn * keys.length) % keys.length] as string)
+      }
+      drawing.getZr().on("click", around)
+      return () => {
+        drawing.getZr()?.off("click", around)
       }
     }
     // Anywhere in a category's band counts, not only its bar or point.
@@ -159,12 +182,14 @@ export function ChartGraphic({
   }, [drawing, model, type, onSelect])
 
   const show = (mark: number) => {
-    const dataIndex = dataIndices(model, mark)
-    drawing?.dispatchAction({ type: "highlight", dataIndex })
-    drawing?.dispatchAction({ type: "showTip", seriesIndex: 0, dataIndex: dataIndex[0] })
+    setFocused(type === "radar" ? mark : undefined)
+    const { seriesIndex, dataIndex } = targetOf(model, mark)
+    drawing?.dispatchAction({ type: "highlight", seriesIndex, dataIndex })
+    drawing?.dispatchAction({ type: "showTip", seriesIndex, dataIndex: dataIndex[0] })
   }
   const hide = (mark: number) => {
-    drawing?.dispatchAction({ type: "downplay", dataIndex: dataIndices(model, mark) })
+    setFocused(undefined)
+    drawing?.dispatchAction({ type: "downplay", ...targetOf(model, mark) })
     drawing?.dispatchAction({ type: "hideTip" })
   }
 

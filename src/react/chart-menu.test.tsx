@@ -38,6 +38,8 @@ function open(query = "layout=chart", shown: Parameters<typeof Harness>[0]["fiel
     field: "Field",
     order: "Sort by value",
     slices: "Max slices",
+    third: "Then by",
+    target: "Target",
     display: "Display",
     statistics: "Statistics",
   }
@@ -152,4 +154,48 @@ test("with nothing drawn, there is nothing to download", async () => {
   await user.click(await screen.findByRole("menuitem", { name: "Download PNG" }))
   expect(clicked).not.toHaveBeenCalled()
   clicked.mockRestore()
+})
+
+test("a flow has no empty grouping, and takes a third level", async () => {
+  const { adapter, menu, pick } = open("layout=chart&chart=sankey")
+  await menu()
+  await userEvent.click(await screen.findByRole("menuitem", { name: /^Group by/ }))
+  expect(screen.queryByRole("menuitemradio", { name: "None" })).toBeNull()
+  await userEvent.keyboard("{Escape}{Escape}")
+  await pick("group", "team")
+  await pick("third", "Points")
+  expect(adapter.read().get("cthird")).toBe("points")
+  await pick("third", "None")
+  expect(adapter.read().get("cthird")).toBeNull()
+})
+
+test("a gauge takes a target, and an axis only by category", { timeout: 30_000 }, async () => {
+  const { adapter, menu, row, pick, tick } = open("layout=chart&chart=gauge")
+  await menu()
+  expect(row("x") === null).toBe(true)
+  await userEvent.keyboard("{Escape}")
+  await pick("target", "50")
+  expect(adapter.read().get("ctarget")).toBe("50")
+  await pick("target", "Auto")
+  expect(adapter.read().get("ctarget")).toBeNull()
+  await tick("display", "One per category")
+  await menu()
+  expect(row("x") === null).toBe(false)
+})
+
+test("a calendar is offered when there are dates, and takes only them", async () => {
+  const { menu } = open("layout=chart")
+  await menu()
+  await userEvent.click(await screen.findByRole("menuitem", { name: /^Layout/ }))
+  expect(screen.queryByRole("menuitemradio", { name: "Calendar" })).toBeNull()
+})
+
+test("along a calendar go the date fields", async () => {
+  const { menu } = open("layout=chart&chart=calendar", {
+    ...fields,
+    due: field.date({ label: "Due" }),
+  })
+  await menu()
+  await userEvent.click(await screen.findByRole("menuitem", { name: /^X-axis/ }))
+  expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["Due"])
 })

@@ -2,6 +2,21 @@
 import type { EChartsCoreOption } from "echarts/core"
 import { type ChartModel, isStacked, OTHER_KEY } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
+import {
+  branches,
+  calendar,
+  calendarHeight,
+  DIAL,
+  escaped,
+  flow,
+  gauge,
+  gaugeColumns,
+  radar,
+  sankey,
+  size,
+  sunburst,
+  years,
+} from "./chart-shapes.ts"
 
 /** Theme colours, as CSS variables: the drawing follows a change of theme by itself. */
 const TEXT = "var(--foreground, CanvasText)"
@@ -21,26 +36,59 @@ export const nameOf = (t: Translator, label: string, key: string): string =>
 export const markKeys = (model: ChartModel): string[] =>
   (model.config.type === "pie" ? model.slices : model.categories).map((m) => m.key)
 
-/** Where the drawing keeps what a mark stands for: the indices of its data. */
-export function dataIndices(model: ChartModel, mark: number): number[] {
+/** Where the drawing keeps what a mark stands for: a series, and indices of its data. */
+export function targetOf(
+  model: ChartModel,
+  mark: number,
+): { seriesIndex: number; dataIndex: number[] } {
+  const { type, group } = model.config
   const series = model.series.length
-  // A heatmap has one cell for each series of a category.
-  if (model.config.type === "heatmap")
-    return Array.from({ length: series }, (_, i) => mark * series + i)
-  // A treemap numbers its tree from the root, each tile before the tiles inside it.
-  if (model.config.type === "treemap") return [1 + mark * (model.config.group ? series + 1 : 1)]
-  return [mark]
+  const at = (dataIndex: number, seriesIndex = 0) => ({ seriesIndex, dataIndex: [dataIndex] })
+  const all = (length: number, first = 0) => ({
+    seriesIndex: 0,
+    dataIndex: Array.from({ length }, (_, i) => first + i),
+  })
+  const key = markKeys(model)[mark] as string
+  // A heatmap has one cell for each series of a category, a radar one polygon for each series.
+  if (type === "heatmap") return all(series, mark * series)
+  if (type === "radar") return all(series)
+  if (type === "treemap") return at(1 + mark * (group ? series + 1 : 1))
+  if (type === "gauge") return at(0, mark)
+  // One calendar for each year, its days counted from its first.
+  if (type === "calendar") {
+    const year = key.slice(0, 4)
+    const first = model.categories.findIndex((c) => c.key.startsWith(year))
+    return at(mark - first, years(model).indexOf(year))
+  }
+  if (type === "sankey")
+    return at(flow(model, (label) => label).nodes.findIndex((n) => n.name === `0:${key}`))
+  // A sunburst numbers its tree from the root, each ring before the ones outside it.
+  if (type === "sunburst") {
+    const rings = branches(model, (label) => label)
+    const before = rings.slice(
+      0,
+      rings.findIndex((b) => b.key === key),
+    )
+    return at(before.reduce((n, b) => n + size(b), 1))
+  }
+  return at(mark)
 }
-
-const escaped = (text: string): string =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
 const lies = (type: ChartModel["config"]["type"]): boolean =>
   type === "bar" || type === "stacked-bar"
 
 /** Lying bars need room for each category, more when several bars share it. */
-export function chartHeight(model: ChartModel): number {
+export function chartHeight(model: ChartModel, width = 640): number {
   const { type } = model.config
+  if (type === "calendar") return calendarHeight(model)
+  if (type === "gauge")
+    return Math.ceil(model.categories.length / gaugeColumns(model, width)) * DIAL
+  if (type === "radar") return 380
+  if (type === "sunburst") return 420
+  if (type === "sankey")
+    return model.config.flags.includes("vertical")
+      ? 420
+      : Math.max(HEIGHT, ...model.levels.map((l) => l.nodes.length * 28))
   if (type === "heatmap") return Math.max(HEIGHT, model.series.length * 36 + 60)
   if (!lies(type)) return HEIGHT
   const each = Math.max(28, isStacked(type) ? 0 : model.series.length * 16)
@@ -55,6 +103,8 @@ export interface ChartOptionInput {
   animate: boolean
   /** The page's font, which ECharts measures labels with. */
   font: string
+  /** The mark that has the focus. */
+  focused?: number | undefined
 }
 
 export function chartOption(input: ChartOptionInput): EChartsCoreOption {
@@ -81,6 +131,18 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
 
   if (type === "heatmap") return heatmap(model, t, fmt, { ...common, tooltip }, values)
   if (type === "treemap") return treemap(model, t, fmt, { ...common, tooltip }, values)
+  const shaped = { sunburst, sankey, calendar, radar, gauge }
+  if (type in shaped)
+    return shaped[type as keyof typeof shaped]({
+      model,
+      locale,
+      width,
+      focused: input.focused,
+      common: { ...common, tooltip },
+      fmt,
+      name: (label, key) => nameOf(t, label, key),
+      colors: { text: TEXT, muted: MUTED, grid: LINE, surface: SURFACE },
+    })
 
   if (type === "pie") {
     const names = model.slices.map((s) => nameOf(t, s.label, s.key))

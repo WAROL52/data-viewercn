@@ -20,6 +20,11 @@ export const CHART_TYPES = [
   "pie",
   "heatmap",
   "treemap",
+  "sunburst",
+  "sankey",
+  "calendar",
+  "radar",
+  "gauge",
 ] as const
 export type ChartType = (typeof CHART_TYPES)[number]
 export const CHART_FLAGS = [
@@ -35,6 +40,19 @@ export const CHART_FLAGS = [
   "zoom",
   "stack",
   "centerTotal",
+  "drill",
+  "rotate",
+  "vertical",
+  "gradient",
+  "alignLeft",
+  "draggable",
+  "monday",
+  "circle",
+  "filled",
+  "ownScale",
+  "needle",
+  "zones",
+  "byCategory",
 ] as const
 export type ChartFlag = (typeof CHART_FLAGS)[number]
 export const CHART_STATS = [
@@ -60,6 +78,10 @@ export interface ChartConfig {
   type: ChartType
   x: string
   group?: string
+  /** A third level, under the grouping: sunburst and sankey. */
+  third?: string
+  /** Where a gauge ends; left out, a round number above its value. */
+  target?: number
   y: Aggregate
   flags: ChartFlag[]
   stats: ChartStat[]
@@ -115,11 +137,20 @@ export function defaultState(): ViewState {
 /** The chart configuration with every gap filled from the fields. */
 export function resolveChart(chart: Partial<ChartConfig> | undefined, fields: Fields): ChartConfig {
   const keys = Object.keys(fields)
-  const x = chart?.x ?? keys.find((k) => fields[k]?.type === "select") ?? keys[0] ?? ""
+  const type = chart?.type ?? "column"
+  const selects = keys.filter((k) => fields[k]?.type === "select")
+  let x = chart?.x ?? selects[0] ?? keys[0] ?? ""
+  // A calendar has days along it.
+  if (type === "calendar" && fields[x]?.type !== "date")
+    x = keys.find((k) => fields[k]?.type === "date") ?? x
+  // A flow goes from one field to another.
+  const group = chart?.group || (type === "sankey" ? selects.find((k) => k !== x) : undefined)
   return {
-    type: chart?.type ?? "column",
+    type,
     x,
-    ...(chart?.group ? { group: chart.group } : {}),
+    ...(group ? { group } : {}),
+    ...(chart?.third ? { third: chart.third } : {}),
+    ...(chart?.target ? { target: chart.target } : {}),
     y: chart?.y ?? { op: "count" },
     // Several series are told apart by the legend.
     flags: chart?.flags ?? (chart?.group ? ["values", "legend"] : ["values"]),
@@ -238,6 +269,10 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   if (x) chart.x = x
   const cgroup = known(get("cgroup"), fields)
   if (cgroup) chart.group = cgroup
+  const third = known(get("cthird"), fields)
+  if (third) chart.third = third
+  const target = Number(get("ctarget"))
+  if (Number.isFinite(target) && target > 0) chart.target = target
   const y = parseAggregate(get("y"), fields)
   if (y) chart.y = y
   const flags = list(get("cflags")).filter((f): f is ChartFlag => CHART_FLAGS.some((c) => c === f))
@@ -297,6 +332,8 @@ export function serializeState(state: ViewState): URLSearchParams {
     set("chart", c.type)
     set("x", c.x)
     set("cgroup", c.group)
+    set("cthird", c.third)
+    if (c.target) p.set("ctarget", String(c.target))
     if (c.y) set("y", aggText(c.y))
     if (c.flags) p.set("cflags", c.flags.join(","))
     set("cstats", c.stats?.join(","))
@@ -335,6 +372,8 @@ export const STATE_KEYS = [
   "chart",
   "x",
   "cgroup",
+  "cthird",
+  "ctarget",
   "y",
   "cflags",
   "cstats",
