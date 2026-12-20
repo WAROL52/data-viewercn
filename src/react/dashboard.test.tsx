@@ -2,11 +2,14 @@ import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { useState } from "react"
-import { expect, test } from "vitest"
+import { beforeAll, expect, test } from "vitest"
 import { type DashboardDef, defaultDashboard } from "../model/dashboard.ts"
 import { field } from "../model/fields.ts"
+import { chartReady } from "../test/chart-ready.tsx"
 import { DashboardView } from "./dashboard.tsx"
 import { Harness } from "./harness.tsx"
+
+beforeAll(chartReady, 90_000)
 
 const fields = {
   title: field.text({ label: "Title" }),

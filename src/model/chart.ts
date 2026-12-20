@@ -30,7 +30,7 @@ export interface ChartSlice {
 }
 export interface ChartModel {
   config: ChartConfig
-  categories: { key: string; label: string }[]
+  categories: { key: string; label: string; color: string }[]
   series: ChartSeries[]
   /** Pie slices, with the smallest merged into "Other" when `maxSlices` is set. */
   slices: ChartSlice[]
@@ -52,14 +52,23 @@ export function chartOptions(type: ChartConfig["type"]): {
       group: false,
       sort: false,
       maxSlices: true,
-      flags: ["donut", "percentLabels", "legend", "legendValues", "dataTable"],
+      flags: ["donut", "centerTotal", "percentLabels", "legend", "legendValues", "dataTable"],
     }
-  const own: ChartFlag[] = isStacked(type) ? ["percent"] : type === "line" ? ["points"] : []
+  // Cells and tiles name themselves: no legend, no axis of values.
+  if (type === "heatmap" || type === "treemap")
+    return { group: true, sort: true, maxSlices: false, flags: ["values", "dataTable"] }
+  const own: ChartFlag[] = isStacked(type)
+    ? ["percent"]
+    : type === "line"
+      ? ["points"]
+      : type === "area"
+        ? ["stack"]
+        : []
   return {
     group: true,
     sort: true,
     maxSlices: false,
-    flags: ["values", ...own, "legend", "legendValues", "dataTable"],
+    flags: ["values", ...own, "average", "zoom", "legend", "legendValues", "dataTable"],
   }
 }
 
@@ -171,8 +180,9 @@ export function buildChartModel(items: Item[], fields: Fields, config: ChartConf
   }
   return {
     config,
-    categories: xs.map((key) => ({
+    categories: xs.map((key, i) => ({
       key,
+      color: colorOf(fields, config.x, key, i),
       label:
         key === ""
           ? ""

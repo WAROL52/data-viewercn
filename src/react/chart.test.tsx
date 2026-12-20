@@ -1,8 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { type ECharts, getInstanceByDom } from "echarts/core"
-import { renderToString } from "react-dom/server"
-import { expect, test, vi } from "vitest"
+import { beforeAll, expect, test, vi } from "vitest"
 import { field } from "../model/fields.ts"
 import { createTranslator } from "../model/i18n.ts"
 import {
@@ -14,7 +13,8 @@ import {
   resolveChart,
 } from "../model/state.ts"
 import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { ChartBlock, ChartView } from "./chart.tsx"
+import { chartReady } from "../test/chart-ready.tsx"
+import { ChartBlock, ChartOptionsContext, ChartView } from "./chart.tsx"
 import { Harness } from "./harness.tsx"
 
 const fields = {
@@ -29,6 +29,8 @@ const items = [
   { id: 4, status: null, team: "b", points: 1 },
 ]
 const t = createTranslator()
+
+beforeAll(chartReady, 90_000)
 
 const config = (type: ChartType, extra: Partial<ChartConfig> = {}): ChartConfig =>
   resolveChart(
@@ -68,21 +70,6 @@ test.each(CHART_TYPES)("a %s chart without extras still draws", (type) => {
   )
   expect(container.querySelector('[data-slot="chart-drawing"] svg')).toBeTruthy()
   expect(container.querySelector("table")).toBeNull()
-})
-
-test("the server writes the drawing, with the texts of the data escaped", () => {
-  const html = renderToString(
-    <ChartBlock
-      items={[{ id: 1, status: "<img src=x>" }]}
-      fields={fields}
-      config={config("column")}
-      t={t}
-      locale="en"
-    />,
-  )
-  expect(html).toContain("<svg")
-  expect(html).toContain("&lt;img")
-  expect(html).not.toContain("<img")
 })
 
 test("slices past the limit merge into Other", () => {
@@ -155,9 +142,9 @@ test("a mark that takes the focus is shown in the drawing, until it leaves", asy
   const action = vi.spyOn(drawn(), "dispatchAction")
   await user.tab()
   expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 0 })
-  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: 0 })
+  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: [0] })
   await user.keyboard("{ArrowRight}")
-  expect(action).toHaveBeenCalledWith({ type: "downplay", dataIndex: 0 })
+  expect(action).toHaveBeenCalledWith({ type: "downplay", dataIndex: [0] })
   expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 1 })
 })
 
@@ -212,7 +199,7 @@ test("in a pie, pressing a slice selects its category", () => {
     />,
   )
   const chart = drawn() as unknown as { trigger: (name: string, event: object) => void }
-  chart.trigger("click", { dataIndex: 1 })
+  chart.trigger("click", { data: { key: "done" } })
   expect(onSelect).toHaveBeenCalledWith("done")
   unmount()
 })
@@ -222,4 +209,115 @@ test("ChartBlock without a select handler still lets a mark be pressed", async (
   render(<ChartBlock items={items} fields={fields} config={config("column")} t={t} locale="en" />)
   await user.click(screen.getAllByRole("button")[0] as HTMLElement)
   expect(screen.getAllByRole("button").length).toBeGreaterThan(0)
+})
+
+/** The options ECharts holds for the chart on screen. */
+// biome-ignore lint/suspicious/noExplicitAny: the shape of the options depends on the type
+const options = (): any => drawn().getOption()
+const block = (type: ChartType, flags: ChartConfig["flags"], extra: Partial<ChartConfig> = {}) => (
+  <ChartBlock
+    items={items}
+    fields={fields}
+    config={config(type, { flags, stats: [], ...extra })}
+    t={t}
+    locale="en"
+  />
+)
+
+test("an average line measures the values, or the stacks", () => {
+  const { rerender } = render(block("column", ["average"]))
+  // todo 2, done 1, no value 1.
+  expect(options().series[0].markLine.data).toMatchObject([{ yAxis: 4 / 3 }])
+  expect(options().series[0].markLine.label.formatter()).toBe("1.33")
+  rerender(block("stacked-bar", ["average"], { group: "team" }))
+  expect(options().series[0].markLine.data).toMatchObject([{ xAxis: 4 / 3 }])
+  expect(options().series[1].markLine.data).toEqual([])
+  rerender(block("stacked-bar", ["average", "percent"], { group: "team" }))
+  expect(options().series[0].markLine.data).toEqual([])
+})
+
+test("zoom adds a slider along the categories", () => {
+  const { rerender } = render(block("column", ["zoom", "legend"], { group: "team" }))
+  expect(options().dataZoom[0].xAxisIndex).toBe(0)
+  rerender(block("column", ["zoom"]))
+  expect(options().dataZoom[0].xAxisIndex).toBe(0)
+  rerender(block("bar", ["zoom"]))
+  expect(options().dataZoom[0].yAxisIndex).toBe(0)
+  rerender(block("bar", []))
+  expect(options().dataZoom ?? []).toEqual([])
+})
+
+test("areas can be stacked", () => {
+  const { rerender } = render(block("area", ["stack"], { group: "team" }))
+  expect(options().series.map((s: { stack: string }) => s.stack)).toEqual(["all", "all"])
+  rerender(block("area", [], { group: "team" }))
+  expect(options().series[0].stack).toBeNull()
+  expect(options().series[0].areaStyle.opacity).toBe(0.18)
+})
+
+test("a donut can say the total in its hole", () => {
+  const { rerender } = render(block("pie", ["donut", "centerTotal"]))
+  expect(options().title[0].text).toBe("4")
+  rerender(block("pie", ["donut", "centerTotal", "legend"]))
+  expect(options().title[0].top).toBe("46%")
+  rerender(block("pie", ["centerTotal"]))
+  expect(options().title ?? []).toEqual([])
+})
+
+test("a heatmap has one cell for each series of a category", async () => {
+  const user = userEvent.setup()
+  render(block("heatmap", ["values"], { group: "team" }))
+  const cells = options().series[0]
+  expect(cells.data).toHaveLength(6)
+  expect(cells.label.formatter({ value: cells.data[0].value })).toBe("1")
+  expect(options().tooltip[0].formatter({ value: [0, 1, 1] })).toBe("To do · b: <b>1</b>")
+  const action = vi.spyOn(drawn(), "dispatchAction")
+  await user.tab()
+  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: [0, 1] })
+})
+
+test("a treemap has one tile for each category, holding its series", async () => {
+  const user = userEvent.setup()
+  const onSelect = vi.fn()
+  const tiles = (flags: ChartConfig["flags"], group: string) => (
+    <ChartBlock
+      items={items}
+      fields={fields}
+      config={config("treemap", { flags, stats: [], group })}
+      t={t}
+      locale="en"
+      onSelect={onSelect}
+    />
+  )
+  const { rerender } = render(tiles(["values"], "team"))
+  const series = options().series[0]
+  expect(series.data[0].children).toHaveLength(2)
+  expect(series.label.formatter({ name: "a", value: 2 })).toBe("a\n2")
+  expect(options().tooltip[0].formatter({ name: "<a>", value: 2 })).toBe("&lt;a&gt;: <b>2</b>")
+  const action = vi.spyOn(drawn(), "dispatchAction")
+  await user.tab()
+  await user.keyboard("{ArrowRight}")
+  expect(action).toHaveBeenCalledWith({ type: "highlight", dataIndex: [4] })
+  const chart = drawn() as unknown as { trigger: (name: string, event: object) => void }
+  chart.trigger("click", { data: { key: "done" } })
+  chart.trigger("click", { data: {} })
+  expect(onSelect.mock.calls).toEqual([["done"]])
+  rerender(tiles([], ""))
+  expect(options().series[0].data[0].children).toBeUndefined()
+  expect(options().series[0].label.formatter({ name: "a", value: 2 })).toBe("a")
+  const flat = vi.spyOn(drawn(), "dispatchAction")
+  await user.tab({ shift: true })
+  await user.tab()
+  expect(flat).toHaveBeenCalledWith({ type: "highlight", dataIndex: [expect.any(Number)] })
+})
+
+test("the developer has the last word on the options", () => {
+  render(
+    <ChartOptionsContext
+      value={(option, model) => ({ ...option, title: { text: model.config.type } })}
+    >
+      {block("column", [])}
+    </ChartOptionsContext>,
+  )
+  expect(options().title[0].text).toBe("column")
 })

@@ -7,7 +7,7 @@ test("each type has its own options", () => {
     group: true,
     sort: true,
     maxSlices: false,
-    flags: ["values", "legend", "legendValues", "dataTable"],
+    flags: ["values", "average", "zoom", "legend", "legendValues", "dataTable"],
   })
   expect(chartOptions("stacked-bar").flags).toContain("percent")
   expect(chartOptions("line").flags).toContain("points")
@@ -15,9 +15,14 @@ test("each type has its own options", () => {
     group: false,
     sort: false,
     maxSlices: true,
-    flags: ["donut", "percentLabels", "legend", "legendValues", "dataTable"],
+    flags: ["donut", "centerTotal", "percentLabels", "legend", "legendValues", "dataTable"],
   })
-  for (const type of CHART_TYPES) expect(chartOptions(type).flags).toContain("legend")
+  expect(chartOptions("area").flags).toContain("stack")
+  // Cells and tiles name themselves.
+  for (const type of CHART_TYPES)
+    expect(chartOptions(type).flags.includes("legend")).toBe(
+      type !== "heatmap" && type !== "treemap",
+    )
 })
 
 test("items without a value, and the rest merged, are drawn in grey", () => {

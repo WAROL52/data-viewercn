@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { expect, test } from "vitest"
+import { beforeAll, expect, test } from "vitest"
 import { field } from "../model/fields.ts"
 import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
+import { chartReady } from "../test/chart-ready.tsx"
 import { ChartView } from "./chart.tsx"
 import { Harness } from "./harness.tsx"
 
@@ -15,6 +16,8 @@ const items = [
   { id: 2, status: "done", team: "b" },
   { id: 3, status: null, team: "a" },
 ]
+
+beforeAll(chartReady, 90_000)
 
 function open(query: string) {
   const adapter = createMemoryUrlAdapter(`layout=chart&x=status&${query}`)

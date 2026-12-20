@@ -6,6 +6,7 @@ import {
   ArrowUpDownIcon,
   ChartColumnIcon,
   ChartPieIcon,
+  DownloadIcon,
   EyeIcon,
   GroupIcon,
   HashIcon,
@@ -21,6 +22,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -74,7 +76,13 @@ function Checks<T extends string>(props: {
 
 const SLICES = [3, 4, 5, 6, 8]
 
-export function ChartMenu({ config }: { config: ChartConfig }): ReactNode {
+export function ChartMenu({
+  config,
+  onExport,
+}: {
+  config: ChartConfig
+  onExport: (format: "svg" | "png") => void
+}): ReactNode {
   const { fields, api, t } = useViewer()
   const set = (patch: Partial<ChartConfig>) => void api.setChart(patch)
   const options = chartOptions(config.type)
@@ -192,6 +200,15 @@ export function ChartMenu({ config }: { config: ChartConfig }): ReactNode {
             nameOf={(stat) => t(`chart.stat.${stat}`)}
             onChange={(stats) => set({ stats })}
           />
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          {(["svg", "png"] as const).map((format) => (
+            <DropdownMenuItem key={format} onSelect={() => onExport(format)}>
+              <DownloadIcon aria-hidden="true" />
+              {t(`chart.export.${format}`)}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

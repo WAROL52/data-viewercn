@@ -356,6 +356,16 @@
           "target": "~/data-viewercn/react/chart-echarts.tsx"
         },
         {
+          "path": "src/react/chart-engine.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-engine.ts"
+        },
+        {
+          "path": "src/react/chart-export.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-export.ts"
+        },
+        {
           "path": "src/react/chart-option.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/chart-option.ts"

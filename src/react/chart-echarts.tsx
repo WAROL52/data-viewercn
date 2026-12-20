@@ -5,27 +5,25 @@
  * the names and the agent interface; focusing one shows it in the drawing.
  */
 import { createParts } from "@ui-sdk/react/primitive"
-import { BarChart, LineChart, PieChart } from "echarts/charts"
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components"
-import { type ECharts, init, use } from "echarts/core"
-import { LabelLayout } from "echarts/features"
-import { SVGRenderer } from "echarts/renderers"
+import type { ECharts, EChartsCoreOption } from "echarts/core"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { chart } from "../core/chart/chart.ts"
 import type { ChartModel } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
-import { chartHeight, chartOption, markKeys, nameOf } from "./chart-option.ts"
+import { chartHeight, chartOption, dataIndices, markKeys, nameOf } from "./chart-option.ts"
 
-use([
-  BarChart,
-  LineChart,
-  PieChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  LabelLayout,
-  SVGRenderer,
-])
+/**
+ * ECharts is loaded apart, so that the other layouts don't carry it. Not with `lazy`: a suspended
+ * chart would take its marks away until it came.
+ */
+type Engine = typeof import("./chart-engine.ts")
+let loaded: Engine | undefined
+const load = async (): Promise<Engine> => {
+  loaded = await import("./chart-engine.ts")
+  return loaded
+}
+// The server draws while it renders: it has the library before the first page asks.
+if (typeof window === "undefined") void load()
 
 const parts = createParts(chart, { root: "div", mark: "span" })
 
@@ -69,24 +67,27 @@ function descriptionsOf(model: ChartModel, t: Translator, locale: string): Recor
   )
 }
 
-/** The drawing as markup, for the server and the first paint. */
-function still(option: object, height: number): string {
-  const drawing = init(null, null, { renderer: "svg", ssr: true, width: WIDTH, height })
-  drawing.setOption({ ...option, animation: false })
-  const svg = drawing.renderToSVGString()
-  drawing.dispose()
-  return svg
-}
-
 export interface ChartGraphicProps {
   model: ChartModel
   t: Translator
   locale: string
   onSelect: (key: string) => void
+  /** The developer's last word on the options. */
+  customize: (option: EChartsCoreOption, model: ChartModel) => EChartsCoreOption
 }
 
-export function ChartGraphic({ model, t, locale, onSelect }: ChartGraphicProps): ReactNode {
+export function ChartGraphic({
+  model,
+  t,
+  locale,
+  onSelect,
+  customize,
+}: ChartGraphicProps): ReactNode {
   const [width, measure] = useWidth()
+  const [engine, setEngine] = useState(() => loaded)
+  useEffect(() => {
+    if (!engine) void load().then(setEngine)
+  }, [engine])
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [drawing, setDrawing] = useState<ECharts>()
   const height = chartHeight(model)
@@ -95,36 +96,50 @@ export function ChartGraphic({ model, t, locale, onSelect }: ChartGraphicProps):
   const { type } = model.config
 
   useEffect(() => {
-    if (!host) return
-    const made = init(host, null, { renderer: "svg", width: WIDTH, height: 1 })
+    if (!host || !engine) return
+    const made = engine.init(host, null, { renderer: "svg", width: WIDTH, height: 1 })
     setDrawing(made)
     return () => made.dispose()
-  }, [host])
+  }, [host, engine])
 
   useEffect(() => {
     if (!drawing) return
     // Movement is for those who haven't asked for less.
     const animate = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false
     drawing.resize({ width, height })
-    drawing.setOption(
-      chartOption({
-        model,
-        t,
-        locale,
-        width,
-        animate,
-        font: getComputedStyle(drawing.getDom()).fontFamily,
-      }),
-      { notMerge: true },
-    )
+    const option = chartOption({
+      model,
+      t,
+      locale,
+      width,
+      animate,
+      font: getComputedStyle(drawing.getDom()).fontFamily,
+    })
+    // Merged rather than started again, so that a change moves from one drawing to the next.
+    drawing.setOption(customize(option, model), {
+      replaceMerge: [
+        "series",
+        "xAxis",
+        "yAxis",
+        "grid",
+        "legend",
+        "title",
+        "dataZoom",
+        "visualMap",
+      ],
+    })
     // What was pointed at before the change would otherwise stay enlarged.
     drawing.dispatchAction({ type: "downplay" })
-  }, [drawing, model, t, locale, width, height])
+  }, [drawing, model, t, locale, width, height, customize])
 
   useEffect(() => {
     if (!drawing) return
-    if (type === "pie") {
-      drawing.on("click", (e) => onSelect(markKeys(model)[e.dataIndex as number] as string))
+    // Slices and tiles carry their category.
+    if (type === "pie" || type === "treemap") {
+      drawing.on("click", (e) => {
+        const { key } = e.data as { key?: string }
+        if (key !== undefined) onSelect(key)
+      })
       return () => {
         drawing.off("click")
       }
@@ -143,12 +158,13 @@ export function ChartGraphic({ model, t, locale, onSelect }: ChartGraphicProps):
     }
   }, [drawing, model, type, onSelect])
 
-  const show = (dataIndex: number) => {
+  const show = (mark: number) => {
+    const dataIndex = dataIndices(model, mark)
     drawing?.dispatchAction({ type: "highlight", dataIndex })
-    drawing?.dispatchAction({ type: "showTip", seriesIndex: 0, dataIndex })
+    drawing?.dispatchAction({ type: "showTip", seriesIndex: 0, dataIndex: dataIndex[0] })
   }
-  const hide = (dataIndex: number) => {
-    drawing?.dispatchAction({ type: "downplay", dataIndex })
+  const hide = (mark: number) => {
+    drawing?.dispatchAction({ type: "downplay", dataIndex: dataIndices(model, mark) })
     drawing?.dispatchAction({ type: "hideTip" })
   }
 
@@ -166,17 +182,25 @@ export function ChartGraphic({ model, t, locale, onSelect }: ChartGraphicProps):
             suppressHydrationWarning
             // biome-ignore lint/security/noDangerouslySetInnerHtml: markup ECharts wrote, its texts escaped
             dangerouslySetInnerHTML={{
-              __html: still(
-                chartOption({
-                  model,
-                  t,
-                  locale,
-                  width: WIDTH,
-                  animate: false,
-                  font: "sans-serif",
-                }),
-                height,
-              ),
+              // Written by the server only: on the client, hydration keeps what it wrote.
+              __html:
+                typeof window === "undefined" && engine
+                  ? engine.still(
+                      customize(
+                        chartOption({
+                          model,
+                          t,
+                          locale,
+                          width: WIDTH,
+                          animate: false,
+                          font: "sans-serif",
+                        }),
+                        model,
+                      ),
+                      WIDTH,
+                      height,
+                    )
+                  : "",
             }}
           />
         )}

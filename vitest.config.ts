@@ -14,6 +14,8 @@ export default defineConfig({
           include: ["src/{core,react}/**/*.test.{ts,tsx}"],
           environment: "jsdom",
           setupFiles: ["src/test/setup.ts"],
+          // Tests that open several menus pass the default 5 s when the machine is busy.
+          testTimeout: 20_000,
         },
       },
     ],

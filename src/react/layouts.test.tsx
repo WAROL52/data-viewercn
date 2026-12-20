@@ -1,11 +1,14 @@
 import { act, render, screen } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/react/agent"
-import { expect, test } from "vitest"
+import { beforeAll, expect, test } from "vitest"
 import { defaultDashboard } from "../model/dashboard.ts"
 import { field } from "../model/fields.ts"
 import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
+import { chartReady } from "../test/chart-ready.tsx"
 import { Harness } from "./harness.tsx"
 import { Layouts } from "./layouts.tsx"
+
+beforeAll(chartReady, 90_000)
 
 const fields = {
   title: field.text({ label: "Title" }),

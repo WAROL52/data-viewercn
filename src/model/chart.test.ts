@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { buildChartModel, CHART_COLORS, isStacked, OTHER_KEY } from "./chart.ts"
+import { buildChartModel, CHART_COLORS, isStacked, NEUTRAL, OTHER_KEY } from "./chart.ts"
 import { field } from "./fields.ts"
 import type { ChartConfig } from "./state.ts"
 
@@ -28,9 +28,9 @@ const base: ChartConfig = {
 test("a simple count by category", () => {
   const m = buildChartModel(items, fields, base)
   assert.deepEqual(m.categories, [
-    { key: "todo", label: "To do" },
-    { key: "done", label: "done" },
-    { key: "", label: "" },
+    { key: "todo", label: "To do", color: "red" },
+    { key: "done", label: "done", color: CHART_COLORS[1] },
+    { key: "", label: "", color: NEUTRAL },
   ])
   assert.equal(m.series.length, 1)
   assert.deepEqual(m.series[0]?.values, [2, 1, 1])

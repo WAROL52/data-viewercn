@@ -21,12 +21,27 @@ export const nameOf = (t: Translator, label: string, key: string): string =>
 export const markKeys = (model: ChartModel): string[] =>
   (model.config.type === "pie" ? model.slices : model.categories).map((m) => m.key)
 
+/** Where the drawing keeps what a mark stands for: the indices of its data. */
+export function dataIndices(model: ChartModel, mark: number): number[] {
+  const series = model.series.length
+  // A heatmap has one cell for each series of a category.
+  if (model.config.type === "heatmap")
+    return Array.from({ length: series }, (_, i) => mark * series + i)
+  // A treemap numbers its tree from the root, each tile before the tiles inside it.
+  if (model.config.type === "treemap") return [1 + mark * (model.config.group ? series + 1 : 1)]
+  return [mark]
+}
+
+const escaped = (text: string): string =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+
 const lies = (type: ChartModel["config"]["type"]): boolean =>
   type === "bar" || type === "stacked-bar"
 
 /** Lying bars need room for each category, more when several bars share it. */
 export function chartHeight(model: ChartModel): number {
   const { type } = model.config
+  if (type === "heatmap") return Math.max(HEIGHT, model.series.length * 36 + 60)
   if (!lies(type)) return HEIGHT
   const each = Math.max(28, isStacked(type) ? 0 : model.series.length * 16)
   return Math.max(HEIGHT, model.categories.length * each)
@@ -64,6 +79,9 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
   })
   const listed = flags.includes("legend")
 
+  if (type === "heatmap") return heatmap(model, t, fmt, { ...common, tooltip }, values)
+  if (type === "treemap") return treemap(model, t, fmt, { ...common, tooltip }, values)
+
   if (type === "pie") {
     const names = model.slices.map((s) => nameOf(t, s.label, s.key))
     const percent = (i: number): string => `${fmt(model.slices[i]?.percent)}%`
@@ -77,8 +95,22 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
       ...(listed
         ? { legend: legend(new Map(model.slices.map((s, i) => [names[i] as string, s.value]))) }
         : {}),
+      // The hole of a donut has room for the total.
+      ...(flags.includes("donut") && flags.includes("centerTotal")
+        ? {
+            title: {
+              text: fmt(model.total),
+              left: "center",
+              top: listed ? "46%" : "50%",
+              textVerticalAlign: "middle",
+              textStyle: { color: TEXT, fontSize: 22 },
+            },
+          }
+        : {}),
       series: [
         {
+          id: "series:",
+          universalTransition: true,
           type: "pie",
           radius: [flags.includes("donut") ? "35%" : 0, "70%"],
           center: ["50%", listed ? "46%" : "50%"],
@@ -92,6 +124,7 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
           labelLine: { show: flags.includes("percentLabels") },
           data: model.slices.map((s, i) => ({
             name: names[i],
+            key: s.key,
             value: s.value,
             itemStyle: { color: s.color },
             emphasis: { itemStyle: { color: s.color } },
@@ -102,7 +135,8 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
   }
 
   const horizontal = lies(type)
-  const stacked = isStacked(type)
+  const stacked = isStacked(type) || (type === "area" && flags.includes("stack"))
+  const zoom = flags.includes("zoom")
   const lines = type === "line" || type === "area"
   const names = model.categories.map((c) => nameOf(t, c.label, c.key))
   // Standing labels that would touch are thinned out, and each is cut to its room.
@@ -117,7 +151,8 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
     axisLabel: {
       color: MUTED,
       overflow: "truncate",
-      interval: horizontal ? 0 : every - 1,
+      // Zoomed in, there is room for more names than the whole chart has.
+      interval: horizontal ? 0 : zoom ? "auto" : every - 1,
       width: horizontal ? Math.min(160, width / 3) : band * every - 4,
     },
   }
@@ -136,6 +171,18 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
   const totals = model.categories.map((_, i) =>
     Number(model.series.reduce((a, s) => a + (s.values[i] as number), 0).toFixed(2)),
   )
+  const normalized = stacked && flags.includes("percent")
+  // Of the stacks when series pile up, else of every value. A normalized stack is always 100.
+  const measured = stacked ? totals : model.series.flatMap((s) => s.values)
+  const average = measured.reduce((a, b) => a + b, 0) / Math.max(1, measured.length)
+  const averaged = flags.includes("average") && !normalized
+  const markLine = (i: number) => ({
+    silent: true,
+    symbol: "none",
+    lineStyle: { color: TEXT, type: "dashed" },
+    label: { color: TEXT, position: "insideEndTop", formatter: () => fmt(average) },
+    data: averaged && i === 0 ? [horizontal ? { xAxis: average } : { yAxis: average }] : [],
+  })
   const end = horizontal ? [0, ROUND, ROUND, 0] : [ROUND, ROUND, 0, 0]
   const label = {
     show: values,
@@ -154,11 +201,23 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
     ...(keyed
       ? { legend: legend(new Map(seriesNames.map((name, i) => [name, sums[i] as number]))) }
       : {}),
+    ...(zoom
+      ? {
+          dataZoom: [
+            {
+              type: "slider",
+              ...(horizontal
+                ? { yAxisIndex: 0, width: 16, right: 8 }
+                : { xAxisIndex: 0, height: 16, bottom: keyed ? 28 : 4 }),
+            },
+          ],
+        }
+      : {}),
     grid: {
       left: 8,
-      right: 32,
+      right: zoom && horizontal ? 64 : 32,
       top: 24,
-      bottom: keyed ? 32 : 8,
+      bottom: (keyed ? 32 : 8) + (zoom && !horizontal ? 28 : 0),
       outerBoundsMode: "same",
       outerBoundsContain: "axisLabel",
     },
@@ -166,7 +225,16 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
     yAxis: horizontal ? category : value,
     series: model.series.map((s, i) => {
       const colored = { itemStyle: { color: s.color }, emphasis: { itemStyle: { color: s.color } } }
-      const shared = { name: seriesNames[i], data: s.values, ...colored }
+      // Everything a change may turn off is said, as a redraw merges into what is there.
+      const shared = {
+        id: `series:${s.key}`,
+        universalTransition: true,
+        name: seriesNames[i],
+        data: s.values,
+        stack: stacked ? "all" : null,
+        markLine: markLine(i),
+        ...colored,
+      }
       if (lines)
         return {
           ...shared,
@@ -175,7 +243,7 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
           symbolSize: 8,
           showSymbol: flags.includes("points"),
           lineStyle: { color: s.color, width: 2 },
-          ...(type === "area" ? { areaStyle: { color: s.color, opacity: 0.18 } } : {}),
+          areaStyle: type === "area" ? { color: s.color, opacity: stacked ? 0.5 : 0.18 } : null,
           label: { ...label, position: "top" },
         }
       const top = i === model.series.length - 1
@@ -183,7 +251,6 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
         ...shared,
         type: "bar",
         barMaxWidth: BAR,
-        ...(stacked ? { stack: "all" } : {}),
         itemStyle: {
           color: s.color,
           // The background parts the segments of a stack.
@@ -201,5 +268,132 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
           : label,
       }
     }),
+  }
+}
+
+type Common = Record<string, unknown> & { tooltip: Record<string, unknown> }
+type Format = (value: unknown) => string
+
+/** The two ends of the colours of a heatmap, and the value from which its text turns light. */
+const COLD = "#cde2fb"
+const HOT = "#104281"
+const DARK_FROM = 0.55
+
+/** Categories across, series down, each cell as dark as its value is high. */
+function heatmap(
+  model: ChartModel,
+  t: Translator,
+  fmt: Format,
+  common: Common,
+  values: boolean,
+): EChartsCoreOption {
+  const across = model.categories.map((c) => nameOf(t, c.label, c.key))
+  const down = model.series.map((s) => nameOf(t, s.label, s.key))
+  const max = Math.max(1, ...model.series.flatMap((s) => s.values))
+  const axis = (data: string[]) => ({
+    type: "category",
+    data,
+    axisTick: { show: false },
+    axisLine: { show: false },
+    axisLabel: { color: MUTED },
+  })
+  return {
+    ...common,
+    tooltip: {
+      ...common.tooltip,
+      trigger: "item",
+      formatter: (p: { value: [number, number, number] }) => {
+        const [x, y, value] = p.value
+        return `${escaped(across[x] as string)} · ${escaped(down[y] as string)}: <b>${fmt(value)}</b>`
+      },
+    },
+    grid: {
+      left: 8,
+      right: 8,
+      top: 8,
+      bottom: 8,
+      outerBoundsMode: "same",
+      outerBoundsContain: "axisLabel",
+    },
+    xAxis: axis(across),
+    yAxis: { ...axis(down), inverse: true },
+    visualMap: { show: false, min: 0, max, inRange: { color: [COLD, HOT] } },
+    series: [
+      {
+        id: "cells",
+        type: "heatmap",
+        itemStyle: { borderColor: SURFACE, borderWidth: 2 },
+        label: { show: values, formatter: (p: { value: number[] }) => fmt(p.value[2]) },
+        data: model.categories.flatMap((_, x) =>
+          model.series.map((s, y) => {
+            const value = s.values[x] as number
+            return {
+              value: [x, y, value],
+              label: { color: value / max > DARK_FROM ? "#ffffff" : "#0b0b0b" },
+            }
+          }),
+        ),
+      },
+    ],
+  }
+}
+
+/** A tile for each category, as large as its value, holding a tile for each series. */
+function treemap(
+  model: ChartModel,
+  t: Translator,
+  fmt: Format,
+  common: Common,
+  values: boolean,
+): EChartsCoreOption {
+  const grouped = Boolean(model.config.group)
+  const text = (p: { name: string; value: number }) =>
+    values ? `${p.name}\n${fmt(p.value)}` : p.name
+  return {
+    ...common,
+    tooltip: {
+      ...common.tooltip,
+      trigger: "item",
+      formatter: (p: { name: string; value: number }) =>
+        `${escaped(p.name)}: <b>${fmt(p.value)}</b>`,
+    },
+    series: [
+      {
+        id: "tiles",
+        type: "treemap",
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+        roam: false,
+        nodeClick: false,
+        breadcrumb: { show: false },
+        itemStyle: { borderColor: SURFACE, borderWidth: 1, gapWidth: 2 },
+        // White with a dark edge reads on every colour of the palette.
+        label: {
+          color: "#ffffff",
+          textBorderColor: "rgba(0, 0, 0, 0.6)",
+          textBorderWidth: 3,
+          formatter: text,
+        },
+        upperLabel: { show: grouped, height: 20, color: TEXT },
+        data: model.categories.map((c, x) => ({
+          name: nameOf(t, c.label, c.key),
+          key: c.key,
+          value: model.series.reduce((a, s) => a + (s.values[x] as number), 0),
+          itemStyle: { color: c.color },
+          ...(grouped
+            ? {
+                children: model.series.map((s) => ({
+                  name: nameOf(t, s.label, s.key),
+                  key: c.key,
+                  value: s.values[x] as number,
+                  itemStyle: { color: s.color },
+                })),
+              }
+            : {}),
+        })),
+      },
+    ],
   }
 }

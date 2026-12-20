@@ -18,6 +18,8 @@ export const CHART_TYPES = [
   "line",
   "area",
   "pie",
+  "heatmap",
+  "treemap",
 ] as const
 export type ChartType = (typeof CHART_TYPES)[number]
 export const CHART_FLAGS = [
@@ -29,6 +31,10 @@ export const CHART_FLAGS = [
   "donut",
   "percentLabels",
   "dataTable",
+  "average",
+  "zoom",
+  "stack",
+  "centerTotal",
 ] as const
 export type ChartFlag = (typeof CHART_FLAGS)[number]
 export const CHART_STATS = [

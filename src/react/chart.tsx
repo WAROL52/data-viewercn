@@ -1,14 +1,16 @@
 "use client"
 
 /** Chart layout (Q5, Q22, ADR 0010): the chart model, its statistics, drawing and data table. */
+import type { EChartsCoreOption } from "echarts/core"
 import { XIcon } from "lucide-react"
-import { type ReactNode, useCallback, useMemo, useRef } from "react"
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
-import { buildChartModel, chartOptions, OTHER_KEY } from "../model/chart.ts"
+import { buildChartModel, type ChartModel, chartOptions, OTHER_KEY } from "../model/chart.ts"
 import { type Fields, fieldLabel, type Item, optionLabel } from "../model/fields.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { type ChartConfig, resolveChart } from "../model/state.ts"
 import { ChartGraphic } from "./chart-echarts.tsx"
+import { exportChart } from "./chart-export.ts"
 import { ChartMenu } from "./chart-menu.tsx"
 import { nameOf } from "./chart-option.ts"
 import { useViewer } from "./viewer.tsx"
@@ -18,6 +20,12 @@ const statText = (id: string, v: number, locale: string): string =>
 
 /** A stable handler for charts that select nothing. */
 const ignore = (): void => {}
+
+/** Changes what ECharts is given: all of its options are open to the developer. */
+export type ChartCustomize = (option: EChartsCoreOption, model: ChartModel) => EChartsCoreOption
+
+/** Provide a function here to have the last word on every chart below (ADR 0010). */
+export const ChartOptionsContext = createContext<ChartCustomize>((option) => option)
 
 /** The graphic with its statistics, legend and data table, for one set of items. */
 export function ChartBlock(props: {
@@ -37,6 +45,7 @@ export function ChartBlock(props: {
       : { ...built, series: built.series.map((s) => ({ ...s, label: t(`agg.${config.y.op}`) })) }
   }, [items, fields, config, t])
   const flags = config.flags
+  const customize = useContext(ChartOptionsContext)
   if (items.length === 0) return <p className="dv-empty">{t("chart.empty")}</p>
   return (
     <figure className="dv-chart">
@@ -50,7 +59,13 @@ export function ChartBlock(props: {
           ))}
         </dl>
       ) : null}
-      <ChartGraphic model={model} t={t} locale={locale} onSelect={props.onSelect ?? ignore} />
+      <ChartGraphic
+        model={model}
+        t={t}
+        locale={locale}
+        onSelect={props.onSelect ?? ignore}
+        customize={customize}
+      />
       {flags.includes("dataTable") ? (
         <table className="dv-data">
           <thead>
@@ -153,7 +168,16 @@ export function ChartView(): ReactNode {
             <XIcon aria-hidden="true" />
           </Button>
         ) : null}
-        <ChartMenu config={config} />
+        <ChartMenu
+          config={config}
+          onExport={(format) => {
+            // Nothing is drawn when there is nothing to chart.
+            const svg = (plot.current as HTMLDivElement).querySelector<SVGSVGElement>(
+              '[data-slot="chart-drawing"] svg',
+            )
+            if (svg) exportChart(svg, format)
+          }}
+        />
       </div>
       <ChartBlock
         items={result.items}

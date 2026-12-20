@@ -20,3 +20,9 @@ L'item `data-viewercn-chart` dessine avec Apache ECharts (Apache-2.0), rendu SVG
 - Les pages avec un chart ou un dashboard chargent environ 210 Ko compressés de plus ; Table, Board et Roadmap ne changent pas.
 - La légende est celle d'ECharts : un clic masque une série.
 - Le dessin serveur est fait à 640 px, puis redimensionné à la largeur réelle.
+
+## Complément (2026-12-20)
+
+- ECharts (`chart-engine.ts`) est chargé par un `import()` : les autres layouts ne le portent plus. Pas de `React.lazy` : un composant suspendu retirait les repères et le dessin du serveur le temps du chargement. Le serveur écrit toujours le dessin SVG ; le navigateur le garde à l'hydratation et ne le recalcule pas.
+- Les options sont fusionnées (`replaceMerge`) pour animer les changements, avec `UniversalTransition`.
+- Point d'extension : `ChartOptionsContext` reçoit `(option, model) => option`. C'est la voie pour tout réglage d'ECharts que le menu ne propose pas, sans ajouter de clé d'URL. Ces options suivent les versions d'ECharts, pas la nôtre.
