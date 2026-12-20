@@ -1,0 +1,68 @@
+<!--
+Adaptateur de requêtes Prisma : diagramme d'architecture et de flux.
+Reflète : Q1 source + traducteur, Q2 schéma zod, Q3 page + résumé, Q4 Prisma 7, Q5 recherche au plus près,
+Q6 jeton opaque, Q7 portée obligatoire, Q8 hook sur TanStack Query, Q9 relations, Q10 comptes sans SQL brut,
+Q11 deux items + page /prisma, Q12 lecture seule, Q13 table d'abord. Aucune zone supposée.
+-->
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Adaptateur Prisma</title><style>
+:root{--bg:#fff;--fg:#1f2328;--mut:#59636e;--line:#d1d9e0;--box:#f6f8fa;--a:#0969da;--g:#1a7f37;--o:#9a6700}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9198a1;--line:#3d444d;--box:#151b23;--a:#4493f8;--g:#3fb950;--o:#d29922}}
+body{margin:0;padding:20px;background:var(--bg);color:var(--fg);font:13px/1.45 system-ui,sans-serif}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:14px;margin:24px 0 8px}p{margin:0;color:var(--mut)}
+code{font:12px ui-monospace,monospace}
+.flow{display:grid;grid-template-columns:1fr 150px 1.25fr 130px .8fr;gap:8px;align-items:stretch;margin-top:14px}
+.zone{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.zone>b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.n{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.n strong{display:block}.n span{color:var(--mut)}
+.new{border-color:var(--a);border-width:2px}
+.dev{border-style:dashed}
+.edge{display:flex;flex-direction:column;justify-content:center;gap:22px;text-align:center}
+.edge div{border-bottom:2px solid var(--a);position:relative;padding-bottom:4px}
+.edge div::after{content:"";position:absolute;right:-1px;bottom:-6px;border-left:8px solid var(--a);border-block:5px solid transparent}
+.edge .back{border-color:var(--g)}
+.edge .back::after{left:-1px;right:auto;border-left:0;border-right:8px solid var(--g)}
+ol{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;list-style:none;margin:0;padding:0;counter-reset:s}
+li{counter-increment:s}li strong::before{content:counter(s) ". "}
+.legend{display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;color:var(--mut)}
+.k{display:inline-block;width:14px;height:10px;border:2px solid var(--a);margin-right:6px}.k.d{border:1px dashed var(--mut)}
+@media(max-width:900px){.flow,ol{grid-template-columns:1fr}.edge{padding:8px 0}}
+</style></head><body>
+<h1>Une vue, filtrée et paginée par le serveur</h1>
+<p>Le navigateur décrit ce qu'il veut voir ; le serveur répond avec une page et les chiffres de l'ensemble.</p>
+<div class="flow">
+ <section class="zone"><b>Navigateur</b>
+  <div class="n"><strong>DataViewer et table</strong><span>État de la vue dans l'URL, scroll infini.</span></div>
+  <div class="n new"><strong><code>useServerView(load)</code></strong><span>Item <code>data-viewercn-query</code>, sur TanStack Query : chargement, erreur, annulation, <code>loadMore</code>, rafraîchissement.</span></div>
+ </section>
+ <div class="edge">
+  <div><b>Requête de vue</b><br><code>q</code>, tri, groupe, slice, agrégat, jeton <code>next</code></div>
+  <div class="back"><b>Page + résumé</b><br>éléments, <code>next</code>, total, comptes, agrégats</div>
+ </div>
+ <section class="zone"><b>Serveur</b>
+  <div class="n dev"><strong>Ta route</strong><span>Authentifie et passe le contexte.</span></div>
+  <div class="n new"><strong><code>createPrismaSource</code></strong><span>Item <code>data-viewercn-prisma</code>. Exige le schéma zod (champs exposés) et <code>scope(context)</code>, ajouté en ET partout.</span></div>
+  <div class="n new"><strong>Traducteur, utilisable seul</strong><span>Filtre et recherche (début de mot, au plus près) en <code>where</code>, tri en <code>orderBy</code> avec <code>id</code> en dernier.</span></div>
+  <div class="n new"><strong>Résumé</strong><span><code>groupBy</code>, sinon un comptage par valeur ; dates lues puis regroupées. Pas de SQL brut.</span></div>
+ </section>
+ <div class="edge">
+  <div><code>findMany</code><br><code>count</code><br><code>groupBy</code></div>
+  <div class="back">lignes et comptes</div>
+ </div>
+ <section class="zone"><b>Données</b>
+  <div class="n"><strong>Prisma 7</strong><span>Relations vers un seul : tout. Vers plusieurs : filtre, recherche et affichage, sans tri.</span></div>
+  <div class="n"><strong>SQLite</strong><span>Exemple sur la page <code>/prisma</code> du playground.</span></div>
+ </section>
+</div>
+<h2>Les modifications restent à ton code (v1 en lecture seule)</h2>
+<div class="n dev"><code>onItemChange(item, patch)</code> → ta route de mise à jour → le hook rafraîchit la vue.</div>
+<h2>Ordre de livraison</h2>
+<ol>
+ <li class="n new"><strong>Table de bout en bout</strong><span>Filtre, recherche, tri, scroll, comptes, portée, page <code>/prisma</code>.</span></li>
+ <li class="n"><strong>Board</strong><span>Une suite par colonne.</span></li>
+ <li class="n"><strong>Graphiques</strong><span>Séries calculées par le serveur.</span></li>
+ <li class="n"><strong>Roadmap et dashboard</strong><span>Ensuite.</span></li>
+</ol>
+<div class="legend"><span><i class="k"></i>à construire</span><span><i class="k d"></i>écrit par toi</span><span style="color:var(--a)">→ demande</span><span style="color:var(--g)">← réponse</span></div>
+</body></html>
