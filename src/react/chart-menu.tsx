@@ -4,12 +4,15 @@
 
 import {
   ArrowUpDownIcon,
+  CalendarCheckIcon,
+  CalendarRangeIcon,
   ChartColumnIcon,
   ChartPieIcon,
   DownloadIcon,
   EyeIcon,
   GroupIcon,
   HashIcon,
+  HistoryIcon,
   ListTreeIcon,
   MoveHorizontalIcon,
   MoveVerticalIcon,
@@ -32,7 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { chartOptions, chartVariants, variantOf } from "../model/chart.ts"
 import { fieldLabel, titleField } from "../model/fields.ts"
-import { CHART_STATS, CHART_TYPES, type ChartConfig } from "../model/state.ts"
+import { CHART_PERIODS, CHART_STATS, CHART_TYPES, type ChartConfig, ZOOMS } from "../model/state.ts"
 import { Choose, Row } from "./menu-row.tsx"
 import { useViewer } from "./viewer.tsx"
 
@@ -94,7 +97,14 @@ export function ChartMenu({
     .filter(([key]) => key !== titleField(fields))
     .map(([value, def]) => ({ value, label: fieldLabel(value, def) }))
   const dates = byValue.filter((c) => fields[c.value]?.type === "date")
-  const along = config.type === "calendar" ? dates : byValue
+  const burning = config.type === "burnup"
+  const along = config.type === "calendar" || burning ? dates : byValue
+  // Only dates are gathered by a unit; a calendar has its days.
+  const bucketed =
+    config.type !== "calendar" &&
+    [config.x, options.group ? config.group : undefined].some(
+      (key) => key !== undefined && fields[key]?.type === "date",
+    )
   // A gauge of everything has no axis.
   const axis = config.type !== "gauge" || config.flags.includes("byCategory")
   const none = { value: "", label: t("chart.noGroup") }
@@ -114,31 +124,70 @@ export function ChartMenu({
             name="layout"
             label={t("chart.type")}
             value={config.type}
-            // A calendar needs dates.
-            choices={CHART_TYPES.filter((type) => type !== "calendar" || dates.length > 0).map(
-              (value) => ({ value, label: t(`chart.type.${value}`) }),
-            )}
+            // A calendar and a burn-up need dates.
+            choices={CHART_TYPES.filter(
+              (type) => (type !== "calendar" && type !== "burnup") || dates.length > 0,
+            ).map((value) => ({ value, label: t(`chart.type.${value}`) }))}
             onChange={(type) => set({ type: type as ChartConfig["type"] })}
           />
-          <Choose
-            icon={SparklesIcon}
-            name="variant"
-            label={t("chart.variant")}
-            value={variantOf(config)}
-            choices={chartVariants(config).map((value) => ({
-              value,
-              label: t(`chart.variant.${value}`),
-            }))}
-            onChange={(variant) => set({ variant: variant as ChartConfig["variant"] })}
-          />
+          {chartVariants(config).length > 1 ? (
+            <Choose
+              icon={SparklesIcon}
+              name="variant"
+              label={t("chart.variant")}
+              value={variantOf(config)}
+              choices={chartVariants(config).map((value) => ({
+                value,
+                label: t(`chart.variant.${value}`),
+              }))}
+              onChange={(variant) => set({ variant: variant as ChartConfig["variant"] })}
+            />
+          ) : null}
           {axis ? (
             <Choose
               icon={MoveHorizontalIcon}
               name="x"
-              label={t("chart.x")}
+              label={t(burning ? "chart.start" : "chart.x")}
               value={config.x}
               choices={along}
               onChange={(x) => set({ x })}
+            />
+          ) : null}
+          {burning ? (
+            <>
+              <Choose
+                icon={CalendarCheckIcon}
+                name="done"
+                label={t("chart.done")}
+                value={config.done as string}
+                choices={[none, ...dates]}
+                onChange={(done) => set({ done })}
+              />
+              <Choose
+                icon={HistoryIcon}
+                name="period"
+                label={t("chart.period")}
+                value={config.period ?? "max"}
+                choices={CHART_PERIODS.map((value) => ({
+                  value,
+                  label: t(`chart.period.${value}`),
+                }))}
+                onChange={(period) => set({ period: period as ChartConfig["period"] })}
+              />
+            </>
+          ) : null}
+          {bucketed ? (
+            <Choose
+              icon={CalendarRangeIcon}
+              name="bucket"
+              label={t("chart.bucket")}
+              // A burn-up picks its own unit after its span.
+              value={config.bucket ?? (burning ? "" : "month")}
+              choices={[
+                ...(burning ? [{ value: "", label: t("chart.auto") }] : []),
+                ...ZOOMS.map((value) => ({ value, label: t(`zoom.${value}`) })),
+              ]}
+              onChange={(bucket) => set({ bucket: bucket as ChartConfig["bucket"] })}
             />
           ) : null}
           {options.group ? (
@@ -255,14 +304,16 @@ export function ChartMenu({
             nameOf={(flag) => t(`chart.flag.${flag}`)}
             onChange={(flags) => set({ flags })}
           />
-          <Checks
-            icon={HashIcon}
-            label={t("chart.stats")}
-            offered={CHART_STATS}
-            chosen={config.stats}
-            nameOf={(stat) => t(`chart.stat.${stat}`)}
-            onChange={(stats) => set({ stats })}
-          />
+          {burning ? null : (
+            <Checks
+              icon={HashIcon}
+              label={t("chart.stats")}
+              offered={CHART_STATS}
+              chosen={config.stats}
+              nameOf={(stat) => t(`chart.stat.${stat}`)}
+              onChange={(stats) => set({ stats })}
+            />
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

@@ -25,6 +25,7 @@ export const CHART_TYPES = [
   "calendar",
   "radar",
   "gauge",
+  "burnup",
 ] as const
 export type ChartType = (typeof CHART_TYPES)[number]
 export const CHART_FLAGS = [
@@ -96,6 +97,9 @@ export const CHART_VARIANTS = [
   "bullet",
 ] as const
 export type ChartVariant = (typeof CHART_VARIANTS)[number]
+/** How far back a burn-up goes from today. */
+export const CHART_PERIODS = ["2w", "1m", "3m", "max"] as const
+export type ChartPeriod = (typeof CHART_PERIODS)[number]
 export const CHART_STATS = [
   "total",
   "count",
@@ -123,6 +127,12 @@ export interface ChartConfig {
   third?: string
   /** Another way of showing the same data; one it doesn't have is left aside. */
   variant?: ChartVariant
+  /** What dates are gathered by; by month when left out. */
+  bucket?: Zoom
+  /** The date an item is closed, for a burn-up; `""` for none. */
+  done?: string
+  /** Left out for everything. */
+  period?: ChartPeriod
   /** Where a gauge ends; left out, a round number above its value. */
   target?: number
   y: Aggregate
@@ -183,9 +193,11 @@ export function resolveChart(chart: Partial<ChartConfig> | undefined, fields: Fi
   const type = chart?.type ?? "column"
   const selects = keys.filter((k) => fields[k]?.type === "select")
   let x = chart?.x ?? selects[0] ?? keys[0] ?? ""
-  // A calendar has days along it.
-  if (type === "calendar" && fields[x]?.type !== "date")
-    x = keys.find((k) => fields[k]?.type === "date") ?? x
+  const dates = keys.filter((k) => fields[k]?.type === "date")
+  // A calendar has days along it, a burn-up goes through time.
+  if ((type === "calendar" || type === "burnup") && fields[x]?.type !== "date") x = dates[0] ?? x
+  // Items are closed at another date than the one they start at.
+  const done = type === "burnup" ? (chart?.done ?? dates.find((k) => k !== x) ?? "") : undefined
   // A flow goes from one field to another.
   const group = chart?.group || (type === "sankey" ? selects.find((k) => k !== x) : undefined)
   return {
@@ -195,9 +207,14 @@ export function resolveChart(chart: Partial<ChartConfig> | undefined, fields: Fi
     ...(chart?.third ? { third: chart.third } : {}),
     ...(chart?.target ? { target: chart.target } : {}),
     ...(chart?.variant ? { variant: chart.variant } : {}),
+    ...(chart?.bucket ? { bucket: chart.bucket } : {}),
+    ...(done === undefined ? {} : { done }),
+    ...(chart?.period ? { period: chart.period } : {}),
     y: chart?.y ?? { op: "count" },
     // Several series are told apart by the legend.
-    flags: chart?.flags ?? (chart?.group ? ["values", "legend"] : ["values"]),
+    flags:
+      chart?.flags ??
+      (type === "burnup" ? ["legend"] : chart?.group ? ["values", "legend"] : ["values"]),
     stats: chart?.stats ?? [],
     sort: chart?.sort ?? "none",
     ...(chart?.maxSlices ? { maxSlices: chart.maxSlices } : {}),
@@ -321,6 +338,12 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   if (Number.isFinite(target) && target > 0) chart.target = target
   const y = parseAggregate(get("y"), fields)
   if (y) chart.y = y
+  const bucket = oneOf(ZOOMS, get("cbucket"))
+  if (bucket) chart.bucket = bucket
+  const done = get("cdone") === "-" ? "" : known(get("cdone"), fields)
+  if (done !== undefined) chart.done = done
+  const period = oneOf(CHART_PERIODS, get("cperiod"))
+  if (period && period !== "max") chart.period = period
   const flags = list(get("cflags")).filter((f): f is ChartFlag => CHART_FLAGS.some((c) => c === f))
   if (get("cflags") !== undefined) chart.flags = flags
   const stats = list(get("cstats")).filter((f): f is ChartStat => CHART_STATS.some((c) => c === f))
@@ -380,6 +403,9 @@ export function serializeState(state: ViewState): URLSearchParams {
     set("cgroup", c.group)
     set("cthird", c.third)
     set("cvar", c.variant)
+    set("cbucket", c.bucket)
+    set("cdone", c.done === "" ? "-" : c.done)
+    set("cperiod", c.period)
     if (c.target) p.set("ctarget", String(c.target))
     if (c.y) set("y", aggText(c.y))
     if (c.flags) p.set("cflags", c.flags.join(","))
@@ -421,6 +447,9 @@ export const STATE_KEYS = [
   "cgroup",
   "cthird",
   "cvar",
+  "cbucket",
+  "cdone",
+  "cperiod",
   "ctarget",
   "y",
   "cflags",

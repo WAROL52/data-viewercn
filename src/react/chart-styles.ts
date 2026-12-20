@@ -232,7 +232,7 @@ function around(option: Loose, chosen: ChartFlag[], look: Look): Loose {
   const { type } = look.model.config
   const back = chosen.includes("background")
   const bars = option.series.some((s: Loose) => s.type === "bar")
-  const lines = type === "line" || type === "area"
+  const lines = type === "line" || type === "area" || type === "burnup"
   const next = {
     ...option,
     // ECharts can't move from one gradient of theme colours to another: it fails, so they don't move.

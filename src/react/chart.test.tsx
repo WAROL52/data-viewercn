@@ -39,7 +39,8 @@ const config = (type: ChartType, extra: Partial<ChartConfig> = {}): ChartConfig 
     fields,
   )
 
-test.each(CHART_TYPES)(
+// A burn-up shares nothing out: it has no statistics.
+test.each(CHART_TYPES.filter((type) => type !== "burnup"))(
   "a %s chart draws every mark with a description, a legend, stats and a data table",
   (type) => {
     const { container } = render(

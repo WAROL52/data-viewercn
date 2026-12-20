@@ -99,7 +99,7 @@ test("date categories are bucketed by month", () => {
     m.categories.map((c) => c.key),
     ["2026-03", "2026-04", ""],
   )
-  assert.equal(m.categories[0]?.label, "2026-03")
+  assert.equal(m.categories[0]?.label, "Mar 2026")
   assert.deepEqual(m.series[0]?.values, [2, 1, 1])
   const grouped = buildChartModel(items, fields, { ...base, x: "status", group: "due" })
   assert.deepEqual(

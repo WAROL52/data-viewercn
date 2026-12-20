@@ -1,5 +1,13 @@
 /** Client-side processing (Q3): filter, slice, sort, group, aggregate; plus the server contract. */
-import { compareValues, type Fields, type Item, optionLabel, valueKey } from "./fields.ts"
+import {
+  compareValues,
+  dateBucket,
+  type Fields,
+  type Item,
+  optionLabel,
+  unitOfBucket,
+  valueKey,
+} from "./fields.ts"
 import { type MatchContext, matchQuery, parseQuery, type Query } from "./query.ts"
 import type { AggOp, Aggregate, SortRule, ViewState } from "./state.ts"
 
@@ -35,11 +43,11 @@ export function filterItems(items: Item[], fields: Fields, q: string, ctx?: Matc
 export function sliceItems(items: Item[], fields: Fields, key?: string, value?: string): Item[] {
   if (!key || value === undefined) return items
   const def = fields[key]
-  // A date axis of a chart is cut by month, so `YYYY-MM` stands for every day of that month.
-  const month = def?.type === "date" && /^\d{4}-\d{2}$/.test(value)
+  // A date axis of a chart is cut in buckets, which stand for every day they hold.
+  const unit = def?.type === "date" && value ? unitOfBucket(value) : undefined
   return items.filter((i) => {
     const cell = valueKey(def, i[key])
-    return (month ? cell.slice(0, 7) : cell) === value
+    return (unit ? dateBucket(cell, unit) : cell) === value
   })
 }
 

@@ -116,7 +116,7 @@ test.each(variants)(
     const marks = markKeys(model)
     for (let i = 0; i < marks.length; i++)
       expect(targetOf(model, i).dataIndex.every((n) => n >= 0)).toBe(true)
-    expect(said(option(usual))).not.toBe(said(option(shaped(shape))) + "cumulative")
+    expect(said(option(usual))).not.toBe(said(option(shaped(shape))))
     const { container } = render(
       <ChartBlock items={items} fields={fields} config={chart} t={t} locale="en" />,
     )

@@ -83,6 +83,7 @@ function SectionBody({ section }: { section: DashSection }): ReactNode {
       config={resolveChart(section.chart, fields)}
       t={t}
       locale={locale}
+      today={today}
     />
   )
 }

@@ -12,7 +12,7 @@ import {
   OTHER_KEY,
   TOTAL_KEY,
 } from "../model/chart.ts"
-import { type Fields, fieldLabel, type Item, optionLabel } from "../model/fields.ts"
+import { type Fields, fieldLabel, formatBucket, type Item, optionLabel } from "../model/fields.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { type ChartConfig, resolveChart } from "../model/state.ts"
 import { ChartGraphic } from "./chart-echarts.tsx"
@@ -41,11 +41,22 @@ export function ChartBlock(props: {
   t: Translator
   locale: string
   onSelect?: (key: string, field?: string) => void
+  /** `YYYY-MM-DD`: where a burn-up ends. */
+  today?: string
 }): ReactNode {
-  const { config, t, locale, items, fields } = props
+  const { config, t, locale, items, fields, today } = props
   const model = useMemo(() => {
-    const built = buildChartModel(items, fields, config)
+    const built = buildChartModel(items, fields, config, { locale, ...(today ? { today } : {}) })
     // Without a grouping, the one series is named after what it measures.
+    // A burn-up has two series of its own.
+    if (built.config.type === "burnup")
+      return {
+        ...built,
+        series: built.series.map((s) => ({
+          ...s,
+          label: t(`chart.burnup.${s.key as "done" | "open"}`),
+        })),
+      }
     if (built.config.group) return built
     const measure = t(`agg.${config.y.op}`)
     return {
@@ -54,7 +65,7 @@ export function ChartBlock(props: {
       categories: built.categories.map((c) => (c.key === TOTAL_KEY ? { ...c, label: measure } : c)),
       series: built.series.map((s) => ({ ...s, label: measure })),
     }
-  }, [items, fields, config, t])
+  }, [items, fields, config, t, locale, today])
   const flags = config.flags
   const customize = useContext(ChartOptionsContext)
   if (model.categories.length === 0) return <p className="dv-empty">{t("chart.empty")}</p>
@@ -156,7 +167,7 @@ type Before =
   | undefined
 
 export function ChartView(): ReactNode {
-  const { fields, state, result, t, locale, api } = useViewer()
+  const { fields, state, result, t, locale, today, api } = useViewer()
   const config = useMemo(() => resolveChart(state.chart, fields), [state.chart, fields])
   // The slicing as it was before the chart filtered, to give it back.
   const before = useRef<Before>(undefined)
@@ -171,7 +182,8 @@ export function ChartView(): ReactNode {
   const select = useCallback(
     (key: string, field: string = config.x): void => {
       // A gauge of everything stands for all the items: nothing to filter.
-      if (key === TOTAL_KEY) return
+      // Nor does a day of a burn-up: it is not the items that start on it.
+      if (key === TOTAL_KEY || config.type === "burnup") return
       // "Other" stands for several values, which a slice can't hold: it clears the slice.
       if (key === OTHER_KEY) {
         api.setSlice("")
@@ -185,12 +197,16 @@ export function ChartView(): ReactNode {
       before.current = { slice, sliceValue, field, value: key }
       api.setSlice(field, key)
     },
-    [api, config.x, slice, sliceValue, unslice],
+    [api, config.type, config.x, slice, sliceValue, unslice],
   )
   const plot = useRef<HTMLDivElement>(null)
+  const labelOfSlice = (value: string): string =>
+    fields[slice as string]?.type === "date"
+      ? formatBucket(value, locale)
+      : optionLabel(fields[slice as string], value)
   const filter =
     slice && sliceValue !== undefined
-      ? `${fieldLabel(slice, fields[slice])}: ${sliceValue ? optionLabel(fields[slice], sliceValue) : t("common.noValue")}`
+      ? `${fieldLabel(slice, fields[slice])}: ${sliceValue ? labelOfSlice(sliceValue) : t("common.noValue")}`
       : undefined
   const nameOfField = (key: string): string => fieldLabel(key, fields[key])
   const measured = config.y.field
@@ -214,9 +230,11 @@ export function ChartView(): ReactNode {
         <h2 className="dv-chart-title">
           {whole
             ? measured
-            : group
-              ? t("chart.titleGrouped", { agg: measured, x: nameOfField(config.x), group })
-              : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
+            : config.type === "burnup"
+              ? t("chart.titleBurnup", { agg: measured, x: nameOfField(config.x) })
+              : group
+                ? t("chart.titleGrouped", { agg: measured, x: nameOfField(config.x), group })
+                : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
         </h2>
         {filter ? (
           <Button
@@ -253,6 +271,7 @@ export function ChartView(): ReactNode {
         config={config}
         t={t}
         locale={locale}
+        today={today}
         onSelect={select}
       />
     </div>

@@ -147,9 +147,10 @@ export const viewer = definePrimitive({
         update((v) => {
           // An empty one is left out.
           const chart = { ...v.chart, ...patch }
-          for (const key of ["group", "third", "maxSlices", "target"] as const)
+          for (const key of ["group", "third", "maxSlices", "target", "bucket"] as const)
             if (!chart[key]) delete chart[key]
           if (chart.variant === "default") delete chart.variant
+          if (chart.period === "max") delete chart.period
           return { ...v, chart }
         }, "chart-change")(options),
       /** Sets the roadmap's time scale. Anything else is refused. */

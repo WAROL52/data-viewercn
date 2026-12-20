@@ -224,8 +224,10 @@ function plain(input: ChartOptionInput): EChartsCoreOption {
 
   const horizontal = lies(type)
   const stacked = isStacked(type) || (type === "area" && flags.includes("stack"))
+  // A burn-up is two areas, one on the other.
+  const filled = type === "area" || type === "burnup"
   const zoom = flags.includes("zoom")
-  const lines = type === "line" || type === "area"
+  const lines = type === "line" || filled
   const names = model.categories.map((c) => nameOf(t, c.label, c.key))
   // Standing labels that would touch are thinned out, and each is cut to its room.
   const band = Math.max(1, width - 60) / Math.max(1, names.length)
@@ -331,7 +333,7 @@ function plain(input: ChartOptionInput): EChartsCoreOption {
           symbolSize: 8,
           showSymbol: flags.includes("points"),
           lineStyle: { color: s.color, width: 2 },
-          areaStyle: type === "area" ? { color: s.color, opacity: stacked ? 0.5 : 0.18 } : null,
+          areaStyle: filled ? { color: s.color, opacity: stacked ? 0.5 : 0.18 } : null,
           label: { ...label, position: "top" },
         }
       const top = i === model.series.length - 1

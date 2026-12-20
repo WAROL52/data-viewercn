@@ -80,6 +80,49 @@ export function valueKey(def: FieldDef | undefined, value: unknown): string {
   return String(value)
 }
 
+/** What dates can be gathered by. */
+export type DateUnit = "day" | "week" | "month" | "quarter" | "year"
+
+/** The bucket a `YYYY-MM-DD` day falls in: `2026-W10`, `2026-03`, `2026-Q1`, `2026`. */
+export function dateBucket(day: string, unit: DateUnit): string {
+  if (!day || unit === "day") return day
+  if (unit === "year") return day.slice(0, 4)
+  if (unit === "month") return day.slice(0, 7)
+  if (unit === "quarter") return `${day.slice(0, 4)}-Q${Math.ceil(Number(day.slice(5, 7)) / 3)}`
+  // ISO weeks: a week belongs to the year of its Thursday.
+  const thursday = new Date(`${day}T00:00:00Z`)
+  thursday.setUTCDate(thursday.getUTCDate() + 3 - ((thursday.getUTCDay() + 6) % 7))
+  const year = thursday.getUTCFullYear()
+  const week = 1 + Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / 604_800_000)
+  return `${year}-W${String(week).padStart(2, "0")}`
+}
+
+/** What a bucket gathers, read from how it is written. */
+export function unitOfBucket(key: string): DateUnit {
+  if (key.length === 4) return "year"
+  if (key[5] === "Q") return "quarter"
+  if (key[5] === "W") return "week"
+  return key.length === 7 ? "month" : "day"
+}
+
+/** A bucket as the reader says it; anything else comes back as it is. */
+export function formatBucket(key: string, locale: string): string {
+  if (!/^\d{4}-/.test(key)) return key
+  const french = locale.startsWith("fr")
+  const unit = unitOfBucket(key)
+  if (unit === "quarter" || unit === "week") {
+    const letter = unit === "week" ? (french ? "S" : "W") : french ? "T" : "Q"
+    return `${letter}${key.slice(6)} ${key.slice(0, 4)}`
+  }
+  const date = new Date(unit === "month" ? `${key}-01` : key)
+  return new Intl.DateTimeFormat(locale, {
+    ...(unit === "day" ? { day: "numeric" } : {}),
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date)
+}
+
 export function optionLabel(def: FieldDef | undefined, value: string): string {
   return def?.options?.find((o) => o.value === value)?.label ?? value
 }
