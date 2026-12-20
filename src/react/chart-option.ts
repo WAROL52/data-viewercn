@@ -2,6 +2,7 @@
 import type { EChartsCoreOption } from "echarts/core"
 import { type ChartModel, isStacked, OTHER_KEY, variantOf } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
+import { monthsOf, waffleCells } from "./chart-layout.ts"
 import {
   calendar,
   calendarHeight,
@@ -16,7 +17,8 @@ import {
   sunburst,
   years,
 } from "./chart-shapes.ts"
-import { withVariant } from "./chart-variants.ts"
+import { withStyle } from "./chart-styles.ts"
+import { type Look, variantHeight, withVariant } from "./chart-variants.ts"
 
 /** Theme colours, as CSS variables: the drawing follows a change of theme by itself. */
 const TEXT = "var(--foreground, CanvasText)"
@@ -51,13 +53,27 @@ export function targetOf(
     dataIndex: Array.from({ length }, (_, i) => first + i),
   })
   const key = markKeys(model)[mark] as string
+  const variant = variantOf(model.config)
+  // A series that holds the others up lies under them.
+  if (variant === "waterfall" || variant === "stream") return at(mark, 1)
+  // One series of squares for each slice.
+  if (variant === "waffle")
+    return { seriesIndex: mark, dataIndex: all(waffleCells(model)[mark] as number).dataIndex }
+  if (variant === "bullet" || variant === "rings") return at(mark)
+  if (type === "radar" && variant === "multiples") return at(0)
+  if (variant === "months") {
+    const month = key.slice(0, 7)
+    const first = model.categories.findIndex((c) => c.key.startsWith(month))
+    return at(mark - first, monthsOf(model).indexOf(month))
+  }
+  // A tree numbers its nodes as the rings and the tiles it comes from do.
+  if ((variant === "tree" || variant === "radialTree") && type === "treemap")
+    return at(1 + mark * (group ? series + 1 : 1))
   // A heatmap has one cell for each series of a category, a radar one polygon for each series.
   if (type === "heatmap") return all(series, mark * series)
   if (type === "radar") return all(series)
   if (type === "treemap") return at(1 + mark * (group ? series + 1 : 1))
   if (type === "gauge") return at(0, mark)
-  // Under a waterfall lies the series that holds it up.
-  if (variantOf(model.config) === "waterfall") return at(mark, 1)
   // One calendar for each year, its days counted from its first.
   if (type === "calendar") {
     const year = key.slice(0, 4)
@@ -75,7 +91,8 @@ const lies = (type: ChartModel["config"]["type"]): boolean =>
 /** Lying bars need room for each category, more when several bars share it. */
 export function chartHeight(model: ChartModel, width = 640): number {
   const { type } = model.config
-  if (variantOf(model.config) === "polar") return 420
+  const own = variantHeight(model, width)
+  if (own !== undefined) return own
   if (type === "calendar") return calendarHeight(model)
   if (type === "gauge")
     return Math.ceil(model.categories.length / gaugeColumns(model, width)) * DIAL
@@ -104,11 +121,15 @@ export interface ChartOptionInput {
 }
 
 export function chartOption(input: ChartOptionInput): EChartsCoreOption {
-  return withVariant(plain(input), {
+  const look: Look = {
     model: input.model,
+    width: input.width,
+    locale: input.locale,
     colors: { text: TEXT, muted: MUTED, grid: LINE, surface: SURFACE },
     fmt: (v) => formatNumber(Number(v), input.locale),
-  })
+    name: (label, key) => nameOf(input.t, label, key),
+  }
+  return withStyle(withVariant(plain(input), look), look)
 }
 
 /** The option of a type, before its variant. */

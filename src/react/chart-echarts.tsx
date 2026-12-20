@@ -10,8 +10,10 @@ import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { chart } from "../core/chart/chart.ts"
 import { type ChartModel, variantOf } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
+import { PANEL } from "./chart-layout.ts"
 import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option.ts"
 import { hasLevels, levelMarks } from "./chart-shapes.ts"
+import { radarPanels } from "./chart-variants.ts"
 
 /**
  * ECharts is loaded apart, so that the other layouts don't carry it. Not with `lazy`: a suspended
@@ -154,16 +156,19 @@ export function ChartGraphic({
   useEffect(() => {
     if (!drawing) return
     // These carry their category: slices, tiles, rings, nodes, days and dials.
-    if (variantOf(model.config) === "polar") {
+    const variant = variantOf(model.config)
+    const byMark = (mark: number) => onSelect(markKeys(model)[mark] as string)
+    if (variant === "polar") {
       // Round a centre there is no band to press: the bar itself.
-      drawing.on("click", (e) => onSelect(markKeys(model)[e.dataIndex as number] as string))
+      drawing.on("click", (e) => byMark(e.dataIndex as number))
       return () => {
         drawing.off("click")
       }
     }
     if (["pie", "treemap", "sunburst", "sankey", "calendar", "gauge"].includes(type)) {
       // A sunburst that is drilled into keeps its clicks.
-      if (type === "sunburst" && model.config.flags.includes("drill")) return
+      if (type === "sunburst" && variant === "default" && model.config.flags.includes("drill"))
+        return
       drawing.on("click", (e) => {
         // The root of a tree and a link of a flow are no category.
         const { key, field } = (e.data ?? {}) as { key?: string; field?: string }
@@ -177,12 +182,18 @@ export function ChartGraphic({
       // The category whose axis is nearest, going round from the top as the axes do.
       const around = (e: { offsetX: number; offsetY: number }) => {
         const middle = model.config.flags.includes("legend") ? 0.47 : 0.5
-        const dx = e.offsetX - drawing.getWidth() / 2
-        const dy = e.offsetY - drawing.getHeight() * middle
-        if (Math.hypot(dx, dy) > Math.min(drawing.getWidth(), drawing.getHeight()) / 2) return
+        const size = Math.min(drawing.getWidth(), drawing.getHeight())
+        const centers =
+          variant === "multiples"
+            ? radarPanels(drawing.getWidth(), model.series.length)
+            : [{ x: drawing.getWidth() / 2, y: drawing.getHeight() * middle }]
+        const reach = variant === "multiples" ? PANEL / 2 : size / 2
+        const center = centers.find((c) => Math.hypot(e.offsetX - c.x, e.offsetY - c.y) <= reach)
+        if (!center) return
+        const dx = e.offsetX - center.x
+        const dy = e.offsetY - center.y
         const turn = (Math.atan2(-dx, -dy) / (2 * Math.PI) + 1) % 1
-        const keys = markKeys(model)
-        onSelect(keys[Math.round(turn * keys.length) % keys.length] as string)
+        byMark(Math.round(turn * model.categories.length) % model.categories.length)
       }
       drawing.getZr().on("click", around)
       return () => {
@@ -192,10 +203,13 @@ export function ChartGraphic({
     // Anywhere in a category's band counts, not only its bar or point.
     const press = (e: { offsetX: number; offsetY: number }) => {
       const at = [e.offsetX, e.offsetY]
-      if (!drawing.containPixel({ gridIndex: 0 }, at)) return
-      const data = drawing.convertFromPixel({ gridIndex: 0 }, at)
-      const index = data[type === "bar" || type === "stacked-bar" ? 1 : 0] as number
-      onSelect(markKeys(model)[index] as string)
+      const grids = variant === "multiples" ? model.series.length : 1
+      for (let gridIndex = 0; gridIndex < grids; gridIndex++) {
+        if (!drawing.containPixel({ gridIndex }, at)) continue
+        const data = drawing.convertFromPixel({ gridIndex }, at)
+        byMark(data[type === "bar" || type === "stacked-bar" ? 1 : 0] as number)
+        return
+      }
     }
     drawing.getZr().on("click", press)
     return () => {

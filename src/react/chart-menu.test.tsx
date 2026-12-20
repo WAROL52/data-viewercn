@@ -42,6 +42,7 @@ function open(query = "layout=chart", shown: Parameters<typeof Harness>[0]["fiel
     variant: "Variant",
     target: "Target",
     display: "Display",
+    style: "Style",
     statistics: "Statistics",
   }
   const row = (name: string) =>
@@ -109,6 +110,9 @@ test("the aggregated field is chosen among the number fields", async () => {
 
 test("only the options of the layout are offered", { timeout: 30_000 }, async () => {
   const { adapter, menu, row, pick, tick } = open()
+  await tick("style", "Pill")
+  expect(adapter.read().get("cflags")).toContain("pill")
+  await tick("style", "Pill")
   await tick("display", "Show data table")
   await tick("display", "Show values")
   await tick("statistics", "Median")

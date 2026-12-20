@@ -13,6 +13,7 @@ import {
   ListTreeIcon,
   MoveHorizontalIcon,
   MoveVerticalIcon,
+  PaletteIcon,
   SettingsIcon,
   SigmaIcon,
   SparklesIcon,
@@ -238,6 +239,14 @@ export function ChartMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          <Checks
+            icon={PaletteIcon}
+            label={t("chart.style")}
+            offered={options.styles}
+            chosen={config.flags}
+            nameOf={(flag) => t(`chart.flag.${flag}`)}
+            onChange={(flags) => set({ flags })}
+          />
           <Checks
             icon={EyeIcon}
             label={t("chart.flags")}

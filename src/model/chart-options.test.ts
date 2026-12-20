@@ -8,6 +8,7 @@ test("each type has its own options", () => {
     sort: true,
     maxSlices: false,
     flags: ["values", "average", "zoom", "legend", "legendValues", "dataTable"],
+    styles: ["background", "pill", "gradient", "segments"],
   })
   expect(chartOptions("stacked-bar").flags).toContain("percent")
   expect(chartOptions("line").flags).toContain("points")
@@ -16,6 +17,7 @@ test("each type has its own options", () => {
     sort: false,
     maxSlices: true,
     flags: ["donut", "centerTotal", "percentLabels", "legend", "legendValues", "dataTable"],
+    styles: ["background", "pill", "gradient", "segments", "inside"],
   })
   expect(chartOptions("area").flags).toContain("stack")
   // Cells and tiles name themselves.

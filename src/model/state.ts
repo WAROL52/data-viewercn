@@ -53,37 +53,47 @@ export const CHART_FLAGS = [
   "needle",
   "zones",
   "byCategory",
-] as const
-export type ChartFlag = (typeof CHART_FLAGS)[number]
-/** The other ways the drawings can look; which of them a type has is in the chart model. */
-export const CHART_VARIANTS = [
-  "default",
+  // Style: how the marks look, whatever they show.
   "background",
   "pill",
-  "gradient",
   "segments",
-  "polar",
-  "waterfall",
   "smooth",
   "step",
-  "dashed",
   "endLabels",
-  "rose",
-  "half",
-  "rounded",
   "inside",
-  "bubbles",
-  "warm",
-  "steps",
-  "faded",
   "outside",
+  "faded",
+  "warm",
+  "green",
   "straight",
   "thick",
-  "green",
-  "shaded",
   "dots",
-  "ring",
   "speed",
+] as const
+export type ChartFlag = (typeof CHART_FLAGS)[number]
+/** Other ways of showing the same data; which of them a type has is in the chart model. */
+export const CHART_VARIANTS = [
+  "default",
+  "polar",
+  "waterfall",
+  "pareto",
+  "cumulative",
+  "multiples",
+  "bump",
+  "stream",
+  "rose",
+  "half",
+  "funnel",
+  "waffle",
+  "bubbles",
+  "totals",
+  "tree",
+  "radialTree",
+  "chord",
+  "months",
+  "ring",
+  "rings",
+  "bullet",
 ] as const
 export type ChartVariant = (typeof CHART_VARIANTS)[number]
 export const CHART_STATS = [
@@ -111,7 +121,7 @@ export interface ChartConfig {
   group?: string
   /** A third level, under the grouping: sunburst and sankey. */
   third?: string
-  /** Another look of the same type; one it doesn't have is left aside. */
+  /** Another way of showing the same data; one it doesn't have is left aside. */
   variant?: ChartVariant
   /** Where a gauge ends; left out, a round number above its value. */
   target?: number

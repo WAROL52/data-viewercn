@@ -1,15 +1,17 @@
 /** What draws the charts: the parts of ECharts they use, loaded on its own (ADR 0010). */
 import {
   BarChart,
+  ChordChart,
+  FunnelChart,
   GaugeChart,
   HeatmapChart,
   LineChart,
-  PictorialBarChart,
   PieChart,
   RadarChart,
   SankeyChart,
   ScatterChart,
   SunburstChart,
+  TreeChart,
   TreemapChart,
 } from "echarts/charts"
 import {
@@ -40,8 +42,10 @@ use([
   GaugeChart,
   CalendarComponent,
   RadarComponent,
-  PictorialBarChart,
   ScatterChart,
+  ChordChart,
+  FunnelChart,
+  TreeChart,
   PolarComponent,
   DataZoomComponent,
   GridComponent,

@@ -127,6 +127,8 @@ const items = [
     react("chart-engine.ts"),
     react("chart-shapes.ts"),
     react("chart-variants.ts"),
+    react("chart-styles.ts"),
+    react("chart-layout.ts"),
     react("chart-export.ts"),
     react("chart-option.ts"),
     react("chart-menu.tsx"),

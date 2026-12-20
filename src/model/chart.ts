@@ -53,7 +53,10 @@ export function chartOptions(type: ChartConfig["type"]): {
   sort: boolean
   maxSlices: boolean
   flags: ChartFlag[]
+  /** How the marks may look. */
+  styles: ChartFlag[]
 } {
+  const marks: ChartFlag[] = ["background", "pill", "gradient", "segments"]
   if (type === "sunburst")
     return {
       group: true,
@@ -61,6 +64,7 @@ export function chartOptions(type: ChartConfig["type"]): {
       sort: true,
       maxSlices: false,
       flags: ["values", "donut", "centerTotal", "rotate", "drill", "dataTable"],
+      styles: [...marks, "faded", "outside"],
     }
   if (type === "sankey")
     return {
@@ -68,7 +72,8 @@ export function chartOptions(type: ChartConfig["type"]): {
       third: true,
       sort: true,
       maxSlices: false,
-      flags: ["values", "vertical", "gradient", "alignLeft", "draggable", "dataTable"],
+      flags: ["values", "vertical", "alignLeft", "draggable", "dataTable"],
+      styles: [...marks, "straight", "thick"],
     }
   if (type === "calendar")
     return {
@@ -76,6 +81,8 @@ export function chartOptions(type: ChartConfig["type"]): {
       sort: false,
       maxSlices: false,
       flags: ["values", "vertical", "monday", "dataTable"],
+      // The colour of a day is its value: no gradient over it.
+      styles: ["background", "pill", "segments", "green"],
     }
   if (type === "radar")
     return {
@@ -83,6 +90,7 @@ export function chartOptions(type: ChartConfig["type"]): {
       sort: true,
       maxSlices: false,
       flags: ["values", "filled", "circle", "ownScale", "legend", "legendValues", "dataTable"],
+      styles: ["background", "gradient", "segments", "dots"],
     }
   if (type === "gauge")
     return {
@@ -91,6 +99,7 @@ export function chartOptions(type: ChartConfig["type"]): {
       sort: false,
       maxSlices: false,
       flags: ["values", "needle", "zones", "byCategory", "dataTable"],
+      styles: [...marks, "speed"],
     }
   if (type === "pie")
     return {
@@ -98,10 +107,19 @@ export function chartOptions(type: ChartConfig["type"]): {
       sort: false,
       maxSlices: true,
       flags: ["donut", "centerTotal", "percentLabels", "legend", "legendValues", "dataTable"],
+      styles: [...marks, "inside"],
     }
   // Cells and tiles name themselves: no legend, no axis of values.
-  if (type === "heatmap" || type === "treemap")
-    return { group: true, sort: true, maxSlices: false, flags: ["values", "dataTable"] }
+  if (type === "heatmap" || type === "treemap") {
+    const tiles = type === "treemap"
+    return {
+      group: true,
+      sort: true,
+      maxSlices: false,
+      flags: ["values", "dataTable"],
+      styles: tiles ? [...marks, "faded"] : ["background", "pill", "segments", "warm"],
+    }
+  }
   const own: ChartFlag[] = isStacked(type)
     ? ["percent"]
     : type === "line"
@@ -109,45 +127,50 @@ export function chartOptions(type: ChartConfig["type"]): {
       : type === "area"
         ? ["stack"]
         : []
+  const lines: ChartFlag[] = ["background", "gradient", "segments", "smooth", "step"]
   return {
     group: true,
     sort: true,
     maxSlices: false,
     flags: ["values", ...own, "average", "zoom", "legend", "legendValues", "dataTable"],
+    styles: type === "line" ? [...lines, "endLabels"] : type === "area" ? lines : marks,
   }
 }
 
-/** The looks a type offers, the usual one first. */
-export function chartVariants({ type, group }: ChartConfig): ChartVariant[] {
-  const bars: ChartVariant[] = ["default", "background", "pill", "gradient"]
+/** The variants a type offers, the usual way first. */
+export function chartVariants({ type, group, flags }: ChartConfig): ChartVariant[] {
+  // Some need several series, others a single one.
+  const several = (...v: ChartVariant[]): ChartVariant[] => (group ? v : [])
   switch (type) {
     case "column":
-    case "bar":
-      // A waterfall adds one series up: it has no room for a second.
-      return [...bars, "segments", "polar", ...(group ? [] : (["waterfall"] as const))]
+    case "bar": {
+      const single: ChartVariant[] = group ? [] : ["waterfall", "pareto"]
+      return ["default", "polar", "cumulative", ...single, ...several("multiples")]
+    }
     case "stacked-column":
     case "stacked-bar":
-      return [...bars, "polar"]
+      return ["default", "polar", "cumulative", ...several("multiples")]
     case "line":
-      return ["default", "smooth", "step", "dashed", "endLabels"]
+      return ["default", "cumulative", ...several("multiples", "bump")]
     case "area":
-      return ["default", "smooth", "step", "gradient"]
+      return ["default", "cumulative", ...several("multiples", "stream")]
     case "pie":
-      return ["default", "rose", "half", "rounded", "inside"]
+      return ["default", "rose", "half", "funnel", "waffle"]
     case "heatmap":
-      return ["default", "bubbles", "warm", "steps"]
+      return ["default", "bubbles", "totals"]
     case "treemap":
-      return ["default", "rounded", "faded"]
     case "sunburst":
-      return ["default", "rounded", "faded", "outside"]
+      return ["default", "tree", "radialTree"]
     case "sankey":
-      return ["default", "straight", "rounded", "thick"]
+      return ["default", "chord"]
     case "calendar":
-      return ["default", "green", "bubbles"]
+      return ["default", "bubbles", "months"]
     case "radar":
-      return ["default", "shaded", "dashed", "dots"]
-    default:
-      return ["default", "ring", "speed", "half"]
+      return ["default", ...several("multiples")]
+    default: {
+      const rings: ChartVariant[] = flags.includes("byCategory") ? ["rings"] : []
+      return ["default", "half", "ring", "bullet", ...rings]
+    }
   }
 }
 
@@ -231,10 +254,11 @@ function median(values: number[]): number {
 }
 
 export function buildChartModel(all: Item[], fields: Fields, asked: ChartConfig): ChartModel {
+  const variant = variantOf(asked)
   // A grouping left over from another type would cut what this one draws into pieces.
-  const config: ChartConfig = chartOptions(asked.type).group
-    ? asked
-    : { ...asked, group: undefined }
+  const kept: ChartConfig = chartOptions(asked.type).group ? asked : { ...asked, group: undefined }
+  // A Pareto chart goes from the largest down.
+  const config: ChartConfig = variant === "pareto" ? { ...kept, sort: "desc" } : kept
   const days = config.type === "calendar"
   // A day is needed to have a place in a calendar.
   const items = days
@@ -264,7 +288,9 @@ export function buildChartModel(all: Item[], fields: Fields, asked: ChartConfig)
     xs = xs.slice().sort((a, b) => dir * (totalOf(a) - totalOf(b)))
   }
   const stacked = isStacked(config.type)
-  const percent = stacked && config.flags.includes("percent")
+  const cumulative = variant === "cumulative"
+  // Shares of each stack don't add up along the way.
+  const percent = stacked && config.flags.includes("percent") && !cumulative
   const series: ChartSeries[] = gs.map((g, i) => ({
     key: g,
     label: config.group ? (g === "" ? "" : optionLabel(fields[config.group], g)) : config.y.op,
@@ -275,6 +301,10 @@ export function buildChartModel(all: Item[], fields: Fields, asked: ChartConfig)
       return percent && sum > 0 ? (v / sum) * 100 : v
     }),
   }))
+  // Running totals: each category holds those before it.
+  if (cumulative)
+    for (const s of series)
+      s.values = s.values.map((_, i) => s.values.slice(0, i + 1).reduce((a, b) => a + b, 0))
   const totals = xs.map(totalOf)
   const total = totals.reduce((a, b) => a + b, 0)
 
@@ -340,7 +370,11 @@ export function buildChartModel(all: Item[], fields: Fields, asked: ChartConfig)
     total,
     max: Math.max(
       0,
-      ...(stacked ? (percent ? totals.map(() => 100) : totals) : series.flatMap((s) => s.values)),
+      ...(stacked && !cumulative
+        ? percent
+          ? totals.map(() => 100)
+          : totals
+        : series.flatMap((s) => s.values)),
     ),
   }
 }
