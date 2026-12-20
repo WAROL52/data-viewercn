@@ -1,10 +1,17 @@
 {
   "skills": {
+    "echarts": {
+      "commit": "4d684a323b451265051eee93c96d119e7c2a07e3",
+      "computedHash": "bece7b127bdc83b8946d14e00286045d2c45bd14949413c6722cc9dd031169fe",
+      "skillPath": "skills/echarts/SKILL.md",
+      "source": "sentimony/skills",
+      "sourceType": "github"
+    },
     "shadcn": {
       "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
+      "skillPath": "skills/shadcn/SKILL.md",
       "source": "shadcn-ui/ui",
-      "sourceType": "github",
-      "skillPath": "skills/shadcn/SKILL.md"
+      "sourceType": "github"
     }
   },
   "version": 2
