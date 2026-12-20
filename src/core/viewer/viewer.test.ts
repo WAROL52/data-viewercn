@@ -302,6 +302,19 @@ test("setColumnOrder orders the board's columns, forgotten with the column field
   }
 })
 
+test("setChart changes parts of the chart and drops the empty ones", () => {
+  const view = open()
+  try {
+    expect(view.api.setChart({ type: "pie", x: "status", group: "team", maxSlices: 4 })).toBe(true)
+    view.api.setChart({ group: "", maxSlices: 0 })
+    expect(view.state.value.chart).toEqual({ type: "pie", x: "status" })
+    expect(view.api.setChart({ type: "radar" as "pie" })).toBe(false)
+    expect(view.state.value.chart?.type).toBe("pie")
+  } finally {
+    view.unmount()
+  }
+})
+
 test("the roadmap's sort, markers, date fields and display options are set", () => {
   const view = open()
   try {

@@ -5,6 +5,8 @@
  */
 import { type ChangeDetails, createChange, definePrimitive } from "@ui-sdk/core"
 import {
+  CHART_TYPES,
+  type ChartConfig,
   defaultState,
   LAYOUTS,
   type Layout,
@@ -28,6 +30,7 @@ export type ViewerChangeReason =
   | "columns-change"
   | "query-input"
   | "sum-change"
+  | "chart-change"
   | "slice-change"
   | "item-open"
   | "item-close"
@@ -138,6 +141,16 @@ export const viewer = definePrimitive({
           const { showDates: _, ...rest } = v
           return on ? { ...rest, showDates: true } : rest
         }, "columns-change")(options),
+      /** Changes parts of the chart's configuration; an empty group or slice limit removes it. */
+      setChart: (patch: Partial<ChartConfig>, options: Reasoned = {}): boolean =>
+        (patch.type === undefined || CHART_TYPES.includes(patch.type)) &&
+        update((v) => {
+          const { group, maxSlices, ...rest } = { ...v.chart, ...patch }
+          return {
+            ...v,
+            chart: { ...rest, ...(group ? { group } : {}), ...(maxSlices ? { maxSlices } : {}) },
+          }
+        }, "chart-change")(options),
       /** Sets the roadmap's time scale. Anything else is refused. */
       setZoom: (zoom: string, options: Reasoned = {}): boolean =>
         ZOOMS.includes(zoom as Zoom) &&
@@ -251,6 +264,7 @@ export const viewer = definePrimitive({
       "setCardFields",
       "setFields",
       "setSum",
+      "setChart",
       "setSlice",
       "openItem",
       "closeItem",

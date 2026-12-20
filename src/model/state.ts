@@ -115,7 +115,8 @@ export function resolveChart(chart: Partial<ChartConfig> | undefined, fields: Fi
     x,
     ...(chart?.group ? { group: chart.group } : {}),
     y: chart?.y ?? { op: "count" },
-    flags: chart?.flags ?? ["values"],
+    // Several series are told apart by the legend.
+    flags: chart?.flags ?? (chart?.group ? ["values", "legend"] : ["values"]),
     stats: chart?.stats ?? [],
     sort: chart?.sort ?? "none",
     ...(chart?.maxSlices ? { maxSlices: chart.maxSlices } : {}),

@@ -1088,10 +1088,110 @@
     margin: 0;
   }
 
+  .dv-chart-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .dv-chart-main {
+    display: grid;
+    flex: 999 1 24rem;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .dv-chart-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .dv-chart-side {
+    flex: 1 1 16rem;
+  }
+
+  .dv-chart-panel {
+    display: grid;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 0.5rem);
+    padding: 0.75rem;
+  }
+
   .dv-chart-svg {
     width: 100%;
-    max-width: 40rem;
     fill: currentColor;
+  }
+
+  .dv-chart-axis line {
+    stroke: currentColor;
+    stroke-opacity: 0.1;
+  }
+
+  .dv-chart-axis line[data-base] {
+    stroke-opacity: 0.4;
+  }
+
+  .dv-chart-axis text {
+    font-size: 11px;
+    fill: var(--muted-foreground);
+  }
+
+  .dv-chart-hit {
+    fill: currentColor;
+    fill-opacity: 0;
+  }
+
+  [data-slot="chart-mark"]:hover .dv-chart-hit,
+  [data-slot="chart-mark"]:focus-visible .dv-chart-hit {
+    fill-opacity: 0.05;
+  }
+
+  .dv-chart-cross {
+    stroke: currentColor;
+    stroke-opacity: 0;
+  }
+
+  [data-slot="chart-mark"]:hover .dv-chart-cross,
+  [data-slot="chart-mark"]:focus-visible .dv-chart-cross {
+    stroke-opacity: 0.35;
+  }
+
+  .dv-chart-slice,
+  .dv-chart-point {
+    stroke: var(--background);
+    stroke-width: 2px;
+  }
+
+  [data-slot="chart-mark"]:hover .dv-chart-slice {
+    filter: brightness(1.1);
+  }
+
+  .dv-chart-tip {
+    display: grid;
+    gap: 2px;
+  }
+
+  .dv-chart-tip span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dv-chart-tip i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+
+  .dv-chart-tip b {
+    margin-inline-start: auto;
+    padding-inline-start: 8px;
   }
 
   [data-slot="chart-mark"] {

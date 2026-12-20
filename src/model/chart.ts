@@ -1,17 +1,18 @@
 /** The chart model (Q5, Q22): what to draw, independent of any rendering library. */
 import { aggregate, orderedKeys } from "./engine.ts"
 import { type Fields, type Item, optionLabel, valueKey } from "./fields.ts"
-import type { ChartConfig, ChartStat } from "./state.ts"
+import type { ChartConfig, ChartFlag, ChartStat } from "./state.ts"
 
+// A palette validated for colour blindness in both themes, in the order that keeps neighbours apart.
 export const CHART_COLORS = [
-  "var(--chart-1, #2563eb)",
-  "var(--chart-2, #16a34a)",
-  "var(--chart-3, #f59e0b)",
-  "var(--chart-4, #db2777)",
-  "var(--chart-5, #7c3aed)",
-  "var(--chart-6, #0891b2)",
-  "var(--chart-7, #ea580c)",
-  "var(--chart-8, #64748b)",
+  "var(--chart-1, light-dark(#257de0, #338ced))",
+  "var(--chart-2, light-dark(#f47230, #e76624))",
+  "var(--chart-3, light-dark(#00b894, #00a888))",
+  "var(--chart-4, light-dark(#f2a600, #d28e05))",
+  "var(--chart-5, light-dark(#ee7fac, #e24d8b))",
+  "var(--chart-6, light-dark(#008a17, #0aac23))",
+  "var(--chart-7, light-dark(#6a4ce2, #9887ef))",
+  "var(--chart-8, light-dark(#ec4647, #eb6263))",
 ]
 
 export interface ChartSeries {
@@ -39,6 +40,43 @@ export interface ChartModel {
   max: number
 }
 
+/** How many steps a value axis aims for, at most. */
+const STEPS = 7
+
+/** The end of a value axis and where it is marked: round steps of 1, 2 or 5 times a power of ten. */
+export function niceScale(max: number): { max: number; ticks: number[] } {
+  if (max <= 0) return { max: 1, ticks: [0, 1] }
+  const power = 10 ** Math.floor(Math.log10(max / STEPS))
+  const step = power * ([1, 2, 5, 10].find((n) => n * power * STEPS >= max) as number)
+  const count = Math.ceil(max / step - 1e-9)
+  // Rounded, so that steps of fractions don't drift.
+  const at = (n: number): number => Number((n * step).toPrecision(12))
+  return { max: at(count), ticks: Array.from({ length: count + 1 }, (_, n) => at(n)) }
+}
+
+/** The options a type of chart has (Q22): the panel shows no other. */
+export function chartOptions(type: ChartConfig["type"]): {
+  group: boolean
+  sort: boolean
+  maxSlices: boolean
+  flags: ChartFlag[]
+} {
+  if (type === "pie")
+    return {
+      group: false,
+      sort: false,
+      maxSlices: true,
+      flags: ["donut", "percentLabels", "legend", "legendValues", "dataTable"],
+    }
+  const own: ChartFlag[] = isStacked(type) ? ["percent"] : type === "line" ? ["points"] : []
+  return {
+    group: true,
+    sort: true,
+    maxSlices: false,
+    flags: ["values", ...own, "legend", "legendValues", "dataTable"],
+  }
+}
+
 export const OTHER_KEY = "__other__"
 export const isStacked = (type: ChartConfig["type"]): boolean =>
   type === "stacked-bar" || type === "stacked-column"
@@ -48,7 +86,11 @@ const bucketKey = (fields: Fields, key: string, item: Item): string => {
   return fields[key]?.type === "date" ? k.slice(0, 7) : k
 }
 
+/** For what is no category of its own: items without a value, and the rest merged together. */
+export const NEUTRAL = "var(--chart-neutral, light-dark(#898781, #8f8d87))"
+
 function colorOf(fields: Fields, key: string, value: string, index: number): string {
+  if (value === "") return NEUTRAL
   const option = fields[key]?.options?.find((o) => o.value === value)
   return option?.color ?? (CHART_COLORS[index % CHART_COLORS.length] as string)
 }
@@ -116,7 +158,7 @@ export function buildChartModel(items: Item[], fields: Fields, config: ChartConf
       {
         key: OTHER_KEY,
         label: "",
-        color: CHART_COLORS[7] as string,
+        color: NEUTRAL,
         value: restValue,
         percent: total > 0 ? (restValue / total) * 100 : 0,
       },

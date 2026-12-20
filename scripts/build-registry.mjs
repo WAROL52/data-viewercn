@@ -120,7 +120,9 @@ const items = [
     react("roadmap-scroll.ts"),
     react("roadmap-markers.tsx"),
   ]),
-  layout("chart", "Chart layout: SVG bar, line, area and pie charts with keyboard marks."),
+  layout("chart", "Chart layout: SVG bar, line, area and pie charts, configured beside them.", [
+    react("chart-panel.tsx"),
+  ]),
   layout(
     "dashboard",
     "Dashboard layout: sections in rows, edited in place.",

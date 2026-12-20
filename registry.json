@@ -321,9 +321,17 @@
     },
     {
       "name": "data-viewercn-chart",
-      "description": "Chart layout: SVG bar, line, area and pie charts with keyboard marks.",
+      "description": "Chart layout: SVG bar, line, area and pie charts, configured beside them.",
       "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "collapsible",
+        "tooltip",
+        "checkbox",
+        "field",
+        "select"
+      ],
       "type": "registry:file",
       "files": [
         {
@@ -335,6 +343,11 @@
           "path": "src/react/chart.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/chart.tsx"
+        },
+        {
+          "path": "src/react/chart-panel.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-panel.tsx"
         }
       ]
     },

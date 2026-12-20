@@ -93,6 +93,32 @@ test("a pie of one slice is a full circle, and slices past the limit merge into 
   merged.unmount()
 })
 
+test("labels that would not fit are cut, and standing ones thinned out", () => {
+  const long = Array.from({ length: 30 }, (_, i) => `Team number ${i} of the whole company`)
+  const many = long.map((team, id) => ({ id, team }))
+  const def = { team: field.select(long.map((value) => ({ value }))) }
+  const drawn = (type: ChartType) =>
+    render(
+      <ChartBlock
+        items={many}
+        fields={def}
+        config={resolveChart({ type, x: "team" }, def)}
+        t={t}
+        locale="en"
+      />,
+    ).container
+  const labels = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-slot="chart-mark"] > text')]
+      .map((el) => el.textContent ?? "")
+      .filter((text) => text.startsWith("T"))
+  const columns = labels(drawn("column"))
+  expect(columns.length).toBeLessThan(30)
+  expect(columns[0]?.endsWith("…")).toBe(true)
+  const bars = labels(drawn("bar"))
+  expect(bars).toHaveLength(30)
+  expect(bars[0]?.endsWith("…")).toBe(true)
+})
+
 test("no item means nothing to chart", () => {
   render(<ChartBlock items={[]} fields={fields} config={config("bar")} t={t} locale="en" />)
   expect(screen.getByText("Nothing to chart.")).toBeTruthy()
