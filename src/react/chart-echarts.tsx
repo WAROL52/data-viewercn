@@ -11,6 +11,7 @@ import { chart } from "../core/chart/chart.ts"
 import type { ChartModel } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option.ts"
+import { hasLevels, levelMarks } from "./chart-shapes.ts"
 
 /**
  * ECharts is loaded apart, so that the other layouts don't carry it. Not with `lazy`: a suspended
@@ -93,7 +94,18 @@ export function ChartGraphic({
   const [drawing, setDrawing] = useState<ECharts>()
   const height = chartHeight(model, width)
   const keys = markKeys(model)
-  const descriptions = descriptionsOf(model, t, locale)
+  // A sunburst and a sankey have a mark for every node of every level.
+  const nodes = hasLevels(model)
+    ? levelMarks(model, (label, key) => nameOf(t, label, key))
+    : undefined
+  const descriptions = nodes
+    ? Object.fromEntries(nodes.map((n) => [n.id, `${n.name}: ${formatNumber(n.value, locale)}`]))
+    : descriptionsOf(model, t, locale)
+  const tree =
+    nodes &&
+    Object.fromEntries(
+      nodes.map((n) => [n.id, { level: n.level, ...(n.parent ? { parent: n.parent } : {}) }]),
+    )
   const { type } = model.config
 
   useEffect(() => {
@@ -197,7 +209,14 @@ export function ChartGraphic({
     <parts.Root
       descriptions={descriptions}
       label={t(`chart.type.${type}`)}
-      onMarkSelect={(key) => onSelect(key)}
+      tree={tree}
+      // A flow lying down has its levels side by side.
+      across={type === "sankey" && !model.config.flags.includes("vertical")}
+      onMarkSelect={(mark) => {
+        const node = nodes?.find((n) => n.id === mark)
+        if (node) onSelect(node.key, node.field)
+        else onSelect(mark)
+      }}
       className="dv-chart-plot"
     >
       <div ref={measure} className="dv-chart-box" style={{ height }}>

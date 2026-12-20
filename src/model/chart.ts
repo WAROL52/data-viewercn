@@ -1,6 +1,6 @@
 /** The chart model (Q5, Q22): what to draw, independent of any rendering library. */
 import { aggregate, orderedKeys } from "./engine.ts"
-import { type Fields, type Item, optionLabel, valueKey } from "./fields.ts"
+import { type Fields, fieldLabel, type Item, optionLabel, valueKey } from "./fields.ts"
 import type { ChartConfig, ChartFlag, ChartStat } from "./state.ts"
 
 // A palette validated for colour blindness in both themes, in the order that keeps neighbours apart.
@@ -39,7 +39,7 @@ export interface ChartModel {
   total: number
   max: number
   /** The levels of a sunburst or a sankey, and what goes along each way down them. */
-  levels: { field: string; nodes: { key: string; label: string; color: string }[] }[]
+  levels: { field: string; label: string; nodes: { key: string; label: string; color: string }[] }[]
   paths: { keys: string[]; value: number }[]
   /** Where a gauge ends. */
   target: number
@@ -155,6 +155,7 @@ function hierarchy(
     const present = new Set([...ways.values()].map((w) => w.keys[depth] as string))
     return {
       field,
+      label: fieldLabel(field, fields[field]),
       nodes: orderedKeys(fields, field, present).map((key, i) => ({
         key,
         label: key === "" ? "" : optionLabel(fields[field], key),

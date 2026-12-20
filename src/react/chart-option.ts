@@ -3,17 +3,16 @@ import type { EChartsCoreOption } from "echarts/core"
 import { type ChartModel, isStacked, OTHER_KEY } from "../model/chart.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import {
-  branches,
   calendar,
   calendarHeight,
   DIAL,
   escaped,
-  flow,
   gauge,
   gaugeColumns,
+  hasLevels,
+  levelMarks,
   radar,
   sankey,
-  size,
   sunburst,
   years,
 } from "./chart-shapes.ts"
@@ -33,8 +32,10 @@ export const nameOf = (t: Translator, label: string, key: string): string =>
   key === OTHER_KEY ? t("chart.other") : label || t("common.noValue")
 
 /** What each mark stands for, in the order the drawing numbers them. */
-export const markKeys = (model: ChartModel): string[] =>
-  (model.config.type === "pie" ? model.slices : model.categories).map((m) => m.key)
+export const markKeys = (model: ChartModel): string[] => {
+  if (hasLevels(model)) return levelMarks(model, (label) => label).map((m) => m.id)
+  return (model.config.type === "pie" ? model.slices : model.categories).map((m) => m.key)
+}
 
 /** Where the drawing keeps what a mark stands for: a series, and indices of its data. */
 export function targetOf(
@@ -60,17 +61,8 @@ export function targetOf(
     const first = model.categories.findIndex((c) => c.key.startsWith(year))
     return at(mark - first, years(model).indexOf(year))
   }
-  if (type === "sankey")
-    return at(flow(model, (label) => label).nodes.findIndex((n) => n.name === `0:${key}`))
-  // A sunburst numbers its tree from the root, each ring before the ones outside it.
-  if (type === "sunburst") {
-    const rings = branches(model, (label) => label)
-    const before = rings.slice(
-      0,
-      rings.findIndex((b) => b.key === key),
-    )
-    return at(before.reduce((n, b) => n + size(b), 1))
-  }
+  if (hasLevels(model))
+    return at((levelMarks(model, (label) => label)[mark] as { dataIndex: number }).dataIndex)
   return at(mark)
 }
 

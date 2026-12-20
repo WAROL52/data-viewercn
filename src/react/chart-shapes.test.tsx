@@ -51,7 +51,9 @@ test("a sunburst has a ring for each level, and each ring filters its own field"
   )
   const series = options().series[0]
   expect(series.data[0].children[0].children[0].name).toBe("s")
-  expect(series.sort).toBe("desc")
+  // Sorted before the drawing gets it, the largest first.
+  expect(series.sort).toBeNull()
+  expect(series.data.map((r: { value: number }) => r.value)).toEqual([2, 2])
   expect(series.radius[0]).toBe("25%")
   expect(series.label.formatter({ name: "a", value: 2 })).toBe("a 2")
   expect(options().title[0].text).toBe("4")
@@ -61,6 +63,9 @@ test("a sunburst has a ring for each level, and each ring filters its own field"
   press({})
   press()
   expect(onSelect.mock.calls).toEqual([["b", "team"]])
+
+  rerender(block(config("sunburst", [], { ...levels, sort: "asc" }), onSelect))
+  expect(options().series[0].data[0].value).toBe(2)
 
   rerender(block(config("sunburst", ["drill", "rotate"]), onSelect))
   expect(options().series[0].nodeClick).toBe("rootToNode")
@@ -211,8 +216,9 @@ test("each drawing knows where it keeps a mark, and how high it is", () => {
   expect(targetOf(model("radar"), 1)).toEqual({ seriesIndex: 0, dataIndex: [0, 1] })
   expect(targetOf(model("gauge", ["byCategory"]), 1)).toEqual({ seriesIndex: 1, dataIndex: [0] })
   expect(targetOf(model("sankey"), 1)).toEqual({ seriesIndex: 0, dataIndex: [1] })
-  // Root, To do, a, b, done.
-  expect(targetOf(model("sunburst"), 1)).toEqual({ seriesIndex: 0, dataIndex: [4] })
+  // Root, To do, a, b, done: every ring is a mark.
+  expect(targetOf(model("sunburst"), 1)).toEqual({ seriesIndex: 0, dataIndex: [2] })
+  expect(targetOf(model("sunburst"), 3)).toEqual({ seriesIndex: 0, dataIndex: [4] })
   expect(chartHeight(model("radar"))).toBe(380)
   expect(chartHeight(model("sunburst"))).toBe(420)
   expect(chartHeight(model("sankey"))).toBe(320)
@@ -283,4 +289,53 @@ test("a grouping left from another type doesn't cut a gauge into pieces", () => 
 
 test("a calendar keeps its axis when there is no date field to take", () => {
   expect(resolveChart({ type: "calendar" }, { status: fields.status }).x).toBe("status")
+})
+
+const openLevels = (query: string) => {
+  const adapter = createMemoryUrlAdapter(`layout=chart&${query}`)
+  const user = userEvent.setup()
+  render(
+    <Harness fields={fields} items={items} adapter={adapter}>
+      <ChartView />
+    </Harness>,
+  )
+  const focused = () => document.activeElement?.getAttribute("aria-label")
+  return { adapter, user, focused }
+}
+
+test("every ring of a sunburst is reached from the keyboard, and filters its field", async () => {
+  const { adapter, user, focused } = openLevels("chart=sunburst&x=status&cgroup=team&cthird=size")
+  screen.getByRole("button", { name: "To do: 2" }).focus()
+  const action = vi.spyOn(drawn(), "dispatchAction")
+  await user.keyboard("{ArrowDown}")
+  expect(focused()).toBe("To do, a: 1")
+  expect(action).toHaveBeenCalledWith({ type: "highlight", seriesIndex: 0, dataIndex: [2] })
+  await user.keyboard("{ArrowRight}")
+  expect(focused()).toBe("To do, b: 1")
+  await user.keyboard("{ArrowDown}")
+  expect(focused()).toBe("To do, b, l: 1")
+  await user.keyboard("{ArrowUp}{Enter}")
+  expect([adapter.read().get("slice"), adapter.read().get("sliceValue")]).toEqual(["team", "b"])
+})
+
+test("every node of a sankey is reached from the keyboard, level by level", async () => {
+  const { adapter, user, focused } = openLevels("chart=sankey&x=status&cgroup=team&cthird=size")
+  screen.getByRole("button", { name: "To do: 2" }).focus()
+  await user.keyboard("{ArrowRight}")
+  expect(focused()).toBe("team a: 3")
+  await user.keyboard("{ArrowDown}")
+  expect(focused()).toBe("team b: 1")
+  await user.keyboard("{ArrowRight}")
+  expect(focused()).toBe("size s: 1")
+  await user.keyboard("{ArrowLeft}{Enter}")
+  expect([adapter.read().get("slice"), adapter.read().get("sliceValue")]).toEqual(["team", "a"])
+})
+
+test("an upright sankey changes level with Up and Down", async () => {
+  const { user, focused } = openLevels("chart=sankey&x=status&cgroup=team&cflags=vertical")
+  screen.getByRole("button", { name: "To do: 2" }).focus()
+  await user.keyboard("{ArrowDown}")
+  expect(focused()).toBe("team a: 3")
+  await user.keyboard("{ArrowRight}")
+  expect(focused()).toBe("team b: 1")
 })

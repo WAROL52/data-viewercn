@@ -37,7 +37,8 @@ export function branches(
 ): Branch[] {
   const level = model.levels[depth]
   if (!level) return []
-  return level.nodes.flatMap((node) => {
+  const { sort } = model.config
+  const found = level.nodes.flatMap((node) => {
     const under = paths.filter((p) => p.keys[depth] === node.key)
     if (under.length === 0) return []
     const children = branches(model, name, depth + 1, under)
@@ -52,11 +53,9 @@ export function branches(
       },
     ]
   })
+  const dir = sort === "asc" ? 1 : -1
+  return sort === "none" ? found : found.sort((a, b) => dir * (a.value - b.value))
 }
-
-/** How many nodes a branch holds, itself counted. */
-export const size = (branch: Branch): number =>
-  1 + (branch.children ?? []).reduce((sum, child) => sum + size(child), 0)
 
 const flagged = ({ model }: Shape, flag: ChartFlag): boolean => model.config.flags.includes(flag)
 
@@ -76,7 +75,6 @@ const onColor = { color: "#ffffff", textBorderColor: "rgba(0, 0, 0, 0.6)", textB
 
 export function sunburst(shape: Shape): EChartsCoreOption {
   const { model, fmt, colors, name } = shape
-  const { sort } = model.config
   const hole = flagged(shape, "donut")
   const values = flagged(shape, "values")
   return {
@@ -97,7 +95,8 @@ export function sunburst(shape: Shape): EChartsCoreOption {
         id: "rings",
         type: "sunburst",
         radius: [hole ? "25%" : 0, "95%"],
-        sort: sort === "none" ? null : sort,
+        // The data comes sorted already.
+        sort: null,
         nodeClick: flagged(shape, "drill") ? "rootToNode" : false,
         emphasis: { focus: "ancestor" },
         itemStyle: { borderColor: colors.surface, borderWidth: 1 },
@@ -204,6 +203,63 @@ export function sankey(shape: Shape): EChartsCoreOption {
     ],
   }
 }
+
+/** A node of a sunburst or a sankey, as the keyboard and screen readers meet it. */
+export interface LevelMark {
+  id: string
+  key: string
+  field: string
+  level: number
+  parent?: string
+  /** What names it: for a ring, the rings inside it too; for a flow, its level too. */
+  name: string
+  value: number
+  /** Where the drawing keeps it. */
+  dataIndex: number
+}
+
+export function levelMarks(model: ChartModel, name: Shape["name"]): LevelMark[] {
+  if (model.config.type === "sankey") {
+    const marks = flow(model, name).nodes.map((node, dataIndex) => {
+      const depth = model.levels.findIndex((l) => l.field === node.field)
+      return {
+        id: node.name,
+        key: node.key,
+        field: node.field,
+        level: depth,
+        name: depth ? `${model.levels[depth]?.label} ${node.text}` : node.text,
+        value: model.paths.reduce((n, p) => (p.keys[depth] === node.key ? n + p.value : n), 0),
+        dataIndex,
+      }
+    })
+    return marks.sort((a, b) => a.level - b.level)
+  }
+  // A sunburst numbers its tree from the root, each ring before the ones outside it.
+  const marks: LevelMark[] = []
+  const walk = (rings: Branch[], keys: string[], names: string[]): void => {
+    for (const ring of rings) {
+      const path = [...keys, ring.key]
+      const said = [...names, ring.name]
+      marks.push({
+        id: JSON.stringify(path),
+        key: ring.key,
+        field: ring.field,
+        level: keys.length,
+        ...(keys.length ? { parent: JSON.stringify(keys) } : {}),
+        name: said.join(", "),
+        value: ring.value,
+        dataIndex: marks.length + 1,
+      })
+      walk(ring.children ?? [], path, said)
+    }
+  }
+  walk(branches(model, name), [], [])
+  return marks
+}
+
+/** The drawings whose marks are nodes on levels. */
+export const hasLevels = ({ config }: ChartModel): boolean =>
+  config.type === "sunburst" || config.type === "sankey"
 
 const month = (locale: string, i: number): string =>
   new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(Date.UTC(2026, i, 1))
