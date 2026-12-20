@@ -80,7 +80,7 @@ const TRACKS: Partial<Record<FieldDef["type"], string>> = {
 }
 
 export function TableView(): ReactNode {
-  const { fields, state, result, t, api, commit, editable } = useViewer()
+  const { fields, state, result, t, api, commit, refuse, editable } = useViewer()
   const model = useMemo(() => buildTable(result, fields, state), [result, fields, state])
   const menuOf = useMenus()
   const rowMenuOf = useMenus()
@@ -120,7 +120,12 @@ export function TableView(): ReactNode {
         onCellEdit={({ row, column, text }) => {
           const parsed = parseCell(fields[column] as FieldDef, text)
           if (!parsed.ok) return t(parsed.error, parsed.params)
-          void commit(items.get(row) as Item, { [column]: parsed.value })
+          const item = items.get(row) as Item
+          const patch = { [column]: parsed.value }
+          // Said in the cell, which keeps what was typed.
+          const refused = refuse(item, patch)
+          if (refused) return refused
+          void commit(item, patch)
           return undefined
         }}
         onSort={(column, details) => api.sortBy(column, { event: details.event })}

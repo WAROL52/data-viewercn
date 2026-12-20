@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { field } from "./fields.ts"
+import { field, type Item } from "./fields.ts"
 import {
   addDays,
   buildRoadmap,
@@ -11,7 +11,7 @@ import {
   spanPatch,
   toDay,
 } from "./roadmap.ts"
-import { defaultState, type Zoom } from "./state.ts"
+import { defaultState, type ViewState, type Zoom } from "./state.ts"
 
 const fields = {
   team: field.select([{ value: "a" }, { value: "b" }]),
@@ -32,65 +32,89 @@ test("date helpers", () => {
   assert.deepEqual(dateFieldKeys(fields), ["start", "end"])
 })
 
-test("bars are placed on the time scale", () => {
-  const r = buildRoadmap(items, fields, { ...defaultState(), zoom: "day" }, "2026-03-10")
+const build = (extra: Partial<ViewState> = {}, today = "2026-03-10", list: Item[] = items) =>
+  buildRoadmap(list, fields, { ...defaultState(), zoom: "day", ...extra }, today)
+
+test("every item has a row in the view's order, with a bar when it has a date", () => {
+  const r = build()
   assert.equal(r.startKey, "start")
   assert.equal(r.endKey, "end")
-  assert.equal(r.rangeStart, "2026-02-28")
-  assert.equal(r.rangeEnd, "2026-03-21")
-  const bars = r.rows[0]?.bars ?? []
   assert.deepEqual(
-    bars.map((b) => [b.start, b.end]),
+    r.rows[0]?.entries.map((e) => [e.item.id, e.start, e.end]),
     [
-      ["2026-03-01", "2026-03-10"],
-      ["2026-03-05", "2026-03-05"],
-      ["2026-03-20", "2026-03-20"],
-      ["2026-03-15", "2026-03-15"],
+      [1, "2026-03-01", "2026-03-10"],
+      [2, "2026-03-05", "2026-03-05"],
+      [3, "2026-03-20", "2026-03-20"],
+      [4, "2026-03-15", "2026-03-15"],
+      [5, undefined, undefined],
+      [6, undefined, undefined],
     ],
   )
-  assert.equal(r.unscheduled.length, 2)
-  assert.notEqual(r.today, null)
-  assert.equal(r.ticks.length, 22)
 })
 
-test("ticks follow the zoom level", () => {
-  const ticks = (zoom: Zoom) =>
-    buildRoadmap(items, fields, { ...defaultState(), zoom }, "2026-03-10").ticks.map((t) => t.date)
-  assert.deepEqual(ticks("week").slice(0, 2), ["2026-02-16", "2026-02-23"])
-  assert.deepEqual(ticks("month").slice(0, 3), ["2026-01-01", "2026-02-01", "2026-03-01"])
-  assert.deepEqual(ticks("quarter").slice(0, 2), ["2025-10-01", "2026-01-01"])
-  assert.deepEqual(ticks("year").slice(0, 2), ["2025-01-01", "2026-01-01"])
+test("the range holds every date and today, with room around them that grows with the zoom", () => {
+  const r = build()
+  assert.equal(r.rangeStart, "2026-01-30")
+  assert.equal(r.rangeEnd, "2026-04-19")
+  assert.equal(r.days, 80)
+  assert.equal(r.today, (39 / 80) * 100)
+  assert.equal(build({}, "2030-01-01").rangeEnd, "2030-01-31")
+  assert.equal(build({ zoom: "year" }).rangeStart, "2024-03-01")
 })
 
-test("groups make several rows, and today can be out of range", () => {
-  const r = buildRoadmap(
-    items,
-    fields,
-    { ...defaultState(), group: "team", zoom: "day" },
-    "2030-01-01",
-  )
+test("the scale has a row of periods over a row of days, weeks or months", () => {
+  const of = (zoom: Zoom) => {
+    const r = build({ zoom })
+    return [r.periods.map((t) => t.date), r.ticks.map((t) => t.date)] as const
+  }
+  const [months, days] = of("day")
+  assert.deepEqual(months, ["2026-01-30", "2026-02-01", "2026-03-01", "2026-04-01"])
+  assert.equal(days.length, 80)
+  assert.deepEqual(of("week")[1].slice(0, 2), ["2025-12-31", "2026-01-01"])
+  assert.deepEqual(of("month")[0].slice(0, 2), ["2025-11-01", "2025-12-01"])
+  assert.equal(of("month")[1][0], "2025-11-01")
+  assert.deepEqual(of("quarter")[1].slice(0, 2), ["2025-06-04", "2025-06-09"])
+  assert.deepEqual(of("year")[0].slice(0, 2), ["2024-03-01", "2025-01-01"])
+  assert.deepEqual(of("year")[1].slice(0, 2), ["2024-03-01", "2024-04-01"])
+  assert.equal(build({ zoom: "month" }).periods[0]?.left, 0)
+})
+
+test("markers are the days of the chosen date fields, once each with their items", () => {
+  assert.deepEqual(build().markers, [])
+  const r = build({ markers: ["end", "nope"] })
   assert.deepEqual(
-    r.rows.map((x) => x.key),
-    ["a", "b"],
+    r.markers.map((m) => [m.field, m.date, m.items.map((i) => i.id)]),
+    [
+      ["end", "2026-03-01", [4]],
+      ["end", "2026-03-10", [1]],
+      ["end", "2026-03-20", [3]],
+    ],
   )
-  assert.equal(r.rows[0]?.bars.length, 3)
-  assert.equal(r.today, null)
 })
 
-test("with no scheduled item the range is around today; with no date field nothing is scheduled", () => {
-  const r = buildRoadmap([], fields, { ...defaultState(), zoom: "day" }, "2026-03-10")
-  assert.equal(r.rangeStart, "2026-03-09")
-  assert.equal(r.rows[0]?.bars.length, 0)
+test("groups make several rows", () => {
+  const r = build({ group: "team" })
+  assert.deepEqual(
+    r.rows.map((x) => [x.key, x.entries.length]),
+    [
+      ["a", 5],
+      ["b", 1],
+    ],
+  )
+})
+
+test("the date fields are chosen, or left out", () => {
   const none = buildRoadmap([{ id: 1 }], { title: field.text() }, defaultState(), "2026-03-10")
   assert.equal(none.startKey, undefined)
-  assert.equal(none.unscheduled.length, 1)
-  const chosen = buildRoadmap(
-    items,
-    fields,
-    { ...defaultState(), start: "end", end: "end" },
-    "2026-03-10",
-  )
-  assert.equal(chosen.startKey, "end")
+  assert.equal(none.rows[0]?.entries[0]?.start, undefined)
+  assert.equal(build({ start: "end", end: "end" }).startKey, "end")
+  const noStart = build({ start: "" })
+  assert.equal(noStart.startKey, undefined)
+  assert.equal(noStart.endKey, "end")
+  assert.equal(noStart.rows[0]?.entries[0]?.start, "2026-03-10")
+  const noEnd = build({ end: "" })
+  assert.equal(noEnd.endKey, undefined)
+  assert.equal(noEnd.rows[0]?.entries[0]?.end, "2026-03-01")
   const single = buildRoadmap(items, { d: field.date() }, defaultState(), "2026-03-10")
   assert.equal(single.endKey, "d")
 })
@@ -100,25 +124,18 @@ test("day numbers round-trip with dates", () => {
   assert.equal(toDay("2026-03-11") - toDay("2026-03-10"), 1)
 })
 
-test("the scale gives spans in days, with an exclusive end, per track", () => {
-  const r = buildRoadmap(
-    items,
-    fields,
-    { ...defaultState(), zoom: "day", group: "team" },
-    "2026-03-10",
-  )
-  const scale = roadmapScale(r)
-  assert.deepEqual(scale.tracks, ["a", "b"])
-  assert.equal(scale.min, toDay("2026-02-28"))
-  assert.equal(scale.max, toDay("2026-03-21") + 1)
-  const first = scale.spans[0]
-  assert.deepEqual(first, {
+test("the scale gives each item a track, and a span in days with an exclusive end", () => {
+  const scale = roadmapScale(build({ group: "team" }))
+  assert.deepEqual(scale.tracks, ["1", "3", "4", "5", "6", "2"])
+  assert.equal(scale.min, toDay("2026-01-30"))
+  assert.equal(scale.max, toDay("2026-04-19") + 1)
+  assert.deepEqual(scale.spans[0], {
     id: "1",
-    track: "a",
+    track: "1",
     start: toDay("2026-03-01"),
     end: toDay("2026-03-10") + 1,
   })
-  assert.equal(scale.spans.find((s) => s.id === "2")?.end, toDay("2026-03-05") + 1)
+  assert.equal(scale.spans.length, 4)
 })
 
 test("spanPatch writes both date fields, and nothing without a date field", () => {

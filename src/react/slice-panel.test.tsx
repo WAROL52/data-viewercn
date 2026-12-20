@@ -42,6 +42,15 @@ test("it lists the values of the sliced field with their counts", () => {
   ).toEqual(["To do2", "done0", "No value1"])
 })
 
+test("it takes the height left in the window, and its values scroll in it", () => {
+  show("slice=status")
+  const aside = document.querySelector<HTMLElement>('[data-slot="dv-slice"]') as HTMLElement
+  // jsdom lays nothing out: the panel starts at the top of a window 768px high.
+  expect(aside.style.height).toBe("752px")
+  const list = panel().closest('[data-slot="dv-slice-list"]') as HTMLElement
+  expect(list.className).toContain("overflow-y-auto")
+})
+
 test("pressing a value shows its items, and pressing it again all of them", async () => {
   const adapter = show("slice=status")
   const user = userEvent.setup()

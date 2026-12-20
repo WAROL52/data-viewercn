@@ -88,8 +88,15 @@ export interface ViewState {
   zoom: Zoom
   /** Left out for the default, between rows. */
   lines?: TableLines
+  /** The date fields of the roadmap's bars; `""` for a bar that goes without that date. */
   start?: string
   end?: string
+  /** The date fields whose days mark the roadmap. */
+  markers?: string[]
+  /** The roadmap's titles are shown whole. */
+  fullTitles?: boolean
+  /** The roadmap's items show their dates. */
+  showDates?: boolean
   chart?: Partial<ChartConfig>
   item?: string
   view?: string
@@ -207,10 +214,15 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   state.zoom = oneOf(ZOOMS, get("zoom")) ?? "month"
   const lines = oneOf(TABLE_LINES, get("lines"))
   if (lines && lines !== "rows") state.lines = lines
-  const start = known(get("start"), fields)
-  if (start) state.start = start
-  const end = known(get("end"), fields)
-  if (end) state.end = end
+  const markers = list(get("markers")).filter((k) => k in fields)
+  if (markers.length) state.markers = markers
+  // A dash is a date the view goes without.
+  const start = get("start") === "-" ? "" : known(get("start"), fields)
+  if (start !== undefined) state.start = start
+  const end = get("end") === "-" ? "" : known(get("end"), fields)
+  if (end !== undefined) state.end = end
+  if (get("titles") === "full") state.fullTitles = true
+  if (get("dates") === "1") state.showDates = true
 
   const chart: Partial<ChartConfig> = {}
   const type = oneOf(CHART_TYPES, get("chart"))
@@ -268,8 +280,11 @@ export function serializeState(state: ViewState): URLSearchParams {
   set("fields", state.fields?.join(","))
   if (state.zoom !== "month") p.set("zoom", state.zoom)
   set("lines", state.lines)
-  set("start", state.start)
-  set("end", state.end)
+  set("markers", state.markers?.join(","))
+  set("start", state.start === "" ? "-" : state.start)
+  set("end", state.end === "" ? "-" : state.end)
+  if (state.fullTitles) p.set("titles", "full")
+  if (state.showDates) p.set("dates", "1")
   const c = state.chart
   if (c) {
     set("chart", c.type)
@@ -305,8 +320,11 @@ export const STATE_KEYS = [
   "fields",
   "zoom",
   "lines",
+  "markers",
   "start",
   "end",
+  "titles",
+  "dates",
   "chart",
   "x",
   "cgroup",

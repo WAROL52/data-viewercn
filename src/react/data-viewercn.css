@@ -98,24 +98,46 @@
      parts, which the standard properties would switch off. */
   @supports not selector(::-webkit-scrollbar) {
     [data-slot="table"],
-    [data-slot="board"] {
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"] {
       scrollbar-width: thin;
       scrollbar-color: color-mix(in oklab, var(--muted-foreground) 70%, transparent)
         var(--background);
     }
   }
 
-  :is([data-slot="table"], [data-slot="board"])::-webkit-scrollbar {
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar {
     width: 0.75rem;
     height: 0.75rem;
   }
 
-  :is([data-slot="table"], [data-slot="board"])::-webkit-scrollbar-track,
-  :is([data-slot="table"], [data-slot="board"])::-webkit-scrollbar-corner {
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-track,
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-corner {
     background: var(--background);
   }
 
-  :is([data-slot="table"], [data-slot="board"])::-webkit-scrollbar-thumb {
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-thumb {
     min-height: 2rem;
     min-width: 2rem;
     background: color-mix(in oklab, var(--muted-foreground) 70%, var(--background));
@@ -124,8 +146,18 @@
     border-radius: 999px;
   }
 
-  :is([data-slot="table"], [data-slot="board"])::-webkit-scrollbar-thumb:hover,
-  :is([data-slot="table"], [data-slot="board"])::-webkit-scrollbar-thumb:active {
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-thumb:hover,
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-thumb:active {
     background-color: var(--muted-foreground);
     border-width: 2px;
   }
@@ -496,7 +528,7 @@
     transform: scaleX(-1);
   }
 
-  [data-slot="board"]:has(.dv-lane-head) {
+  :is([data-slot="board"], [data-slot="roadmap"]):has(.dv-lane-head) {
     scroll-padding-block-start: calc(var(--dv-head-height) + 2.75rem);
   }
 
@@ -580,69 +612,334 @@
     opacity: 0.5;
   }
 
-  /* Roadmap */
+  /* Roadmap: the titles stay at the start, the scale at the top, the timeline scrolls. */
   .dv-roadmap {
     display: grid;
-    gap: 8px;
-    justify-items: start;
+    gap: 6px;
+  }
+
+  .dv-roadmap-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
   }
 
   [data-slot="roadmap"] {
-    justify-self: stretch;
+    --dv-head-height: 3.25rem;
+    --dv-row-height: 2.25rem;
+    container-type: inline-size;
+    height: 70dvh;
+    overflow: auto;
     border: 1px solid var(--border);
-    overflow: hidden;
+    scroll-padding-block-start: var(--dv-head-height);
+    scroll-padding-inline-start: min(var(--dv-side), 55cqi);
   }
 
-  .dv-ticks {
-    position: relative;
-    height: 1.75rem;
+  /* With markers, the scale gets a band of its own under the dates, for their flags. */
+  [data-slot="roadmap"]:has(.dv-gantt-flags) {
+    --dv-flag-lane: 0.875rem;
+    --dv-head-height: 4.125rem;
+  }
+
+  .dv-gantt-head,
+  .dv-gantt-row {
+    display: grid;
+    grid-template-columns: min(var(--dv-side), 55cqi) var(--dv-width);
+    width: max-content;
+  }
+
+  .dv-gantt-head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: var(--dv-head-height);
     border-bottom: 1px solid var(--border);
-    color: var(--muted-foreground);
+    background: var(--background);
   }
 
-  .dv-ticks span {
+  .dv-gantt-corner,
+  .dv-gantt-side {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    border-inline-end: 1px solid var(--border);
+    background: var(--background);
+  }
+
+  .dv-gantt-corner {
+    display: flex;
+    align-items: end;
+    padding: 6px 10px;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
+
+  .dv-gantt-scale {
+    position: relative;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dv-gantt-period {
     position: absolute;
     top: 4px;
-    padding-inline-start: 4px;
+    height: 1.25rem;
     border-inline-start: 1px solid var(--border);
     white-space: nowrap;
   }
 
-  .dv-track-label {
-    display: block;
-    padding: 4px 8px;
-    background: var(--muted);
+  /* A month's name stays in sight while its days are. */
+  .dv-gantt-period span {
+    position: sticky;
+    inset-inline-start: calc(min(var(--dv-side), 55cqi) + 8px);
+    padding-inline-start: 8px;
+    color: var(--foreground);
     font-weight: 600;
   }
 
-  [data-slot="roadmap-track"] {
-    height: calc(var(--dv-lanes, 1) * 2rem);
+  .dv-gantt-tick {
+    position: absolute;
+    bottom: calc(4px + var(--dv-flag-lane, 0px));
+    padding-inline-start: 4px;
+    white-space: nowrap;
+  }
+
+  .dv-gantt-tick[data-today] {
+    min-width: 1.25rem;
+    padding-inline: 4px;
+    text-align: center;
+    color: var(--background);
+    background: var(--destructive);
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .dv-gantt-body {
+    position: relative;
+    width: max-content;
+    min-width: 100%;
+    min-height: calc(100% - var(--dv-head-height) - 1px);
+  }
+
+  .dv-gantt-lines {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: min(var(--dv-side), 55cqi);
+    width: var(--dv-width);
+    pointer-events: none;
+  }
+
+  /* Marked days: tinted, or hatched when no bar starts or ends there. */
+  .dv-gantt-day {
+    position: absolute;
+    inset-block: 0;
+  }
+
+  .dv-gantt-scale .dv-gantt-day {
+    top: auto;
+    height: calc(1.625rem + var(--dv-flag-lane, 0px));
+  }
+
+  .dv-gantt-day[data-day="holiday"],
+  .dv-gantt-swatch[data-day="holiday"] {
+    background: color-mix(in oklab, var(--destructive) 11%, transparent);
+  }
+
+  .dv-gantt-scale .dv-gantt-day[data-day="holiday"] {
+    border-bottom: 2px solid var(--destructive);
+  }
+
+  .dv-gantt-day[data-day="special"],
+  .dv-gantt-swatch[data-day="special"] {
+    background: color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+
+  .dv-gantt-scale .dv-gantt-day[data-day="special"] {
+    border-bottom: 2px dotted var(--primary);
+  }
+
+  .dv-gantt-swatch[data-day="holiday"] {
+    border: 1px solid var(--destructive);
+  }
+
+  .dv-gantt-swatch[data-day="special"] {
+    border: 1px solid var(--primary);
+  }
+
+  .dv-gantt-swatch[data-day="disabled"] {
+    border: 1px solid var(--muted-foreground);
+  }
+
+  .dv-gantt-day[data-day="disabled"],
+  .dv-gantt-swatch[data-day="disabled"] {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--muted-foreground) 35%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+  }
+
+  .dv-gantt-lines i:where(:not(.dv-gantt-day)) {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: color-mix(in oklab, var(--border) 70%, transparent);
+  }
+
+  .dv-gantt-lines .dv-gantt-marker {
+    width: 0;
+    background: none;
+    border-inline-start: 1px dashed color-mix(in oklab, var(--ring) 60%, transparent);
+  }
+
+  .dv-gantt-lines .dv-today {
+    width: 2px;
+    background: var(--destructive);
+  }
+
+  .dv-gantt-row {
+    position: relative;
+    height: var(--dv-row-height);
+  }
+
+  .dv-gantt-side {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding-inline: 8px;
     border-bottom: 1px solid var(--border);
   }
 
-  .dv-today {
-    position: absolute;
-    inset-block: 0;
-    width: 2px;
-    background: var(--destructive);
+  .dv-gantt-number {
+    flex: none;
+    min-width: 2.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dv-gantt-dates {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  [data-slot="roadmap-track"] {
+    height: var(--dv-row-height);
+  }
+
+  .dv-gantt-row:hover [data-slot="roadmap-track"] {
+    background: color-mix(in oklab, var(--muted) 45%, transparent);
   }
 
   [data-slot="roadmap-bar"] {
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    overflow: hidden;
+    /* Clipped, not hidden: the title can then stick to what shows of the timeline. */
+    overflow: clip;
     padding-inline: 10px;
     white-space: nowrap;
-    color: var(--primary-foreground);
-    background: var(--primary);
-    border-block: 2px solid var(--background);
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--primary) 16%, var(--background));
+    border: 1px solid color-mix(in oklab, var(--primary) 55%, var(--background));
+    border-block-width: 1px;
+    border-radius: 6px;
+    /* The track sets it from the top at its own height: here it keeps one height, in the middle. */
+    bottom: 0;
+    max-height: calc(var(--dv-row-height) - 8px);
+    margin-block: auto;
+    font-size: 0.75rem;
     cursor: grab;
+    touch-action: none;
   }
 
   [data-slot="roadmap-bar"]:focus-visible {
     outline-offset: 1px;
     outline-color: var(--ring);
+  }
+
+  /* A bar's title stays in sight while its bar is. */
+  [data-slot="roadmap-bar"] > span:not([data-slot]) {
+    position: sticky;
+    inset-inline-start: calc(min(var(--dv-side), 55cqi) + 10px);
+  }
+
+  /* Titles shown whole go on several lines, and their row grows with them. */
+  [data-wrap] .dv-gantt-row {
+    height: auto;
+    min-height: var(--dv-row-height);
+  }
+
+  [data-wrap] .dv-gantt-row [data-slot="roadmap-track"] {
+    height: auto;
+  }
+
+  [data-wrap] .dv-gantt-side {
+    padding-block: 4px;
+  }
+
+  .dv-gantt-act {
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    width: 1.5rem;
+  }
+
+  /* The bar an arrow led to lights up, without moving. */
+  .dv-gantt-row[data-found] [data-slot="roadmap-bar"] {
+    animation: dv-found 2.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* So do its title and numbers: the row may have no bar to show. */
+  .dv-gantt-row[data-found] .dv-gantt-side {
+    animation: dv-found-side 2.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Held long enough to be there when a far scroll arrives. */
+  @keyframes dv-found-side {
+    0%,
+    60% {
+      background: color-mix(in oklab, var(--primary) 22%, var(--background));
+    }
+  }
+
+  @keyframes dv-found {
+    0%,
+    60% {
+      background: color-mix(in oklab, var(--primary) 55%, var(--background));
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 70%, transparent);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The buttons over the timeline and on the rows glide there instead of jumping. */
+    .dv-gantt-count {
+      transition:
+        scale 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-slot="roadmap"][data-glide] {
+      scroll-behavior: smooth;
+    }
+
+    .dv-gantt-act > * {
+      transition:
+        opacity 180ms ease-out,
+        scale 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @starting-style {
+      .dv-gantt-act > * {
+        opacity: 0;
+        scale: 0.7;
+      }
+    }
   }
 
   [data-slot="roadmap-handle"] {
@@ -660,16 +957,128 @@
     inset-inline-end: 0;
   }
 
-  .dv-unscheduled {
+  [data-slot="dv-ghost"] {
+    position: absolute;
+    inset-block: 5px;
+    max-height: calc(var(--dv-row-height) - 10px);
+    margin-block: auto;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    min-width: 1.5rem;
+    border: 1px dashed var(--muted-foreground);
+    border-radius: 6px;
+    pointer-events: none;
   }
 
-  .dv-unscheduled h3 {
+  [data-slot="dv-ghost"][hidden] {
+    display: none;
+  }
+
+  [data-slot="dv-ghost"] svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  [data-slot="dv-ghost"][data-closed] {
+    border-color: var(--destructive);
+  }
+
+  [data-slot="dv-ghost"][data-closed] svg {
+    display: none;
+  }
+
+  [data-slot="dv-ghost"] span {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    z-index: 3;
+    padding: 2px 8px;
+    background: var(--foreground);
+    color: var(--background);
+    border-radius: 6px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  /* The flags sit on the lower edge of the scale, over the timeline and under the titles. */
+  .dv-gantt-axis {
+    position: relative;
+    display: grid;
+  }
+
+  .dv-gantt-flags {
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    height: 0;
+  }
+
+  /* A marker's flag: how many items its day marks, in a disc that grows when pointed. */
+  .dv-gantt-flag {
+    position: absolute;
+    bottom: 0;
+    /* The diamond stays inside the scale, so the titles cover the flags that scrolled under them. */
+    align-items: flex-end;
+    padding-block-end: 2px;
+    min-width: 0;
+    margin-inline-start: -7px;
+    padding-inline: 0;
+    cursor: pointer;
+  }
+
+  .dv-gantt-count {
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 0.65625rem;
+    height: 0.65625rem;
+    padding-inline: 1.5px;
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border-radius: 999px;
+    font-size: 0.46875rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .dv-gantt-flag:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    z-index: 1;
+  }
+
+  .dv-gantt-flag:is(:hover, :focus-visible, [aria-expanded="true"]) .dv-gantt-count {
+    /* Pointed, its number reads at ease. */
+    scale: 1.7;
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4px color-mix(in oklab, var(--ring) 55%, transparent);
+  }
+
+  /* The line of the pointed marker stands out all the way down. */
+  .dv-gantt-lines .dv-gantt-marker[data-hot] {
+    z-index: 1;
+    margin-inline-start: -1px;
+    border-inline-start: 2px solid var(--ring);
+  }
+
+  /* On a narrow screen the titles keep the room of the numbers and dates. */
+  @container (width < 36rem) {
+    .dv-gantt-number,
+    .dv-gantt-dates {
+      display: none;
+    }
+
+    .dv-gantt-side {
+      gap: 2px;
+      padding-inline: 4px;
+    }
+  }
+
+  /* A group's band runs across the titles and the timeline. */
+  [data-slot="roadmap"] .dv-lane-head {
+    z-index: 3;
+    min-width: calc(min(var(--dv-side), 55cqi) + var(--dv-width));
     margin: 0;
-    font-size: inherit;
   }
 
   /* Chart */

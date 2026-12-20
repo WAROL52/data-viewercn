@@ -9,6 +9,7 @@ import {
   ArrowDownWideNarrowIcon,
   ArrowUpDownIcon,
   ArrowUpNarrowWideIcon,
+  CalendarIcon,
   ChevronDownIcon,
   Columns3Icon,
   CopyIcon,
@@ -16,6 +17,7 @@ import {
   ListIcon,
   ListOrderedIcon,
   type LucideIcon,
+  MapPinIcon,
   PencilIcon,
   Rows2Icon,
   SaveIcon,
@@ -43,9 +45,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cardFieldKeys } from "../model/board.ts"
 import { fieldLabel, titleField } from "../model/fields.ts"
-import { LAYOUTS, TABLE_LINES, ZOOMS } from "../model/state.ts"
+import { LAYOUTS, TABLE_LINES } from "../model/state.ts"
 import { SearchBox } from "./filter-box.tsx"
 import { LAYOUT_ICONS } from "./layout-icons.ts"
+import { DateItems, MarkerItems, useDateKeys, ZoomItems } from "./roadmap-menus.tsx"
 import { type OpenView, useViewer } from "./viewer.tsx"
 
 interface Choice {
@@ -164,6 +167,39 @@ function FieldsRow(): ReactNode {
   )
 }
 
+/** The roadmap's markers, in the View menu. */
+function MarkersRow(): ReactNode {
+  const { fields, state, t } = useViewer()
+  const shown = (state.markers ?? []).map((key) => fieldLabel(key, fields[key]))
+  return (
+    <Row
+      icon={MapPinIcon}
+      label={t("roadmap.markers")}
+      empty={shown.length === 0}
+      value={<span className="truncate">{shown.join(", ") || t("toolbar.none")}</span>}
+    >
+      <MarkerItems />
+    </Row>
+  )
+}
+
+/** The roadmap's date fields, in the View menu. */
+function DatesRow(): ReactNode {
+  const { fields, t } = useViewer()
+  const { start, end } = useDateKeys()
+  const shown = [start, end].filter(Boolean).map((key) => fieldLabel(key, fields[key]))
+  return (
+    <Row
+      icon={CalendarIcon}
+      label={t("toolbar.dates")}
+      empty={shown.length === 0}
+      value={<span className="truncate">{shown.join(", ") || t("toolbar.none")}</span>}
+    >
+      <DateItems />
+    </Row>
+  )
+}
+
 export function ViewOptions(): ReactNode {
   const { fields, state, api, t, openView } = useViewer()
   const none = { value: "", label: t("toolbar.none") }
@@ -245,6 +281,7 @@ export function ViewOptions(): ReactNode {
             choices={byValue(t("toolbar.noGrouping"))}
             onChange={(field) => void api.setGroup(field)}
           />
+          {state.layout === "roadmap" ? <MarkersRow /> : null}
           <Row
             icon={ArrowUpDownIcon}
             label={t("toolbar.sortBy")}
@@ -288,6 +325,18 @@ export function ViewOptions(): ReactNode {
               </>
             ) : null}
           </Row>
+          {state.layout === "roadmap" ? (
+            <>
+              <DatesRow />
+              <Row
+                icon={ZoomInIcon}
+                label={t("toolbar.zoom")}
+                value={<span className="truncate">{t(`zoom.${state.zoom}`)}</span>}
+              >
+                <ZoomItems />
+              </Row>
+            </>
+          ) : null}
           <Choose
             icon={ListOrderedIcon}
             name="sum"
@@ -304,17 +353,28 @@ export function ViewOptions(): ReactNode {
             choices={byValue(t("toolbar.noSlicing"))}
             onChange={(field) => void api.setSlice(field)}
           />
-          {state.layout === "roadmap" ? (
-            <Choose
-              icon={ZoomInIcon}
-              name="zoom"
-              label={t("toolbar.zoom")}
-              value={state.zoom}
-              choices={ZOOMS.map((zoom) => ({ value: zoom, label: t(`zoom.${zoom}`) }))}
-              onChange={(zoom) => void api.setZoom(zoom)}
-            />
-          ) : null}
         </DropdownMenuGroup>
+        {state.layout === "roadmap" ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuCheckboxItem
+                value="truncate"
+                checked={!state.fullTitles}
+                onCheckedChange={(on) => void api.setFullTitles(!on)}
+              >
+                {t("toolbar.truncate")}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                value="dates"
+                checked={state.showDates === true}
+                onCheckedChange={(on) => void api.setShowDates(on)}
+              >
+                {t("toolbar.showDates")}
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
+          </>
+        ) : null}
         {openView ? <ViewActions view={openView} /> : null}
       </DropdownMenuContent>
     </DropdownMenu>

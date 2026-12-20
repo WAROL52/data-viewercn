@@ -245,3 +245,61 @@ test("a drag does not open the bar", async () => {
     view.unmount()
   }
 })
+
+test("Up and Down ask to carry a bar to another group, when the roadmap has groups to offer", async () => {
+  const seen: [string, number][] = []
+  const view = open(options({ onShift: (id, step) => void seen.push([id, step]) }))
+  try {
+    await view.keys("Tab", "ArrowDown", "ArrowUp", "ArrowRight")
+    expect(seen).toEqual([
+      ["a", 1],
+      ["a", -1],
+    ])
+    expect(view.state.spans[0]).toMatchObject({ track: "Ana", start: 3 })
+  } finally {
+    view.unmount()
+  }
+})
+
+test("a click on an empty track draws the bar the roadmap makes for it, but not by touch", () => {
+  const view = open(
+    options({
+      defaultSpans: [],
+      size: 2,
+      create: (span) => ({ ...span, id: span.track, title: "New" }),
+    }),
+    `<root><track value="Ana"></track></root>`,
+  )
+  try {
+    const track = view.part("track", "Ana") as HTMLElement
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 300, 20)
+    const press = (pointerType: string) => {
+      const at = { bubbles: true, button: 0, pointerId: 1, clientX: 50, clientY: 5, pointerType }
+      track.dispatchEvent(new PointerEvent("pointerdown", at))
+      document.dispatchEvent(new PointerEvent("pointerup", at))
+    }
+    press("touch")
+    expect(view.state.spans).toEqual([])
+    press("mouse")
+    expect(view.state.spans).toMatchObject([{ id: "Ana", start: 5, end: 7 }])
+  } finally {
+    view.unmount()
+  }
+})
+
+test("without a bar to make, a press on a track draws nothing", () => {
+  const view = open(
+    options({ defaultSpans: [], size: 1 }),
+    `<root><track value="Ana"></track></root>`,
+  )
+  try {
+    const track = view.part("track", "Ana") as HTMLElement
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 300, 20)
+    const at = { bubbles: true, button: 0, pointerId: 1, clientX: 50, clientY: 5 }
+    track.dispatchEvent(new PointerEvent("pointerdown", at))
+    document.dispatchEvent(new PointerEvent("pointerup", at))
+    expect(view.state.spans).toEqual([])
+  } finally {
+    view.unmount()
+  }
+})

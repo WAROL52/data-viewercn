@@ -211,3 +211,19 @@ test("the board's column order is part of the view", () => {
   assert.deepEqual(state.columnOrder, ["done", "", "todo"])
   assert.equal(serializeState(state).get("order"), "done,%,todo")
 })
+
+test("the roadmap's markers, missing dates and display options are part of the view", () => {
+  const fields = { title: { type: "text" }, due: { type: "date" } } as const
+  const state = parseState(
+    new URLSearchParams("start=-&end=due&markers=due,nope&titles=full&dates=1"),
+    fields,
+  )
+  assert.equal(state.start, "")
+  assert.equal(state.end, "due")
+  assert.deepEqual(state.markers, ["due"])
+  assert.equal(state.fullTitles, true)
+  assert.equal(state.showDates, true)
+  assert.equal(serializeState(state).toString(), "markers=due&start=-&end=due&titles=full&dates=1")
+  assert.equal(parseState(new URLSearchParams("end=-"), fields).end, "")
+  assert.equal(serializeState({ ...defaultState(), end: "" }).toString(), "end=-")
+})

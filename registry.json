@@ -14,6 +14,11 @@
           "target": "~/data-viewercn/model/board.ts"
         },
         {
+          "path": "src/model/calendar.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/calendar.ts"
+        },
+        {
           "path": "src/model/chart.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/model/chart.ts"
@@ -173,6 +178,11 @@
           "target": "~/data-viewercn/react/group-line.tsx"
         },
         {
+          "path": "src/react/roadmap-menus.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap-menus.tsx"
+        },
+        {
           "path": "src/react/use-menus.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/use-menus.ts"
@@ -269,11 +279,16 @@
     {
       "name": "data-viewercn-roadmap",
       "description": "Roadmap layout: bars on a time scale, moved and resized.",
-      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26"],
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
         "button",
-        "toggle-group"
+        "collapsible",
+        "dropdown-menu",
+        "dialog",
+        "input",
+        "toggle-group",
+        "popover"
       ],
       "type": "registry:file",
       "files": [
@@ -286,6 +301,21 @@
           "path": "src/react/roadmap.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/roadmap.tsx"
+        },
+        {
+          "path": "src/react/calendar-editor.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/calendar-editor.tsx"
+        },
+        {
+          "path": "src/react/roadmap-scroll.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap-scroll.ts"
+        },
+        {
+          "path": "src/react/roadmap-markers.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap-markers.tsx"
         }
       ]
     },

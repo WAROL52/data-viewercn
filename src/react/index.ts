@@ -1,4 +1,5 @@
 export * from "./board.tsx"
+export * from "./calendar-editor.tsx"
 export * from "./chart.tsx"
 export * from "./dashboard.tsx"
 export * from "./detail.tsx"

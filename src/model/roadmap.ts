@@ -15,61 +15,72 @@ export function addDays(iso: string, n: number): string {
 const validDay = (s: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
 
-export interface RoadmapBar {
+/** An item and its days; without them it is not scheduled. */
+export interface RoadmapEntry {
   item: Item
-  start: string
-  end: string
+  start?: string
+  end?: string
 }
 export interface RoadmapRow {
   key: string
   label: string
-  bars: RoadmapBar[]
+  entries: RoadmapEntry[]
 }
 export interface RoadmapTick {
   date: string
   left: number
+}
+/** A day the items have in a date field that marks the timeline. */
+export interface RoadmapMarker {
+  field: string
+  date: string
+  left: number
+  items: Item[]
 }
 export interface Roadmap {
   startKey: string | undefined
   endKey: string | undefined
   rangeStart: string
   rangeEnd: string
+  /** How many days the range covers. */
+  days: number
+  /** The months or years over the scale. */
+  periods: RoadmapTick[]
+  /** The days, weeks or months under them. */
   ticks: RoadmapTick[]
-  /** Percent position of today, or null when outside the range. */
-  today: number | null
+  /** Percent position of today. */
+  today: number
+  markers: RoadmapMarker[]
   rows: RoadmapRow[]
-  unscheduled: Item[]
 }
 
 export function dateFieldKeys(fields: Fields): string[] {
   return Object.keys(fields).filter((k) => fields[k]?.type === "date")
 }
 
-function tickDates(from: string, to: string, zoom: Zoom): string[] {
+type Unit = "day" | "week" | "month" | "year"
+
+/** What each zoom puts on the two rows of the scale, and the days kept around the data. */
+const SCALES: Record<Zoom, { period: Unit; tick: Unit; pad: number }> = {
+  day: { period: "month", tick: "day", pad: 30 },
+  week: { period: "month", tick: "day", pad: 60 },
+  month: { period: "month", tick: "day", pad: 120 },
+  quarter: { period: "month", tick: "week", pad: 270 },
+  year: { period: "year", tick: "month", pad: 730 },
+}
+
+/** The first day of every unit of the range, the range's own first day standing for the first. */
+function unitDates(from: string, to: string, unit: Unit): string[] {
+  const start = new Date(`${from}T00:00:00Z`)
+  const next = (d: Date): Date => {
+    if (unit === "day") return new Date(d.getTime() + DAY)
+    if (unit === "week") return new Date(d.getTime() + (7 - ((d.getUTCDay() + 6) % 7)) * DAY)
+    if (unit === "month") return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))
+    return new Date(Date.UTC(d.getUTCFullYear() + 1, 0, 1))
+  }
   const out: string[] = []
-  let d = new Date(`${from}T00:00:00Z`)
-  const end = toDay(to)
-  const step = (): void => {
-    if (zoom === "day") d = new Date(d.getTime() + DAY)
-    else if (zoom === "week") d = new Date(d.getTime() + 7 * DAY)
-    else
-      d = new Date(
-        Date.UTC(
-          d.getUTCFullYear(),
-          d.getUTCMonth() + (zoom === "month" ? 1 : zoom === "quarter" ? 3 : 12),
-          1,
-        ),
-      )
-  }
-  if (zoom === "week") d = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY)
-  if (zoom === "month") d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))
-  if (zoom === "quarter")
-    d = new Date(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1))
-  if (zoom === "year") d = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
-  while (Math.floor(d.getTime() / DAY) <= end) {
+  for (let d = start; d.getTime() / DAY <= toDay(to); d = next(d))
     out.push(d.toISOString().slice(0, 10))
-    step()
-  }
   return out
 }
 
@@ -80,52 +91,70 @@ export function buildRoadmap(
   today: string,
 ): Roadmap {
   const dates = dateFieldKeys(fields)
-  const startKey = state.start ?? dates[0]
-  const endKey = state.end ?? dates[1] ?? startKey
+  // An empty key is a date the view goes without.
+  const startKey = (state.start ?? dates[0]) || undefined
+  const endKey = (state.end ?? dates[1] ?? startKey) || undefined
   const read = (item: Item, key: string | undefined): string =>
     key ? valueKey(fields[key], item[key]) : ""
-  const scheduled: { item: Item; start: string; end: string }[] = []
-  const unscheduled: Item[] = []
-  for (const item of items) {
+  const entry = (item: Item): RoadmapEntry => {
     const s = read(item, startKey)
     const e = read(item, endKey)
     const start = validDay(s) ? s : validDay(e) ? e : ""
     const end = validDay(e) && e >= start ? e : start
-    if (start) scheduled.push({ item, start, end })
-    else unscheduled.push(item)
+    return start ? { item, start, end } : { item }
   }
+  const byItem = new Map(items.map((item) => [item, entry(item)]))
 
-  const minStart = scheduled.reduce(
-    (m, s) => (s.start < m ? s.start : m),
-    scheduled[0]?.start ?? today,
-  )
-  const maxEnd = scheduled.reduce((m, s) => (s.end > m ? s.end : m), scheduled[0]?.end ?? today)
-  const pad = { day: 1, week: 7, month: 30, quarter: 90, year: 365 }[state.zoom]
-  const rangeStart = addDays(minStart, -pad)
-  const rangeEnd = addDays(maxEnd, pad)
-  const span = toDay(rangeEnd) - toDay(rangeStart) + 1
-  const pct = (iso: string): number => ((toDay(iso) - toDay(rangeStart)) / span) * 100
+  let first = today
+  let last = today
+  for (const { start, end } of byItem.values()) {
+    if (start && start < first) first = start
+    if (end && end > last) last = end
+  }
+  const { period, tick, pad } = SCALES[state.zoom]
+  const rangeStart = addDays(first, -pad)
+  const rangeEnd = addDays(last, pad)
+  const days = toDay(rangeEnd) - toDay(rangeStart) + 1
+  const pct = (iso: string): number => ((toDay(iso) - toDay(rangeStart)) / days) * 100
+  const scale = (unit: Unit): RoadmapTick[] =>
+    unitDates(rangeStart, rangeEnd, unit).map((date) => ({ date, left: pct(date) }))
 
-  const byItem = new Map(scheduled.map((s) => [s.item, s]))
-  const scheduledItems = scheduled.map((s) => s.item)
-  const rows: RoadmapRow[] = state.group
-    ? groupItems(scheduledItems, fields, state.group, { op: "count" }).map((g) => ({
-        key: g.key,
-        label: g.label,
-        bars: g.items.map((i) => byItem.get(i) as RoadmapBar),
-      }))
-    : [{ key: "", label: "", bars: scheduled }]
+  const rowOf = (key: string, label: string, list: Item[]): RoadmapRow => ({
+    key,
+    label,
+    entries: list.map((item) => byItem.get(item) as RoadmapEntry),
+  })
+  const rows = state.group
+    ? groupItems(items, fields, state.group, { op: "count" }).map((g) =>
+        rowOf(g.key, g.label, g.items),
+      )
+    : [rowOf("", "", items)]
 
-  const inRange = today >= rangeStart && today <= rangeEnd
+  const markers = (state.markers ?? [])
+    .filter((key) => dates.includes(key))
+    .flatMap((key) => {
+      const on = new Map<string, Item[]>()
+      for (const item of items) {
+        const date = read(item, key)
+        if (validDay(date) && date >= rangeStart && date <= rangeEnd)
+          on.set(date, [...(on.get(date) ?? []), item])
+      }
+      return [...on]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, list]) => ({ field: key, date, left: pct(date), items: list }))
+    })
+
   return {
     startKey,
     endKey,
     rangeStart,
     rangeEnd,
-    ticks: tickDates(rangeStart, rangeEnd, state.zoom).map((date) => ({ date, left: pct(date) })),
-    today: inRange ? pct(today) : null,
+    days,
+    periods: scale(period),
+    ticks: scale(tick),
+    today: pct(today),
+    markers,
     rows,
-    unscheduled,
   }
 }
 
@@ -150,14 +179,12 @@ export function roadmapScale(roadmap: Roadmap): RoadmapScale {
   return {
     min: toDay(roadmap.rangeStart),
     max: toDay(roadmap.rangeEnd) + 1,
-    tracks: roadmap.rows.map((r) => r.key),
+    tracks: roadmap.rows.flatMap((r) => r.entries.map((e) => String(e.item.id))),
     spans: roadmap.rows.flatMap((row) =>
-      row.bars.map((bar) => ({
-        id: String(bar.item.id),
-        track: row.key,
-        start: toDay(bar.start),
-        end: toDay(bar.end) + 1,
-      })),
+      row.entries.flatMap(({ item, start, end }) => {
+        const id = String(item.id)
+        return start ? [{ id, track: id, start: toDay(start), end: toDay(end as string) + 1 }] : []
+      }),
     ),
   }
 }

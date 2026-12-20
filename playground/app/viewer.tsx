@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import type { Calendar } from "../../src/model/calendar.ts"
 import { type DashboardDef, defaultDashboard } from "../../src/model/dashboard.ts"
 import type { Fields, Item } from "../../src/model/fields.ts"
 import { createStorageViewStore, type ViewStore } from "../../src/model/store.ts"
@@ -23,7 +24,13 @@ const TODAY = "2026-03-10"
  * `ssr`: the server renders the page for the URL it got, then the page takes over.
  * `csr`: nothing renders on the server. `hybrid`: like `ssr`, with edits kept in memory.
  */
-export function Viewer(props: { mode: "ssr" | "csr" | "hybrid"; fields: Fields; data: Item[] }) {
+export function Viewer(props: {
+  mode: "ssr" | "csr" | "hybrid"
+  fields: Fields
+  data: Item[]
+  /** Days to mark, which the page then lets the reader edit. */
+  calendar?: Calendar
+}) {
   const [mounted, setMounted] = useState(props.mode !== "csr")
   useEffect(() => setMounted(true), [])
   const router = useRouter()
@@ -34,6 +41,7 @@ export function Viewer(props: { mode: "ssr" | "csr" | "hybrid"; fields: Fields; 
     navigate: (next, mode) => router[mode](next ? `${pathname}?${next}` : pathname),
   })
   const [items, setItems] = useState(props.data)
+  const [calendar, setCalendar] = useState(props.calendar)
   const [dashboard, setDashboard] = useState<DashboardDef>(defaultDashboard)
   const [store, setStore] = useState<ViewStore>()
   useEffect(() => setStore(createStorageViewStore(window.localStorage)), [])
@@ -46,6 +54,7 @@ export function Viewer(props: { mode: "ssr" | "csr" | "hybrid"; fields: Fields; 
       value={value}
       onValueChange={onValueChange}
       today={TODAY}
+      {...(calendar ? { calendar, onCalendarChange: setCalendar } : {})}
       // The actions are the app's own: these two show where they go.
       itemActions={(item) => (
         <>

@@ -19,7 +19,7 @@ const items = [
   { id: 3, title: "Idea", team: "a", start: null, end: null },
 ]
 
-test("scheduled items are bars with names and dates, and the others are listed apart", () => {
+test("every item has a row, and the scheduled ones a bar with its dates", () => {
   render(
     <Harness fields={fields} items={items} today="2026-03-10">
       <RoadmapView />
@@ -38,7 +38,8 @@ test("choosing a zoom puts it in the URL", async () => {
       <RoadmapView />
     </Harness>,
   )
-  await user.click(screen.getByRole("button", { name: "Week" }))
+  await user.click(screen.getByRole("button", { name: "Month" }))
+  await user.click(await screen.findByRole("menuitemradio", { name: "Week" }))
   expect(adapter.read().get("zoom")).toBe("week")
 })
 
@@ -74,7 +75,7 @@ test("deleting a bar unschedules its item, and grouped tracks change the group",
       <RoadmapView />
     </Harness>,
   )
-  expect(screen.getByText("a")).toBeTruthy()
+  expect(screen.getByRole("button", { name: /^a/ })).toBeTruthy()
   screen.getByRole("group", { name: /^Cart/ }).focus()
   await user.keyboard("{Delete}")
   expect(saved).toEqual([[2, { start: null, end: null }]])
@@ -107,7 +108,7 @@ test("without any date field there is nothing to schedule", () => {
   expect(screen.getByRole("button", { name: "A" })).toBeTruthy()
 })
 
-test("a track without a value is named, today is hidden when out of range, and an unscheduled item opens", async () => {
+test("a group without a value is named, and an item without dates opens from its row", async () => {
   const adapter = createMemoryUrlAdapter("group=team")
   const user = userEvent.setup()
   render(
@@ -123,19 +124,18 @@ test("a track without a value is named, today is hidden when out of range, and a
       <RoadmapView />
     </Harness>,
   )
-  expect(screen.getByText("No value")).toBeTruthy()
-  expect(document.querySelector(".dv-today")).toBeNull()
+  expect(screen.getByRole("button", { name: /^No value/ })).toBeTruthy()
   await user.click(screen.getByRole("button", { name: "Idea" }))
   expect(adapter.read().get("item")).toBe("2")
 })
 
-test("when every item is scheduled there is no unscheduled list", () => {
+test("an item with dates has no button to set them", () => {
   render(
     <Harness fields={fields} items={items.slice(0, 2)} today="2026-03-10">
       <RoadmapView />
     </Harness>,
   )
-  expect(screen.queryByText("Not scheduled")).toBeNull()
+  expect(screen.queryByRole("button", { name: /^Set the dates/ }) === null).toBe(true)
 })
 
 test("pressing a bar opens its item", async () => {

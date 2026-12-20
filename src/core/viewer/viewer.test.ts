@@ -301,3 +301,32 @@ test("setColumnOrder orders the board's columns, forgotten with the column field
     view.unmount()
   }
 })
+
+test("the roadmap's sort, markers, date fields and display options are set", () => {
+  const view = open()
+  try {
+    view.api.setSorts([
+      { field: "title", dir: "asc" },
+      { field: "points", dir: "desc" },
+    ])
+    expect(view.state.value.sort).toHaveLength(2)
+    view.api.setMarkers(["due"])
+    expect(view.state.value.markers).toEqual(["due"])
+    view.api.setMarkers([])
+    expect(view.state.value.markers).toBeUndefined()
+    view.api.setDateField("start", "")
+    view.api.setDateField("end", "due")
+    expect([view.state.value.start, view.state.value.end]).toEqual(["", "due"])
+    view.api.setFullTitles(true)
+    view.api.setShowDates(true)
+    expect([view.state.value.fullTitles, view.state.value.showDates]).toEqual([true, true])
+    view.api.setFullTitles(false)
+    view.api.setShowDates(false)
+    expect([view.state.value.fullTitles, view.state.value.showDates]).toEqual([
+      undefined,
+      undefined,
+    ])
+  } finally {
+    view.unmount()
+  }
+})

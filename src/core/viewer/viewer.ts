@@ -8,6 +8,7 @@ import {
   defaultState,
   LAYOUTS,
   type Layout,
+  type SortRule,
   TABLE_LINES,
   type TableLines,
   type ViewState,
@@ -113,6 +114,30 @@ export const viewer = definePrimitive({
       /** Sorts by one field in a direction, or removes the sort with an empty field. */
       setSort: (field: string, dir: "asc" | "desc" = "asc", options: Reasoned = {}): boolean =>
         update((v) => ({ ...v, sort: field ? [{ field, dir }] : [] }), "sort-press")(options),
+      /** Sorts by these fields in turn, or removes the sort with none. */
+      setSorts: (sort: SortRule[], options: Reasoned = {}): boolean =>
+        update((v) => ({ ...v, sort }), "sort-press")(options),
+      /** Chooses the date fields whose days mark the roadmap. */
+      setMarkers: (keys: string[], options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { markers: _, ...rest } = v
+          return keys.length > 0 ? { ...rest, markers: keys } : rest
+        }, "columns-change")(options),
+      /** Chooses the date field of one end of the roadmap's bars, or none with an empty string. */
+      setDateField: (end: "start" | "end", field: string, options: Reasoned = {}): boolean =>
+        update((v) => ({ ...v, [end]: field }), "columns-change")(options),
+      /** Shows the roadmap's titles whole, or cut to the column. */
+      setFullTitles: (on: boolean, options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { fullTitles: _, ...rest } = v
+          return on ? { ...rest, fullTitles: true } : rest
+        }, "columns-change")(options),
+      /** Shows the dates of the roadmap's items beside their titles. */
+      setShowDates: (on: boolean, options: Reasoned = {}): boolean =>
+        update((v) => {
+          const { showDates: _, ...rest } = v
+          return on ? { ...rest, showDates: true } : rest
+        }, "columns-change")(options),
       /** Sets the roadmap's time scale. Anything else is refused. */
       setZoom: (zoom: string, options: Reasoned = {}): boolean =>
         ZOOMS.includes(zoom as Zoom) &&
@@ -210,6 +235,11 @@ export const viewer = definePrimitive({
       "setQuery",
       "sortBy",
       "setSort",
+      "setSorts",
+      "setMarkers",
+      "setDateField",
+      "setFullTitles",
+      "setShowDates",
       "setZoom",
       "setLines",
       "setGroup",

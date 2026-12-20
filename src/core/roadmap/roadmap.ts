@@ -40,6 +40,15 @@ export interface RoadmapOptions {
   onSpansChange?: (spans: RoadmapSpan[], details: RoadmapChangeDetails) => void
   /** Runs when a bar is pressed, or Enter is pressed on it. */
   onOpen?: (id: string) => void
+  /**
+   * Runs on Up and Down instead of moving the bar to the next track, when tracks are not what the
+   * bar should change: `step` is -1 or 1.
+   */
+  onShift?: (id: string, step: number) => void
+  /** The bar a press or a drag on an empty track draws, or `null` to draw none. */
+  create?: (span: Span) => RoadmapSpan | null
+  /** How many days a press on an empty track draws. */
+  size?: number
   /** First and last day of the scale, as day numbers. `max` is exclusive. */
   min?: number
   max?: number
@@ -78,6 +87,9 @@ export const roadmap = definePrimitive({
     defaultSpans: "value",
     onSpansChange: "callback",
     onOpen: "callback",
+    onShift: "callback",
+    create: "callback",
+    size: "number",
     min: "number",
     max: "number",
     tracks: "value",
@@ -116,6 +128,8 @@ export const roadmap = definePrimitive({
       max: () => context.store.get().max,
       tracks: () => context.store.get().tracks,
       step: () => 1,
+      create: (span) => context.options().create?.(span) ?? null,
+      size: () => context.options().size,
       disabled: () => context.store.get().readOnly,
       label: (span) => context.store.get().describe?.(span) ?? span.title,
     })
@@ -126,6 +140,13 @@ export const roadmap = definePrimitive({
         spans.update(id, { start, end }),
       /** Opens a bar. */
       open: (id: string): void => context.options().onOpen?.(id),
+      /** Carries a bar away with Up or Down, if the roadmap says where that goes. */
+      shift: (id: string, key: string): boolean => {
+        const { onShift } = context.options()
+        if (!onShift || (key !== "ArrowUp" && key !== "ArrowDown")) return false
+        onShift(id, key === "ArrowUp" ? -1 : 1)
+        return true
+      },
       /** Removes a bar. */
       remove: (id: string): boolean => spans.remove(id),
     }
@@ -144,10 +165,15 @@ export const roadmap = definePrimitive({
         )
         return {
           "data-lanes": String(lanes),
-          style: `position:relative;touch-action:none;user-select:none;--dv-lanes:${lanes}`,
+          style: `position:relative;user-select:none;--dv-lanes:${lanes}`,
         }
       },
-      on: { pointerdown: (event, { api, key }) => api.spans.trackPointerdown(event, key) },
+      on: {
+        // A finger on a track scrolls the timeline.
+        pointerdown: (event, { api, key }) => {
+          if (event.pointerType !== "touch") api.spans.trackPointerdown(event, key)
+        },
+      },
       bind: (el, { api, key }) => api.spans.bindTrack(el, key),
     }),
     bar: slot<{ value: string }>({
@@ -170,6 +196,10 @@ export const roadmap = definePrimitive({
       on: {
         pointerdown: (event, { api, key }) => api.spans.spanPointerdown(event, key),
         keydown: (event, { api, key }) => {
+          if (api.shift(key, event.key)) {
+            event.preventDefault()
+            return true
+          }
           if (event.key !== "Enter") return api.spans.keydown(event, key)
           event.preventDefault()
           api.open(key)

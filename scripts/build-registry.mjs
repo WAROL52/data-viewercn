@@ -44,7 +44,7 @@ const layout = (name, description, extra = [], dependsOn = []) => {
     dependencies: [
       sdkCore,
       sdkReact,
-      ...(["board", "dashboard", "table"].includes(name) ? ["lucide-react"] : []),
+      ...(["board", "dashboard", "roadmap", "table"].includes(name) ? ["lucide-react"] : []),
     ],
     registryDependencies: [
       `${prefix}data-viewercn-react`,
@@ -69,6 +69,7 @@ const viewerFiles = [
     "confirm.tsx",
     "row-menu.tsx",
     "group-line.tsx",
+    "roadmap-menus.tsx",
     "use-menus.ts",
     "use-fill-height.ts",
     "layout-icons.ts",
@@ -114,7 +115,11 @@ const items = [
   layout("board", "Board layout: lanes of columns of cards moved between lists.", [
     react("board-column.tsx"),
   ]),
-  layout("roadmap", "Roadmap layout: bars on a time scale, moved and resized."),
+  layout("roadmap", "Roadmap layout: bars on a time scale, moved and resized.", [
+    react("calendar-editor.tsx"),
+    react("roadmap-scroll.ts"),
+    react("roadmap-markers.tsx"),
+  ]),
   layout("chart", "Chart layout: SVG bar, line, area and pie charts with keyboard marks."),
   layout(
     "dashboard",

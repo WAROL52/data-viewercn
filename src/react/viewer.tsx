@@ -1,13 +1,20 @@
 "use client"
 
-/** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
 import type { PartProps } from "@ui-sdk/react/primitive"
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive"
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react"
 import { type ViewerChangeDetails, viewer } from "../core/viewer/viewer.ts"
+/** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
+import { type Calendar, closedDate } from "../model/calendar.ts"
 import { runView, type ViewResult } from "../model/engine.ts"
 import type { Fields, Item } from "../model/fields.ts"
-import { createTranslator, type MessageKey, type Messages, type Translator } from "../model/i18n.ts"
+import {
+  createTranslator,
+  formatDate,
+  type MessageKey,
+  type Messages,
+  type Translator,
+} from "../model/i18n.ts"
 import type { ViewState } from "../model/state.ts"
 
 type ViewerApi = ReturnType<typeof usePrimitive<typeof viewer>>["api"]
@@ -21,6 +28,12 @@ export interface ViewerContextValue {
   api: ViewerApi
   /** The day the roadmap and relative dates count from, `YYYY-MM-DD`. */
   today: string
+  /** The holidays, special and disabled days. */
+  calendar?: Calendar | undefined
+  /** Takes a changed calendar: `onCalendarChange` was given. */
+  changeCalendar?: ((next: Calendar) => void) | undefined
+  /** Why a change can't be made, like a date on a disabled day. */
+  refuse: (item: Item, patch: Record<string, unknown>) => string | undefined
   /** Saves a change to one item. Returns an error message when it was refused. */
   commit: (item: Item, patch: Record<string, unknown>) => Promise<string | undefined>
   /** Whether items can be changed: `onItemChange` was given. */
@@ -76,6 +89,13 @@ export interface DataViewerProps extends Omit<PartProps<"section">, "children" |
   t?: Translator
   /** The date the roadmap and relative dates count from, `YYYY-MM-DD`. */
   today?: string
+  /**
+   * Holidays, special days and disabled days, which the roadmap shows; no bar starts or ends on a
+   * disabled one.
+   */
+  calendar?: Calendar
+  /** Lets the calendar be edited from the roadmap: keep what it is given. */
+  onCalendarChange?: (next: Calendar) => void
   /** Who `@me` is in a filter. */
   me?: string
   /**
@@ -97,6 +117,8 @@ export function DataViewer({
   messages,
   t,
   today,
+  calendar,
+  onCalendarChange,
   me,
   itemActions,
   children,
@@ -114,12 +136,21 @@ export function DataViewer({
       runView(items, fields, value, { ...(today ? { today } : {}), ...(me ? { me } : {}) }),
     [result, items, fields, value, today, me],
   )
+  const refuse = useCallback(
+    (item: Item, patch: Record<string, unknown>): string | undefined => {
+      const date = closedDate(calendar ?? [], fields, item, patch)
+      return date && translate("calendar.unavailable", { date: formatDate(date, locale) })
+    },
+    [calendar, fields, translate, locale],
+  )
   const commit = useCallback(
     async (item: Item, patch: Record<string, unknown>): Promise<string | undefined> => {
+      const refused = refuse(item, patch)
+      if (refused) return refused
       const outcome = await onItemChange?.(item, patch)
       return typeof outcome === "string" ? outcome : undefined
     },
-    [onItemChange],
+    [onItemChange, refuse],
   )
   const context = useMemo<ViewerContextValue>(
     () => ({
@@ -130,6 +161,9 @@ export function DataViewer({
       locale,
       api: handle.api,
       today: today ?? new Date().toISOString().slice(0, 10),
+      calendar,
+      changeCalendar: onCalendarChange,
+      refuse,
       commit,
       editable: onItemChange !== undefined,
       items,
@@ -146,6 +180,9 @@ export function DataViewer({
       locale,
       handle.api,
       today,
+      calendar,
+      onCalendarChange,
+      refuse,
       commit,
       onItemChange,
       items,
