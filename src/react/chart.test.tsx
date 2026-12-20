@@ -161,6 +161,16 @@ test("a mark that takes the focus is shown in the drawing, until it leaves", asy
   expect(action).toHaveBeenCalledWith({ type: "showTip", seriesIndex: 0, dataIndex: 1 })
 })
 
+test("redrawing lets go of what was pointed at", () => {
+  const block = (locale: string) => (
+    <ChartBlock items={items} fields={fields} config={config("pie")} t={t} locale={locale} />
+  )
+  const { rerender } = render(block("en"))
+  const action = vi.spyOn(drawn(), "dispatchAction")
+  rerender(block("fr"))
+  expect(action).toHaveBeenCalledWith({ type: "downplay" })
+})
+
 test.each([
   ["column", "xAxisIndex"],
   ["bar", "yAxisIndex"],

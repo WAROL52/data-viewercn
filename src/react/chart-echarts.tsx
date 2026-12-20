@@ -117,6 +117,8 @@ export function ChartGraphic({ model, t, locale, onSelect }: ChartGraphicProps):
       }),
       { notMerge: true },
     )
+    // What was pointed at before the change would otherwise stay enlarged.
+    drawing.dispatchAction({ type: "downplay" })
   }, [drawing, model, t, locale, width, height])
 
   useEffect(() => {

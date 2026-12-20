@@ -1,12 +1,12 @@
 "use client"
 
 /** Chart layout (Q5, Q22, ADR 0010): the chart model, its statistics, drawing and data table. */
-import { SettingsIcon } from "lucide-react"
-import { type ReactNode, useCallback, useMemo, useState } from "react"
+import { SettingsIcon, XIcon } from "lucide-react"
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { buildChartModel, chartOptions, OTHER_KEY } from "../model/chart.ts"
-import { type Fields, fieldLabel, type Item } from "../model/fields.ts"
+import { type Fields, fieldLabel, type Item, optionLabel } from "../model/fields.ts"
 import { formatNumber, type Translator } from "../model/i18n.ts"
 import { type ChartConfig, resolveChart } from "../model/state.ts"
 import { ChartGraphic } from "./chart-echarts.tsx"
@@ -78,14 +78,47 @@ export function ChartBlock(props: {
   )
 }
 
+/** A filter the chart set, and the slicing it replaced. */
+type Before =
+  | { slice: string | undefined; sliceValue: string | undefined; field: string; value: string }
+  | undefined
+
 export function ChartView(): ReactNode {
   const { fields, state, result, t, locale, api } = useViewer()
   const config = useMemo(() => resolveChart(state.chart, fields), [state.chart, fields])
   const [configuring, setConfiguring] = useState(false)
+  // The slicing as it was before the chart filtered, to give it back.
+  const before = useRef<Before>(undefined)
+  const { slice, sliceValue } = state
+  const unslice = useCallback((): void => {
+    const was = before.current
+    // Changed since from the slice panel: that choice stays, only its value goes.
+    if (was && was.field === slice && was.value === sliceValue)
+      api.setSlice(was.slice ?? "", was.sliceValue)
+    else api.setSlice(slice as string)
+  }, [api, slice, sliceValue])
   const select = useCallback(
-    (key: string) => void (key === OTHER_KEY ? api.setSlice("") : api.setSlice(config.x, key)),
-    [api, config.x],
+    (key: string): void => {
+      // "Other" stands for several values, which a slice can't hold: it clears the slice.
+      if (key === OTHER_KEY) {
+        api.setSlice("")
+        return
+      }
+      if (slice === config.x && sliceValue === key) {
+        unslice()
+        return
+      }
+      // A filtered chart shows that one category only: what is there now is what to give back.
+      before.current = { slice, sliceValue, field: config.x, value: key }
+      api.setSlice(config.x, key)
+    },
+    [api, config.x, slice, sliceValue, unslice],
   )
+  const plot = useRef<HTMLDivElement>(null)
+  const filter =
+    slice && sliceValue !== undefined
+      ? `${fieldLabel(slice, fields[slice])}: ${sliceValue ? optionLabel(fields[slice], sliceValue) : t("common.noValue")}`
+      : undefined
   const nameOfField = (key: string): string => fieldLabel(key, fields[key])
   const measured = config.y.field
     ? t("chart.aggOf", { agg: t(`agg.${config.y.op}`), field: nameOfField(config.y.field) })
@@ -98,7 +131,7 @@ export function ChartView(): ReactNode {
       onOpenChange={(open) => setConfiguring(open)}
       className="dv-chart-layout"
     >
-      <div className="dv-chart-main">
+      <div ref={plot} className="dv-chart-main">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="dv-chart-title">
             {group
@@ -109,6 +142,24 @@ export function ChartView(): ReactNode {
                 })
               : t("chart.title", { agg: measured, x: nameOfField(config.x) })}
           </h2>
+          {filter ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="me-auto"
+              aria-label={t("toolbar.clear", { field: filter })}
+              onClick={(event) => {
+                unslice()
+                // Pressed from the keyboard, the button goes: the focus goes back to the chart.
+                if (event.detail !== 0) return
+                const marks = plot.current as HTMLDivElement
+                ;(marks.querySelector('[data-slot="chart-mark"]') as HTMLElement).focus()
+              }}
+            >
+              {filter}
+              <XIcon aria-hidden="true" />
+            </Button>
+          ) : null}
           <CollapsibleTrigger render={<Button variant="outline" />}>
             <SettingsIcon aria-hidden="true" />
             {t("chart.configure")}
@@ -120,7 +171,6 @@ export function ChartView(): ReactNode {
           config={config}
           t={t}
           locale={locale}
-          // "Other" stands for several values, which a slice can't hold: it clears the slice.
           onSelect={select}
         />
       </div>
