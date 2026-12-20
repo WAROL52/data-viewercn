@@ -2,15 +2,19 @@
 
 /** A box that takes the height left in the window, with what is above it growing or shrinking. */
 
-import { useCallback, useState } from "react"
+import { createContext, useCallback, useContext, useState } from "react"
 
 /** The space kept under the box, and the least height it takes. */
 const BELOW = 16
 const LEAST = 256
 
+/** Set where a box has a height of its own, as in a dashboard block: the window says nothing then. */
+export const Boxed = createContext(false)
+
 /** The height to give the box, and the ref to put on it. */
 export function useFillHeight(): [number | undefined, (node: HTMLElement | null) => () => void] {
   const [height, setHeight] = useState<number>()
+  const boxed = useContext(Boxed)
   const ref = useCallback((node: HTMLElement | null) => {
     // React calls a ref that returns its cleanup with an element only.
     const el = node as HTMLElement
@@ -27,5 +31,5 @@ export function useFillHeight(): [number | undefined, (node: HTMLElement | null)
       window.removeEventListener("resize", resize)
     }
   }, [])
-  return [height, ref]
+  return [boxed ? undefined : height, ref]
 }

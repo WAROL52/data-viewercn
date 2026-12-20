@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { Calendar } from "../../src/model/calendar.ts"
-import { type DashboardDef, defaultDashboard } from "../../src/model/dashboard.ts"
 import type { Fields, Item } from "../../src/model/fields.ts"
 import { createStorageViewStore, type ViewStore } from "../../src/model/store.ts"
 import { ItemDetail } from "../../src/react/detail.tsx"
 import { Layouts } from "../../src/react/layouts.tsx"
 import { Toolbar } from "../../src/react/toolbar.tsx"
+import { useStoredDashboard } from "../../src/react/use-stored-dashboard.ts"
 import { useViewState } from "../../src/react/use-view-state.ts"
 import { ViewHeader } from "../../src/react/view-header.tsx"
 import { ViewTabs } from "../../src/react/view-tabs.tsx"
@@ -42,7 +42,7 @@ export function Viewer(props: {
   })
   const [items, setItems] = useState(props.data)
   const [calendar, setCalendar] = useState(props.calendar)
-  const [dashboard, setDashboard] = useState<DashboardDef>(defaultDashboard)
+  const [dashboard, setDashboard] = useStoredDashboard()
   const [store, setStore] = useState<ViewStore>()
   useEffect(() => setStore(createStorageViewStore(window.localStorage)), [])
   if (!mounted) return <p>Loading…</p>

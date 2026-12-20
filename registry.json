@@ -399,13 +399,18 @@
     },
     {
       "name": "data-viewercn-dashboard",
-      "description": "Dashboard layout: sections in rows, edited in place.",
+      "description": "Dashboard layout: sections of places, each holding a view of its own.",
       "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
+        "WAROL52/data-viewercn/data-viewercn-table",
+        "WAROL52/data-viewercn/data-viewercn-board",
+        "WAROL52/data-viewercn/data-viewercn-roadmap",
         "WAROL52/data-viewercn/data-viewercn-chart",
+        "WAROL52/data-viewercn/data-viewercn-slice-panel",
         "button",
         "dropdown-menu",
+        "input",
         "toggle"
       ],
       "type": "registry:file",
@@ -419,6 +424,21 @@
           "path": "src/react/dashboard.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/dashboard.tsx"
+        },
+        {
+          "path": "src/react/dashboard-block.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/dashboard-block.tsx"
+        },
+        {
+          "path": "src/react/view-body.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-body.tsx"
+        },
+        {
+          "path": "src/react/use-stored-dashboard.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-stored-dashboard.ts"
         }
       ]
     },

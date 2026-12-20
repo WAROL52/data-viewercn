@@ -224,19 +224,106 @@ const checks = {
     await becomes(() => param("sliceValue"), "2026-02")
     await becomes(() => js(`document.querySelectorAll("[data-slot=chart-mark]").length`), 1)
   },
-  "dashboard: a section's menu works from the keyboard, and removing asks first": async () => {
+  "dashboard: sections are cut in places, filled, moved and removed": async () => {
+    const menu = (trigger, item) => {
+      browser("focus", `[aria-label="${trigger}"]`)
+      press("Enter")
+      return becomes(() => labels("[role=menuitem]").includes(item), true).then(() =>
+        click("menuitem", item),
+      )
+    }
+    const sections = () => js(`document.querySelectorAll("[data-slot=dashboard-section]").length`)
+    const blocks = () => labels("[data-slot=dashboard-block]")
+    await open("/hybrid?layout=dashboard")
+    // The dashboard is kept from one run to the next: start from the one given.
+    js(`localStorage.removeItem("data-viewercn:dashboard")`)
     await open("/hybrid?layout=dashboard")
     click("button", "Edit dashboard")
-    browser("focus", "[data-slot=dashboard-section] [aria-label=Actions]")
-    press("Enter")
-    await becomes(() => labels("[role=menuitem]").includes("Delete"), true)
-    click("menuitem", "Delete")
+    await menu("Add a section at position 3", "Two halves")
+    await becomes(sections, 3)
+    await menu("Add to Section 3, place 2", "Board")
+    await becomes(() => blocks().includes("Board"), true)
+    // A block dragged by the keyboard onto another changes places with it.
+    browser("focus", '[data-slot=dashboard-grip][aria-label="Items"]')
+    press("Space")
+    press("ArrowRight")
+    press("Space")
+    await becomes(() => blocks().slice(0, 2), ["By status", "Items"])
+    browser("focus", "[data-slot=dashboard-handle]")
+    press("Space")
+    press("ArrowDown")
+    press("Space")
+    await becomes(() => blocks()[0], "Latest items")
+    await menu("Actions for Section 1", "Delete")
     await becomes(() => labels("[role=alertdialog]").length, 1)
     click("button", "Delete")
-    await becomes(() => labels("[data-slot=dashboard-section]").includes("Items"), false)
-    click("button", "Add section")
-    click("menuitem", "Stat")
-    await becomes(() => labels("[data-slot=dashboard-section]").includes("Stat"), true)
+    await becomes(sections, 2)
+    // Kept in the browser, not in the URL.
+    const url = js(`location.search`)
+    await open("/hybrid?layout=dashboard")
+    await becomes(sections, 2)
+    await becomes(() => url, "?layout=dashboard")
+    // With more items than fit, each view is held to the height of its block and scrolls inside.
+    js(`localStorage.removeItem("data-viewercn:dashboard")`)
+    await open("/demo?layout=dashboard")
+    // Each view is held to the height of its block, and scrolls inside it.
+    await becomes(
+      () =>
+        js(`[...document.querySelectorAll("[data-slot=dashboard-block]")].filter((block) => {
+          const view = block.querySelector(":scope > [data-slot=viewer]")
+          return view && view.getBoundingClientRect().height > block.clientHeight + 1
+        }).map((block) => block.getAttribute("aria-label"))`),
+      [],
+    )
+    await becomes(
+      () =>
+        js(`(() => {
+          const table = document.querySelector("[data-slot=dashboard-block] [data-slot=table]")
+          table.scrollTop = 200
+          return table.scrollTop
+        })()`),
+      200,
+    )
+    // A filter of its own takes the height of a field, and a slice leaves the table its scroll.
+    click("button", "Filter Latest items")
+    click("button", "Configure Latest items")
+    browser("find", "text", "Slice by:", "click")
+    await becomes(() => labels("[role=menuitemradio]").includes("Assignee"), true)
+    click("menuitemradio", "Assignee")
+    press("Escape", "Escape")
+    await becomes(
+      () =>
+        js(`(() => {
+          const table = document.querySelector("[data-slot=dashboard-block] [data-slot=table]")
+          const block = table.closest("[data-slot=dashboard-block]")
+          return [
+            block.querySelector("search").offsetHeight < 80,
+            table.getBoundingClientRect().bottom <= block.getBoundingClientRect().bottom,
+          ]
+        })()`),
+      [true, true],
+    )
+    // A board and a roadmap scroll themselves: their bar and headings stay where they are.
+    js(`(() => {
+      const key = "data-viewercn:dashboard"
+      const kept = JSON.parse(localStorage.getItem(key))
+      Object.assign(kept.blocks[0], { kind: "board", view: "layout=board&group=status" })
+      Object.assign(kept.blocks[1], { kind: "roadmap", view: "layout=roadmap" })
+      localStorage.setItem(key, JSON.stringify(kept))
+    })()`)
+    await open("/demo?layout=dashboard")
+    await becomes(
+      () =>
+        js(`["board", "roadmap"].map((slot) => {
+          const view = document.querySelector("[data-slot=dashboard-block] [data-slot=" + slot + "]")
+          const body = view.closest("[data-slot=dv-block-body]")
+          return [body.scrollHeight <= body.clientHeight + 1, view.scrollHeight > view.clientHeight]
+        })`),
+      [
+        [true, true],
+        [true, true],
+      ],
+    )
   },
   "view tabs: create, rename, duplicate and delete": async () => {
     await open("/hybrid")

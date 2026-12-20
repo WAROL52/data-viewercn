@@ -135,9 +135,9 @@ const items = [
   ]),
   layout(
     "dashboard",
-    "Dashboard layout: sections in rows, edited in place.",
-    [],
-    ["data-viewercn-chart"],
+    "Dashboard layout: sections of places, each holding a view of its own.",
+    [react("dashboard-block.tsx"), react("view-body.tsx"), react("use-stored-dashboard.ts")],
+    ["table", "board", "roadmap", "chart", "slice-panel"].map((n) => `data-viewercn-${n}`),
   ),
   {
     name: "data-viewercn-slice-panel",

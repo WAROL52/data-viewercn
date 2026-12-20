@@ -355,7 +355,7 @@
   [data-slot="board-card"]:focus-visible,
   [data-slot="roadmap-bar"]:focus-visible,
   [data-slot="chart-mark"]:focus-visible,
-  [data-slot="dashboard-section"]:focus-visible {
+  [data-slot="dashboard-handle"]:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
@@ -601,14 +601,12 @@
     font-size: 0.75rem;
   }
 
-  [data-slot="board-card"][aria-selected="true"],
-  [data-slot="dashboard-section"][aria-selected="true"] {
+  [data-slot="board-card"][aria-selected="true"] {
     border-color: var(--ring);
     outline: 2px dashed var(--ring);
   }
 
-  [data-slot="board-card"][data-dragging],
-  [data-slot="dashboard-section"][data-dragging] {
+  [data-slot="board-card"][data-dragging] {
     opacity: 0.5;
   }
 
@@ -1163,57 +1161,291 @@
     text-align: start;
   }
 
-  /* Dashboard */
-  .dv-dashboard,
+  /* Dashboard: a page of sections, each on a grid of six columns by two rows. */
+  .dv-dashboard {
+    display: grid;
+    gap: 12px;
+  }
+
   [data-slot="dashboard"] {
-    display: grid;
-    gap: 12px;
-  }
-
-  [data-slot="dashboard-row"] {
-    display: grid;
-    grid-template-columns: repeat(var(--dv-cols), minmax(0, 1fr));
-    grid-auto-rows: minmax(14rem, auto);
-    gap: 12px;
-  }
-
-  [data-slot="dashboard-row"][data-height="s"] {
-    grid-auto-rows: minmax(8rem, auto);
-  }
-
-  [data-slot="dashboard-row"][data-height="l"] {
-    grid-auto-rows: minmax(22rem, auto);
-  }
-
-  [data-slot="dashboard-section"] {
-    grid-column: span var(--dv-span);
-    grid-row: span var(--dv-row-span);
-    min-width: 0;
-    overflow: auto;
-    padding: 10px 14px;
-    border: 1px solid var(--border);
-  }
-
-  [data-slot="dashboard"][data-editing] [data-slot="dashboard-section"] {
-    border-color: var(--input);
-    cursor: grab;
-  }
-
-  [data-slot="dashboard-section"] > header {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    flex-direction: column;
     gap: 8px;
   }
 
-  [data-slot="dashboard-section"] h3 {
+  [data-slot="dashboard-section"] {
+    --dv-half: 14rem;
+    display: grid;
+    gap: 6px;
+  }
+
+  [data-slot="dashboard-section"][data-height="s"] {
+    --dv-half: 9rem;
+  }
+
+  [data-slot="dashboard-section"][data-height="l"] {
+    --dv-half: 20rem;
+  }
+
+  [data-slot="dashboard-section"][data-dragging] {
+    position: relative;
+    z-index: 1;
+    translate: var(--drag-x, 0) var(--drag-y, 0);
+    background: var(--background);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+
+  [data-slot="dv-section-bar"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="dv-section-bar"] > span {
+    margin-inline-end: auto;
+  }
+
+  [data-slot="dashboard-handle"] {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: var(--radius, 6px);
+    background: transparent;
+    color: inherit;
+    cursor: grab;
+  }
+
+  [data-slot="dashboard-handle"][aria-pressed="true"] {
+    background: var(--muted);
+    cursor: grabbing;
+  }
+
+  [data-slot="dv-dashboard-grid"] {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    /* Half the height is three rows and the two gaps between them. */
+    grid-template-rows: repeat(6, calc((var(--dv-half) - 24px) / 3));
+    gap: 12px;
+  }
+
+  [data-slot="dv-dashboard-cell"] {
+    grid-column: var(--dv-col);
+    grid-row: var(--dv-row);
+    display: grid;
+    min-width: 0;
+  }
+
+  .dv-thumb > span {
+    grid-column: var(--dv-col);
+    grid-row: var(--dv-row);
+  }
+
+  [data-slot="dv-dashboard-cell"] > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  /* The "+" of an empty place sits in its middle. */
+  [data-slot="dv-dashboard-cell"] > button {
+    place-self: center;
+  }
+
+  [data-slot="dashboard-place"] {
+    display: grid;
+    border-radius: var(--radius, 6px);
+  }
+
+  [data-slot="dashboard"][data-editing] [data-slot="dashboard-place"] {
+    outline: 1px dashed var(--input);
+    outline-offset: -1px;
+  }
+
+  [data-slot="dashboard"][data-editing] [data-slot="dashboard-place"][data-target] {
+    outline: 2px solid var(--ring);
+    background: color-mix(in srgb, var(--ring) 12%, transparent);
+  }
+
+  /* A block is a box of a set height: its view scrolls inside it. Every box down to it takes its
+     height from the one above, never from what it holds. */
+  [data-slot="dv-dashboard-cell"],
+  [data-slot="dashboard-place"] {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  [data-slot="dashboard-block"],
+  [data-slot="dashboard-block"] > [data-slot="viewer"] {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  [data-slot="dashboard-block"] {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 6px);
+    background: var(--background);
+  }
+
+  [data-slot="dashboard-block"] > [data-slot="viewer"] {
+    flex: 1;
+  }
+
+  [data-slot="dashboard-block"] header {
+    flex: none;
+  }
+
+  [data-slot="dashboard-block"][data-moving] {
+    outline: 2px dashed var(--ring);
+  }
+
+  [data-slot="dashboard-block"][data-dragging] {
+    opacity: 0.4;
+  }
+
+  [data-slot="dashboard-block"] header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px 4px 14px;
+  }
+
+  [data-slot="dashboard-block"] h3,
+  [data-slot="dashboard-block"] header > input {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: inherit;
+  }
+
+  [data-slot="dashboard-block"] header h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-block-filter"] {
+    flex: none;
+    padding: 0 8px 4px;
+  }
+
+  /* Slices and view fill the block side by side, each with a scroll of its own. */
+  [data-slot="dashboard-block"] [data-slot="dv-sliced"] {
+    height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-sliced"] > * {
+    align-self: stretch;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* Narrow, the slices are above the view. */
+  @media (max-width: 40rem) {
+    [data-slot="dashboard-block"] [data-slot="dv-sliced"] {
+      grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+
+  [data-slot="dashboard-block"] p {
+    margin: 0;
+    padding: 4px 14px;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-block-body"] {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="table"],
+  [data-slot="dashboard-block"] [data-slot="board"] {
+    height: 100%;
+  }
+
+  /* The roadmap takes what its bar leaves. */
+  [data-slot="dashboard-block"] .dv-roadmap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="roadmap"] {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-block-body"]:has(.dv-chart) {
+    padding: 0 12px 8px;
+  }
+
+  [data-slot="dashboard-grip"] {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline-start: -8px;
+    border: 0;
+    border-radius: var(--radius, 6px);
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: grab;
+  }
+
+  [data-slot="dashboard-grip"][aria-pressed="true"] {
+    background: var(--muted);
+    cursor: grabbing;
+  }
+
+  [data-slot="dashboard-grip"]:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+
+  [data-slot="dv-dashboard-adder"] {
+    display: flex;
+    justify-content: center;
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+  }
+
+  /* The layouts to choose from, side by side as windows are snapped. */
+  .dv-layouts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .dv-thumb {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    gap: 3px;
+    width: 100%;
+    height: 3rem;
+  }
+
+  .dv-thumb > span {
+    border: 1.5px solid var(--muted-foreground);
+    border-radius: 3px;
+    background: var(--muted);
+  }
+
+  .dv-layouts [data-current] .dv-thumb > span {
+    border-color: var(--ring);
+    background: color-mix(in srgb, var(--ring) 30%, transparent);
   }
 
   .dv-stat-value strong {
     display: block;
     font-size: 2rem;
+    line-height: 1.2;
   }
 
   .dv-mini-table {
@@ -1232,12 +1464,15 @@
   }
 
   @media (max-width: 40rem) {
-    [data-slot="dashboard-row"] {
+    /* One under the other: the columns have no room. */
+    [data-slot="dv-dashboard-grid"] {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-auto-rows: calc(var(--dv-half) * 1.5);
     }
 
-    [data-slot="dashboard-section"] {
-      grid-column: auto;
+    [data-slot="dv-dashboard-cell"] {
+      grid-area: auto;
     }
   }
 

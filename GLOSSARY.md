@@ -42,6 +42,14 @@ _À éviter_ : ligne, couloir.
 Le texte de recherche/filtre d'une vue (`champ:valeur`, `-champ:valeur`, `OR`…). Le cœur le transforme en AST.
 _À éviter_ : filtre texte, search string.
 
+**Section (de dashboard)**
+Une bande de la page d'un dashboard, découpée en emplacements par une disposition prédéfinie.
+_À éviter_ : ligne, row.
+
+**Bloc**
+Ce qui remplit un emplacement d'une section : table, board, roadmap, chart, nombre ou note, avec son propre état de vue.
+_À éviter_ : widget, vue (réservé à la vue sauvegardée).
+
 **ViewStore**
 L'interface branchable qui persiste les vues sauvegardées (noms, ordre, définitions, vue par défaut) et les dashboards.
 _À éviter_ : storage, repository.

@@ -122,7 +122,12 @@ function DatesRow(): ReactNode {
   )
 }
 
-export function ViewOptions(): ReactNode {
+export function ViewOptions({
+  label,
+}: {
+  /** Names a menu for a view inside something else: an icon, and the layout stays as it is. */
+  label?: string
+}): ReactNode {
   const { fields, state, api, t, openView } = useViewer()
   const none = { value: "", label: t("toolbar.none") }
   const choices = (type?: string): Choice[] => [
@@ -143,34 +148,42 @@ export function ViewOptions(): ReactNode {
   const SortIcon = sort?.dir === "desc" ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="lg" />}>
-        <Settings2Icon data-icon="inline-start" aria-hidden="true" />
-        {t("toolbar.view")}
-      </DropdownMenuTrigger>
+      {label ? (
+        <DropdownMenuTrigger aria-label={label} render={<Button variant="ghost" size="icon-sm" />}>
+          <Settings2Icon aria-hidden="true" />
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger render={<Button variant="outline" size="lg" />}>
+          <Settings2Icon data-icon="inline-start" aria-hidden="true" />
+          {t("toolbar.view")}
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent align="end" className="w-96 max-w-[calc(100vw-1rem)] p-3">
         {/* The layouts side by side, as segments: still radio items of the menu. */}
-        <DropdownMenuRadioGroup
-          name="layout"
-          aria-label={t("toolbar.layout")}
-          className="grid grid-cols-3 gap-1 rounded-lg border p-1"
-          value={state.layout}
-          onValueChange={(layout) => void api.setLayout(String(layout))}
-        >
-          {LAYOUTS.map((layout) => {
-            const Icon = LAYOUT_ICONS[layout]
-            return (
-              <DropdownMenuRadioItem
-                key={layout}
-                value={layout}
-                className="justify-center border border-transparent px-2 py-1.5 text-muted-foreground data-checked:border-border data-checked:bg-muted data-checked:font-medium data-checked:text-foreground [&>span:first-child]:hidden"
-              >
-                <Icon aria-hidden="true" />
-                {t(`layout.${layout}`)}
-              </DropdownMenuRadioItem>
-            )
-          })}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuGroup className="mt-3">
+        {label ? null : (
+          <DropdownMenuRadioGroup
+            name="layout"
+            aria-label={t("toolbar.layout")}
+            className="grid grid-cols-3 gap-1 rounded-lg border p-1"
+            value={state.layout}
+            onValueChange={(layout) => void api.setLayout(String(layout))}
+          >
+            {LAYOUTS.map((layout) => {
+              const Icon = LAYOUT_ICONS[layout]
+              return (
+                <DropdownMenuRadioItem
+                  key={layout}
+                  value={layout}
+                  className="justify-center border border-transparent px-2 py-1.5 text-muted-foreground data-checked:border-border data-checked:bg-muted data-checked:font-medium data-checked:text-foreground [&>span:first-child]:hidden"
+                >
+                  <Icon aria-hidden="true" />
+                  {t(`layout.${layout}`)}
+                </DropdownMenuRadioItem>
+              )
+            })}
+          </DropdownMenuRadioGroup>
+        )}
+        <DropdownMenuGroup className={label ? undefined : "mt-3"}>
           {state.layout === "board" ? <FieldsRow /> : null}
           {state.layout === "table" ? (
             <>
