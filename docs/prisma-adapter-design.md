@@ -80,7 +80,8 @@ Le `where` rendu par `scope` est combiné en ET avec le filtre du client, sur la
 ## Choix courants
 
 - **Recherche libre** : au plus près du comportement client (début de mot dans les champs texte, sans casse) : début du texte, ou mot précédé d'une espace ou d'un signe courant. Les écarts sont documentés ; un projet peut remplacer la clause par la sienne (FTS5 par exemple).
-- **Pagination** : jeton opaque (`next`), appuyé sur le curseur de Prisma avec `id` comme dernier critère de tri. On ne saute pas à une page donnée.
+- **Pagination** : jeton opaque (`next`), appuyé sur le curseur de Prisma avec `id` comme dernier critère de tri. On ne saute pas à une page donnée. Le jeton porte aussi un décalage : il remplace le curseur quand le tri passe par une relation (où le curseur perd des lignes) et quand l'élément repère a quitté le filtre.
+- **Ordre** : celui du navigateur. Les choix (`select`, booléens) suivent l'ordre de leurs options et les valeurs vides viennent en dernier, ce que la base ne sait pas faire : la source lit alors des segments l'un après l'autre (au plus 200 ; au-delà, la base ordonne le reste).
 - **Relations** : vers un seul (responsable, projet), filtre, recherche, tri et comptes ; vers plusieurs (étiquettes), filtre, recherche et affichage, sans tri (les capacités le désactivent).
 - **Comptes et agrégats** : sans SQL brut. `groupBy` quand c'est possible, sinon un comptage par valeur connue ; pour les dates, la seule colonne est lue puis regroupée en mémoire.
 - **Emplacement** : deux items de registry, `data-viewercn-prisma` (serveur) et `data-viewercn-query` (hook), et une page `/prisma` du playground sur SQLite, remplie avec les données de démonstration.
@@ -95,15 +96,20 @@ Le `where` rendu par `scope` est combiné en ET avec le filtre du client, sur la
 - Recherche libre côté client (`matchText`) : début d'un mot, dans tous les champs texte, sans casse.
 - npm : `prisma` est à `8.0.0-rc.45` sous `latest` ; `@prisma/client` est à `7.10.1`. La documentation de Prisma 8 donne une API chaînée (`db.orm…where().limit()`), SQLite en accès anticipé.
 
-## Risques et points à vérifier à l'implémentation
+## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
-- Ce que Prisma 7 permet sur SQLite pour ignorer la casse (accents compris) : non vérifié ; les tests de parité avec le moteur client doivent le montrer.
-- Le curseur de Prisma 7 avec plusieurs tris, des valeurs vides ou un tri sur une relation : non vérifié. Si l'élément repère est supprimé entre deux pages, l'adaptateur doit le détecter et recharger depuis le début.
-- La conversion du schéma zod en JSON Schema (dates, transformations) : à essayer sur la version de zod retenue.
-- Plusieurs requêtes par réponse pour le résumé ; les comptes par date lisent une ligne par résultat.
-- Parité client / serveur du langage `q` (`@me`, `@today`, `@current`, plages, `has:` / `no:`) : une même suite de tests doit couvrir les deux.
-- Le contrat `ViewRequest` / `ViewResponse` change : la spécification principale (`data-viewercn-design.md`, Q3 et Q17) sera à mettre à jour dans le commit qui l'implémente.
-- Le playground prend Prisma et SQLite en dépendances de développement, avec génération et remplissage de la base avant lancement.
+- Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.
+- SQLite ignore la casse des lettres ASCII seulement (`été` ne trouve pas `Été`), et `equals` la respecte : `title:login` ne trouve pas `Login`, à la différence du navigateur. Sur PostgreSQL, `mode: "insensitive"` règle les deux.
+- Prisma n'échappe pas `%` et `_` : une condition de texte qui en contient est résolue en lisant les lignes visibles et en les comparant comme le navigateur.
+- Une comparaison avec une valeur vide n'est ni vraie ni fausse en SQL : une négation ajoute les lignes vides.
+- Une liste (relation vers plusieurs) se découpe et se compte élément par élément : la tranche `ui` contient tout ce qui porte `ui`.
+- Le navigateur n'a que les pages reçues : les suggestions du filtre viennent des options des champs, et l'export n'exporte que les éléments chargés. Les autres layouts disent combien d'éléments ils montrent.
+
+## Risques
+
+- Plusieurs requêtes par réponse pour le résumé ; les comptes d'un champ qui n'est pas un choix, et les comptes par date, lisent une ligne par résultat.
+- Une réponse groupée compte chaque groupe : un champ à très nombreuses valeurs coûte autant de requêtes.
+- La parité client / serveur du langage `q` repose sur une même liste de requêtes jouée par les deux (`src/server/source.test.ts`) : une syntaxe nouvelle doit y être ajoutée.
 
 ## Reporté
 

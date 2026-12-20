@@ -143,6 +143,9 @@ export function ViewOptions({
       .filter((c) => c.value !== titleField(fields)),
     { value: "", label: off },
   ]
+  const sortable = choices()
+    .slice(1)
+    .filter((c) => fields[c.value]?.sortable !== false)
   const sort = state.sort[0]
   const sortLabel = sort ? fieldLabel(sort.field, fields[sort.field]) : none.label
   const SortIcon = sort?.dir === "desc" ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon
@@ -238,13 +241,11 @@ export function ViewOptions({
               value={sort?.field ?? ""}
               onValueChange={(field) => void api.setSort(String(field), sort?.dir)}
             >
-              {[...choices().slice(1), { value: "", label: t("toolbar.noSorting") }].map(
-                (choice) => (
-                  <DropdownMenuRadioItem key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </DropdownMenuRadioItem>
-                ),
-              )}
+              {[...sortable, { value: "", label: t("toolbar.noSorting") }].map((choice) => (
+                <DropdownMenuRadioItem key={choice.value} value={choice.value}>
+                  {choice.label}
+                </DropdownMenuRadioItem>
+              ))}
             </DropdownMenuRadioGroup>
             {sort ? (
               <>

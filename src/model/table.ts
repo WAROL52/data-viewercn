@@ -1,5 +1,5 @@
 /** Table model (Q14): columns, rows with group headers, the sort cycle and cell text and input. */
-import { groupItems, type ViewResult } from "./engine.ts"
+import { type Group, groupItems, type ViewResult } from "./engine.ts"
 import {
   type FieldDef,
   type Fields,
@@ -78,6 +78,24 @@ export function groupSpread(
   return { field, shares }
 }
 
+/** The shares of a spread a server counted, named and colored by the field. */
+function sharesOf(
+  fields: Fields,
+  { field, counts }: NonNullable<Group["spread"]>,
+): { field: string; shares: GroupShare[] } {
+  const def = fields[field]
+  const shares = counts.map(({ value, count }) => {
+    const color = def?.options?.find((o) => o.value === value)?.color
+    return {
+      value,
+      label: value === "" ? "" : optionLabel(def, value),
+      ...(color ? { color } : {}),
+      count,
+    }
+  })
+  return { field, shares }
+}
+
 export function buildTable(result: ViewResult, fields: Fields, state: ViewState): Table {
   const keys = state.fields ?? Object.keys(fields)
   const columns = keys.map((key) => ({
@@ -89,12 +107,14 @@ export function buildTable(result: ViewResult, fields: Fields, state: ViewState)
   const rows: TableRow[] = result.groups
     ? result.groups.flatMap((g) => {
         const closed = state.closed?.includes(g.key) ?? false
-        const spread = groupSpread(g.items, fields, state.group as string)
+        const spread = g.spread
+          ? sharesOf(fields, g.spread)
+          : groupSpread(g.items, fields, state.group as string)
         const header: TableGroupRow = {
           kind: "group",
           key: g.key,
           label: g.label,
-          count: g.items.length,
+          count: g.count ?? g.items.length,
           aggregate: g.aggregate,
           closed,
           ...(spread === undefined ? {} : { spread }),

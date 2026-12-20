@@ -238,6 +238,8 @@ const checks = {
     // The dashboard is kept from one run to the next: start from the one given.
     js(`localStorage.removeItem("data-viewercn:dashboard")`)
     await open("/hybrid?layout=dashboard")
+    // The tabs appear once the page runs, and push down what is under them.
+    await becomes(() => labels("button").includes("New view"), true)
     click("button", "Edit dashboard")
     await menu("Add a section at position 3", "Two halves")
     await becomes(sections, 3)
@@ -413,6 +415,30 @@ const checks = {
     await becomes(tabs, ["Sprint"])
     await becomes(focusedRole, "tab")
   },
+}
+
+const pageStatus = () => js(`document.querySelector("[data-slot=dv-pages]")?.textContent`)
+const scrollTable = () => js(`void (document.querySelector("[data-slot=table]").scrollTop = 1e6)`)
+
+checks["server pages: more come with the scroll, and the numbers are of every item"] = async () => {
+  await open("/prisma")
+  await becomes(pageStatus, "50 of 240 items loadedLoad more")
+  // Its button stays under the table, in the window.
+  assert.equal(
+    js(
+      `document.querySelector("[data-slot=dv-pages]").getBoundingClientRect().bottom <= innerHeight`,
+    ),
+    true,
+  )
+  scrollTable()
+  await becomes(pageStatus, "100 of 240 items loadedLoad more")
+  await open("/prisma?group=status&slice=priority&q=assignee%3AAna")
+  await becomes(pageStatus, "22 of 22 items loaded")
+  const total = js(
+    `[...document.querySelectorAll("[data-slot=dv-slice] [data-slot=toggle-group] button")]
+      .reduce((sum, b) => sum + Number(b.lastElementChild.textContent), 0)`,
+  )
+  assert.equal(total, 22)
 }
 
 for (const scheme of ["light", "dark"]) {

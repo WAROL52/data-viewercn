@@ -15,13 +15,13 @@
 - Vocabulaire : `GLOSSARY.md`. Décisions d'architecture : `docs/adr/`. Spécification de départ : `docs/data-viewercn-design.md` (26 décisions) et son prototype `docs/data-viewercn-visual.html`.
 - Les messages d'erreur du paquet sont en anglais.
 - Développement test-first (skill `tdd`) : un test qui échoue, puis le code minimal.
-- Couches : `src/model` (pur), `src/core/<composant>` (primitives UI SDK), `src/react` (adaptateur `.tsx`) ; Biome impose le sens des imports (ADR 0005). Ordre de livraison (Q14) : cœur → Table → Board → Chart → Roadmap → Dashboard.
+- Couches : `src/model` (pur), `src/core/<composant>` (primitives UI SDK), `src/react` (adaptateur `.tsx`), `src/server` (adaptateur Prisma, ADR 0011) ; Biome impose le sens des imports (ADR 0005). Ordre de livraison (Q14) : cœur → Table → Board → Chart → Roadmap → Dashboard.
 - Tout fichier listé dans `registry.json` est copié dans le projet de l'utilisateur : pas d'import qui sort de `src/` hormis `@/components/ui/*` depuis `src/react` (ADR 0009), imports relatifs avec extension `.ts` ou `.tsx`. Après tout changement de fichier, relancer `pnpm run registry`.
 - Le schéma des paramètres d'URL est versionné (`URL_SCHEMA_VERSION`) : ne jamais changer le sens d'une clé existante sans incrémenter la version.
 
 ## Tests
 
-- Vitest (ADR 0006) : `pnpm run test` ; projet `model` en node, projet `ui` en jsdom (`src/test/setup.ts`). Les composants React sont en `.tsx` et se testent avec Testing Library, `@testing-library/user-event` et le `Harness` de `src/react/harness.tsx`.
+- Vitest (ADR 0006) : `pnpm run test` ; projet `model` en node, projet `ui` en jsdom (`src/test/setup.ts`), projet `server` sur une vraie base SQLite (`src/test/prisma-setup.ts`). Les composants React sont en `.tsx` et se testent avec Testing Library, `@testing-library/user-event` et le `Harness` de `src/react/harness.tsx`.
 - Ne jamais comparer un élément DOM avec `assert.equal`/`toEqual` : un échec fait formater tout l'arbre jsdom et fige la machine. Utiliser `expect(element === null).toBe(true)`.
 - Lancer un fichier à la fois avec des limites : `nice -n 19 timeout -s KILL 90 npx vitest run --project ui <fichier>`.
 - Après une exécution avec `--coverage`, supprimer `coverage/` si on l'a produit à la main.

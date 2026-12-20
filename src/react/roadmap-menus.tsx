@@ -95,23 +95,25 @@ export function SortItems(): ReactNode {
     <>
       <DropdownMenuGroup>
         <DropdownMenuLabel>{t("roadmap.sortNote")}</DropdownMenuLabel>
-        {Object.keys(fields).map((key) => {
-          const rule = state.sort.find((r) => r.field === key)
-          const Icon = rule?.dir === "desc" ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon
-          return (
-            <DropdownMenuCheckboxItem
-              key={key}
-              value={key}
-              checked={rule !== undefined}
-              onCheckedChange={() => void api.setSorts(cycle(state.sort, key))}
-            >
-              {fieldLabel(key, fields[key])}
-              {rule ? (
-                <Icon aria-label={t(`toolbar.${rule.dir}`)} className="ms-auto size-3.5" />
-              ) : null}
-            </DropdownMenuCheckboxItem>
-          )
-        })}
+        {Object.keys(fields)
+          .filter((key) => fields[key]?.sortable !== false)
+          .map((key) => {
+            const rule = state.sort.find((r) => r.field === key)
+            const Icon = rule?.dir === "desc" ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon
+            return (
+              <DropdownMenuCheckboxItem
+                key={key}
+                value={key}
+                checked={rule !== undefined}
+                onCheckedChange={() => void api.setSorts(cycle(state.sort, key))}
+              >
+                {fieldLabel(key, fields[key])}
+                {rule ? (
+                  <Icon aria-label={t(`toolbar.${rule.dir}`)} className="ms-auto size-3.5" />
+                ) : null}
+              </DropdownMenuCheckboxItem>
+            )
+          })}
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>

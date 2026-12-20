@@ -1,0 +1,369 @@
+/**
+ * The data source of a view over a Prisma model (docs/prisma-adapter-design.md): a page of the
+ * items and the numbers of the whole set. Prisma is not imported: the model is given.
+ */
+import { z } from "zod"
+import { aggregate, orderedKeys, type ServerGroup, type ViewResponse } from "../model/engine.ts"
+import { type FieldDef, type Item, type SelectOption, valueKey } from "../model/fields.ts"
+import { type Cond, matchQuery, parseQuery } from "../model/query.ts"
+import { AGG_OPS, type Aggregate, type SortRule } from "../model/state.ts"
+import { type Column, type ColumnMap, type Described, describe } from "./columns.ts"
+import {
+  ALL,
+  and,
+  emptyWhere,
+  type FilterOptions,
+  NONE,
+  needsExact,
+  type OrderBy,
+  orderByOf,
+  queryWhere,
+  valueWhere,
+  type Where,
+} from "./where.ts"
+
+/** A Prisma model, as `prisma.issue`: what the source reads with. */
+export interface PrismaModel {
+  // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
+  findMany(args: any): PromiseLike<unknown[]>
+  // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
+  count(args: any): PromiseLike<number>
+}
+
+export interface PrismaSourceOptions<Context> {
+  model: PrismaModel
+  /** What may leave: a field it doesn't name is not read, filtered or sorted on. */
+  schema: z.ZodObject
+  /**
+   * The rows this reader may see, added to everything the source reads. To show all of them, say
+   * so: `() => ({})`.
+   */
+  scope: (context: Context) => Where | Promise<Where>
+  columns?: ColumnMap
+  /** What a schema can't say of a field: its label, the colors of its options. */
+  fields?: Record<string, Partial<FieldDef>>
+  /** Who `@me` is in a filter. */
+  me?: (context: Context) => string | undefined
+  /** The day `@today` is, `YYYY-MM-DD`; the server's by default. */
+  today?: () => string
+  /** `"insensitive"` on PostgreSQL. SQLite leaves the case of ASCII letters aside by itself. */
+  mode?: "insensitive"
+  /** The most items a page holds. */
+  maxLimit?: number
+}
+
+/** A request that is not one, from a browser that can send anything. */
+export class RequestError extends Error {}
+
+const LIMIT = 50
+/** How many runs of rows a page can be cut in, for the orders a database can't make. */
+const SEGMENTS = 200
+
+const requestSchema = z.object({
+  q: z.string().max(2000).default(""),
+  sort: z
+    .array(z.object({ field: z.string(), dir: z.enum(["asc", "desc"]) }))
+    .max(10)
+    .default([]),
+  group: z.string().optional(),
+  slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+  sliceBy: z.string().optional(),
+  aggregate: z
+    .object({ op: z.enum(AGG_OPS), field: z.string().optional() })
+    .default({ op: "count" }),
+  cursor: z.string().max(2000).optional(),
+  limit: z.number().int().positive().optional(),
+})
+
+/** Where a page starts: in which segment, how far in it, and the item before it. */
+const tokenSchema = z.object({
+  s: z.number().int().min(0),
+  n: z.number().int().min(0),
+  a: z.union([z.string(), z.number()]).optional(),
+})
+type Token = z.infer<typeof tokenSchema>
+
+const encode = (token: Token): string => btoa(encodeURIComponent(JSON.stringify(token)))
+function decode(cursor: string | undefined): Token {
+  if (cursor === undefined) return { s: 0, n: 0 }
+  try {
+    return tokenSchema.parse(JSON.parse(decodeURIComponent(atob(cursor))))
+  } catch {
+    throw new RequestError("data-viewercn: the cursor is not one this source gave")
+  }
+}
+
+type Row = Record<string, unknown>
+
+const isChoice = (column: Column): boolean =>
+  !column.many && (column.def.type === "select" || column.def.type === "boolean")
+
+const optionsOf = (column: Column): string[] =>
+  column.def.type === "boolean"
+    ? ["false", "true"]
+    : // A choice has its options: they are what makes it one.
+      (column.def.options as SelectOption[]).map((o) => o.value)
+
+/** Rows whose value is none of the options of the field, and not empty. */
+const otherWhere = (described: Described, column: Column): Where =>
+  column.def.type === "boolean"
+    ? NONE
+    : and(
+        [...optionsOf(column), ""].map((value) => ({
+          NOT: valueWhere(described, column.key, value),
+        })),
+      )
+
+export function createPrismaSource<Context = void>(options: PrismaSourceOptions<Context>) {
+  const { model, schema, scope } = options
+  const described = describe(schema, options.columns, options.fields)
+  const { fields, columns } = described
+  const maxLimit = options.maxLimit ?? 200
+
+  /** What to read of a row to know these fields. */
+  function select(wanted: Column[]): Row {
+    const read: Row = { id: true }
+    for (const column of wanted) {
+      if (!column.relation) {
+        read[column.name] = true
+        continue
+      }
+      const relation = (read[column.relation] ?? { select: {} }) as { select: Row }
+      relation.select[column.name] = true
+      read[column.relation] = relation
+    }
+    return read
+  }
+
+  /** A row as an item, its values as the database holds them. */
+  function raw(row: Row, wanted: Column[]): Item {
+    const item: Item = { id: row.id }
+    for (const column of wanted) {
+      const holder = column.relation ? row[column.relation] : row
+      item[column.key] = column.many
+        ? (holder as Row[]).map((one) => one[column.name])
+        : ((holder as Row | null)?.[column.name] ?? null)
+    }
+    return item
+  }
+
+  /** Dates as the view writes them. */
+  function shown(item: Item): Item {
+    for (const [key, value] of Object.entries(item))
+      if (value instanceof Date) item[key] = value.toISOString().slice(0, 10)
+    return item
+  }
+
+  async function read(where: Where, wanted: Column[]): Promise<Item[]> {
+    if (where === NONE) return []
+    const rows = await model.findMany({ where, select: select(wanted), orderBy: [{ id: "asc" }] })
+    return (rows as Row[]).map((row) => shown(raw(row, wanted)))
+  }
+
+  const count = async (where: Where): Promise<number> =>
+    where === NONE ? 0 : await model.count({ where })
+
+  /** The conditions `LIKE` can't say, each answered by the ids the browser's matching keeps. */
+  async function exactly(
+    conds: Cond[],
+    within: Where,
+    filter: FilterOptions,
+  ): Promise<Map<Cond, Where>> {
+    const unsaid = conds.filter((cond) => needsExact(cond, fields))
+    const found = new Map<Cond, Where>()
+    if (unsaid.length === 0) return found
+    const texts = [...columns.values()].filter((c) => c.def.type === "text")
+    const items = await read(within, texts)
+    for (const cond of unsaid) {
+      const query = { groups: [[{ ...cond, negate: false }]] }
+      const ids = items.filter((item) => matchQuery(query, item, fields, filter)).map((i) => i.id)
+      found.set(cond, ids.length ? { id: { in: ids } } : NONE)
+    }
+    return found
+  }
+
+  /**
+   * The runs of rows to read one after the other, for what a database orders otherwise than the
+   * view: choices in the order of their options, and the items with no related value last.
+   */
+  function segmentsOf(rules: SortRule[]): Where[] {
+    let segments: Where[] = [ALL]
+    for (const { field, dir } of rules) {
+      const column = columns.get(field)
+      if (!column || column.many) continue
+      let parts: Where[]
+      if (isChoice(column)) {
+        const known = [
+          ...optionsOf(column).map((value) => valueWhere(described, field, value)),
+          otherWhere(described, column),
+        ]
+        parts = [...(dir === "desc" ? known.reverse() : known), emptyWhere(column)]
+      } else if (column.relation && column.nullable) {
+        const empty = emptyWhere(column)
+        parts = [{ NOT: empty }, empty]
+      }
+      // The database orders this one, and so what comes after it.
+      else break
+      if (segments.length * parts.length > SEGMENTS) break
+      segments = segments.flatMap((segment) => parts.map((part) => and([segment, part])))
+    }
+    return segments.filter((segment) => segment !== NONE)
+  }
+
+  async function page(
+    where: Where,
+    segments: Where[],
+    orderBy: OrderBy[],
+    start: Token,
+    limit: number,
+  ): Promise<{ rows: Row[]; next?: Token }> {
+    // Prisma's cursor loses rows when the order goes through a relation.
+    const cursorable = orderBy.every((rule) =>
+      Object.keys(rule).every((key) => ![...columns.values()].some((c) => c.relation === key)),
+    )
+    const wanted = select([...columns.values()])
+    const rows: Row[] = []
+    let { s, n, a } = start
+    for (; s < segments.length; s++, n = 0, a = undefined) {
+      const within = and([where, segments[s] as Where])
+      if (within === NONE) continue
+      const need = limit - rows.length
+      let from: Row = n ? { skip: n } : {}
+      if (n && cursorable && a !== undefined) {
+        // The item the page follows may have left the filter: its place is then counted.
+        from = (await count(and([within, { id: a }])))
+          ? { cursor: { id: a }, skip: 1 }
+          : { skip: n - 1 }
+      }
+      const read = (await model.findMany({
+        where: within,
+        select: wanted,
+        orderBy,
+        take: need + 1,
+        ...from,
+      })) as Row[]
+      if (read.length > need) {
+        rows.push(...read.slice(0, need))
+        const last = need ? (read[need - 1]?.id as string | number) : a
+        return { rows, next: { s, n: n + need, ...(last === undefined ? {} : { a: last }) } }
+      }
+      rows.push(...read)
+    }
+    return { rows }
+  }
+
+  /** How many rows hold each value of a field. */
+  async function tally(where: Where, column: Column): Promise<Map<string, number>> {
+    const counts = new Map<string, number>()
+    const add = (value: string, more: number): void => {
+      if (more) counts.set(value, (counts.get(value) ?? 0) + more)
+    }
+    const readInto = async (within: Where): Promise<void> => {
+      for (const item of await read(within, [column])) {
+        const value = item[column.key]
+        for (const one of column.many ? (value as unknown[]) : [value])
+          add(valueKey(column.def, one), 1)
+        if (column.many && (value as unknown[]).length === 0) add("", 1)
+      }
+    }
+    if (!isChoice(column)) {
+      await readInto(where)
+      return counts
+    }
+    for (const value of [...optionsOf(column), ""])
+      add(value, await count(and([where, valueWhere(described, column.key, value)])))
+    await readInto(and([where, otherWhere(described, column)]))
+    return counts
+  }
+
+  async function groupsOf(where: Where, column: Column, wanted: Aggregate): Promise<ServerGroup[]> {
+    const counts = await tally(where, column)
+    // The items of a group also spread over the first other choice, as its heading shows.
+    const other = Object.keys(fields).find((k) => k !== column.key && fields[k]?.type === "select")
+    const spread = other === undefined ? undefined : columns.get(other)
+    const summed = wanted.op === "count" ? undefined : columns.get(wanted.field as string)
+    const groups: ServerGroup[] = []
+    for (const key of orderedKeys(fields, column.key, counts.keys())) {
+      const within = and([where, valueWhere(described, column.key, key)])
+      const amount = counts.get(key) as number
+      const shares = spread ? await tally(within, spread) : undefined
+      groups.push({
+        key,
+        count: amount,
+        aggregate: summed ? aggregate(await read(within, [summed]), wanted, fields) : amount,
+        ...(spread && shares
+          ? {
+              spread: {
+                field: spread.key,
+                counts: orderedKeys(fields, spread.key, shares.keys()).map((value) => ({
+                  value,
+                  count: shares.get(value) as number,
+                })),
+              },
+            }
+          : {}),
+      })
+    }
+    return groups
+  }
+
+  /** `request` is what the browser sent: a `ViewRequest`, which is checked here. */
+  async function query(request: unknown, context: Context): Promise<ViewResponse> {
+    const parsed = requestSchema.safeParse(request)
+    if (!parsed.success) throw new RequestError(`data-viewercn: ${z.prettifyError(parsed.error)}`)
+    const asked = parsed.data
+    const filter: FilterOptions = {
+      today: options.today?.() ?? new Date().toISOString().slice(0, 10),
+      ...(options.me?.(context) === undefined ? {} : { me: options.me?.(context) as string }),
+      ...(options.mode ? { mode: options.mode } : {}),
+    }
+    const within = await scope(context)
+    const allowed = Object.keys(within).length ? within : ALL
+    // Parsed here: what the browser says its filter means is not to be trusted.
+    const filterQuery = parseQuery(asked.q)
+    const exact = await exactly(filterQuery.groups.flat(), allowed, filter)
+    const filtered = and([
+      allowed,
+      queryWhere(filterQuery, described, { ...filter, exact: (cond) => exact.get(cond) }),
+    ])
+    const sliced = and([
+      filtered,
+      asked.slice ? valueWhere(described, asked.slice.field, asked.slice.value) : ALL,
+    ])
+
+    const groupColumn = asked.group ? columns.get(asked.group) : undefined
+    const grouped = groupColumn && !groupColumn.many ? groupColumn : undefined
+    // Items come group by group, then in the order asked.
+    const rules: SortRule[] = [
+      ...(grouped ? [{ field: grouped.key, dir: "asc" as const }] : []),
+      ...asked.sort.filter((rule) => rule.field !== grouped?.key),
+    ]
+    const limit = Math.min(asked.limit ?? LIMIT, maxLimit)
+    const { rows, next } = await page(
+      sliced,
+      segmentsOf(rules),
+      orderByOf(rules, described),
+      decode(asked.cursor),
+      limit,
+    )
+
+    const all = [...columns.values()]
+    const items = rows.map((row) => shown(schema.parse(raw(row, all)) as Item))
+    const summed = asked.aggregate.field ? columns.get(asked.aggregate.field) : undefined
+    const totals: Aggregate = summed ? asked.aggregate : { op: "count" }
+    const sliceColumn = asked.sliceBy ? columns.get(asked.sliceBy) : undefined
+    const slices = sliceColumn ? await tally(filtered, sliceColumn) : undefined
+
+    return {
+      items,
+      total: await count(sliced),
+      ...(next ? { next: encode(next) } : {}),
+      ...(grouped ? { groups: await groupsOf(sliced, grouped, totals) } : {}),
+      ...(slices
+        ? { slices: [...slices].map(([value, amount]) => ({ value, count: amount })) }
+        : {}),
+    }
+  }
+
+  return { fields, query }
+}

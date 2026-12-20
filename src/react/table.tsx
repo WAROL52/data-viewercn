@@ -8,7 +8,7 @@ import {
   Rows2Icon,
   TableColumnsSplitIcon,
 } from "lucide-react"
-import { Fragment, type ReactNode, useMemo } from "react"
+import { Fragment, type ReactNode, useEffect, useMemo } from "react"
 /** Table layout (Q14): the `table` primitive rendered as a grid, with groups, sort headers and cells edited in place. */
 import { Button } from "@/components/ui/button"
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -79,8 +79,11 @@ const TRACKS: Partial<Record<FieldDef["type"], string>> = {
   select: "minmax(min(11rem, 38%), 1fr)",
 }
 
+/** How many rows from the end of the table the next page is asked for. */
+const NEAR = 10
+
 export function TableView(): ReactNode {
-  const { fields, state, result, t, api, commit, refuse, editable } = useViewer()
+  const { fields, state, result, t, api, commit, refuse, editable, pages } = useViewer()
   const model = useMemo(() => buildTable(result, fields, state), [result, fields, state])
   const menuOf = useMenus()
   const rowMenuOf = useMenus()
@@ -90,6 +93,18 @@ export function TableView(): ReactNode {
     [model],
   )
   const cols = model.columns.length + 1
+  // Near the end of the rows there are, the next page is asked for.
+  const nearEnd = (virtual.shown.at(-1)?.index ?? 0) >= model.rows.length - NEAR
+  const wanted = pages?.hasMore && !pages.loading && !pages.error && nearEnd
+  const loadMore = pages?.loadMore
+  const loaded = result.items.length
+  // Also after each page: a fast one arrives without a render that says it was on its way.
+  // A tick later: on its first pass the table renders more rows than it turns out to show.
+  useEffect(() => {
+    if (!(wanted && loaded)) return
+    const timer = setTimeout(() => loadMore?.())
+    return () => clearTimeout(timer)
+  }, [wanted, loaded, loadMore])
   const track = (key: string): string =>
     key === titleField(fields)
       ? "minmax(min(18rem, 40%), 3fr)"
@@ -128,7 +143,9 @@ export function TableView(): ReactNode {
           void commit(item, patch)
           return undefined
         }}
-        onSort={(column, details) => api.sortBy(column, { event: details.event })}
+        onSort={(column, details) => {
+          if (fields[column]?.sortable !== false) api.sortBy(column, { event: details.event })
+        }}
         opensOnEnter={(id) => parseCellId(id).column === titleField(fields)}
         onOpen={(row, { column, event }) => {
           // The last column stands for the actions of the row.
@@ -159,7 +176,11 @@ export function TableView(): ReactNode {
               aria-sort={
                 column.sort === "asc" ? "ascending" : column.sort === "desc" ? "descending" : "none"
               }
-              aria-label={t("table.sortBy", { field: column.label })}
+              aria-label={
+                fields[column.key]?.sortable === false
+                  ? column.label
+                  : t("table.sortBy", { field: column.label })
+              }
             >
               <span className="truncate">{column.label}</span>
               <span data-slot="dv-column-state" className="ms-auto flex items-center gap-1 ps-3">

@@ -30,6 +30,7 @@
       "**",
       "!docs/data-viewercn-visual.html",
       "!coverage",
+      "!playground/generated",
       "!components",
       "!.claude",
       "!skills-lock.json"
@@ -49,6 +50,26 @@
                   "react-dom": "The model layer has no dependencies (ADR 0005).",
                   "@ui-sdk/core": "The model layer has no dependencies (ADR 0005).",
                   "@ui-sdk/react": "The model layer has no dependencies (ADR 0005)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "The server layer has no framework (ADR 0011).",
+                  "react-dom": "The server layer has no framework (ADR 0011).",
+                  "@ui-sdk/core": "The server layer has no interface (ADR 0011).",
+                  "@ui-sdk/react": "The server layer has no interface (ADR 0011)."
                 }
               }
             }

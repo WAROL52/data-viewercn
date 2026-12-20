@@ -20,7 +20,12 @@ export function useFillHeight(): [number | undefined, (node: HTMLElement | null)
     const el = node as HTMLElement
     const resize = () => {
       const top = el.getBoundingClientRect().top + window.scrollY
-      setHeight(Math.max(LEAST, window.innerHeight - top - BELOW))
+      // The page status of a view stays in sight, under the box.
+      const status = el
+        .closest('[data-slot="viewer"]')
+        ?.querySelector<HTMLElement>('[data-slot="dv-pages"]')
+      const under = status ? status.offsetHeight + BELOW : 0
+      setHeight(Math.max(LEAST, window.innerHeight - top - BELOW - under))
     }
     resize()
     const above = new ResizeObserver(resize)

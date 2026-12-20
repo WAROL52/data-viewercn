@@ -10,6 +10,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: "server",
+          include: ["src/server/**/*.test.ts"],
+          environment: "node",
+          globalSetup: ["src/test/prisma-setup.ts"],
+        },
+      },
+      {
+        test: {
           name: "ui",
           include: ["src/{core,react}/**/*.test.{ts,tsx}"],
           environment: "jsdom",

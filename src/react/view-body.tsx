@@ -4,6 +4,7 @@
 import type { ReactNode } from "react"
 import { BoardView } from "./board.tsx"
 import { ChartView } from "./chart.tsx"
+import { PageStatus } from "./page-status.tsx"
 import { RoadmapView } from "./roadmap.tsx"
 import { SlicePanel } from "./slice-panel.tsx"
 import { TableView } from "./table.tsx"
@@ -24,8 +25,23 @@ export function Sliced({ children }: { children: ReactNode }): ReactNode {
 }
 
 export function ViewBody(): ReactNode {
-  const { state, result, t } = useViewer()
-  if (result.items.length === 0) return <p className="dv-empty">{t("common.empty")}</p>
+  const { result, pages, t } = useViewer()
+  // Closed groups, or groups whose items are still to come, are something to show.
+  const nothing = result.total === 0
+  if (!pages) return nothing ? <p className="dv-empty">{t("common.empty")}</p> : <Body />
+  return (
+    <>
+      {nothing && !pages.loading && !pages.error ? (
+        <p className="dv-empty">{t("common.empty")}</p>
+      ) : null}
+      {nothing ? null : <Body />}
+      <PageStatus />
+    </>
+  )
+}
+
+function Body(): ReactNode {
+  const { state } = useViewer()
   switch (state.layout) {
     case "board":
       return <BoardView />

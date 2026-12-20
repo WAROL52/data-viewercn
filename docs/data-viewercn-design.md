@@ -48,6 +48,8 @@ Rejetées : A reste un sous-ensemble de C, mais l'utilisateur voulait le pré-re
 
 **Décision : A.** Deux modes derrière la même interface : `data=[...]` (traitement client par défaut) ou `query` callback / `manual` (le dev reçoit la requête normalisée et fournit les lignes et le total). Une même suite de tests couvre les deux modes. Le mode serveur déclare ce qu'il sait faire (voir Q17).
 
+Pour une base lue par Prisma, une source toute faite pagine ce mode serveur (voir [prisma-adapter-design.md](prisma-adapter-design.md)) : `ViewRequest` porte `cursor`, `limit` et `sliceBy`, et `ViewResponse` porte `next`, les groupes et les tranches comptés sur tous les résultats. Les valeurs d'une liste s'écrivent séparées par des virgules.
+
 | Option | UX | Correct | Risk | Cost |
 |---|---|---|---|---|
 | **A. Client par défaut ou serveur via requête normalisée** | good | good | mixed | mixed |

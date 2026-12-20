@@ -203,10 +203,8 @@ export function SearchBox(): ReactNode {
               <InputGroupAddon align="inline-end">
                 {state.q === "" ? null : (
                   <Badge variant="secondary">
-                    <span aria-hidden="true">{result.items.length}</span>
-                    <span className="sr-only">
-                      {t("toolbar.results", { n: result.items.length })}
-                    </span>
+                    <span aria-hidden="true">{result.total}</span>
+                    <span className="sr-only">{t("toolbar.results", { n: result.total })}</span>
                   </Badge>
                 )}
                 <InputGroupButton

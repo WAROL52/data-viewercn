@@ -1,0 +1,497 @@
+/**
+ * The adapter against a real SQLite database. Its reference is the browser's own engine: the same
+ * filter and order must give the same items.
+ */
+import assert from "node:assert/strict"
+import { afterAll, beforeAll, inject, test } from "vitest"
+import { z } from "zod"
+import { createClient } from "../../playground/prisma/client.ts"
+import { runView, toRequest } from "../model/engine.ts"
+import type { Item } from "../model/fields.ts"
+import { defaultState, type ViewState } from "../model/state.ts"
+import { createPrismaSource, RequestError } from "./source.ts"
+
+const db = createClient(inject("databaseUrl"))
+const TODAY = "2026-03-10"
+const day = z.date().nullable()
+
+const schema = z.object({
+  id: z.number(),
+  title: z.string(),
+  status: z.enum(["todo", "doing", "done"]),
+  priority: z.enum(["p0", "p1", "p2"]).nullable(),
+  estimate: z.number().nullable(),
+  due: day,
+  planned: z.iso.date().nullable(),
+  urgent: z.boolean(),
+  assignee: z.string().nullable(),
+  labels: z.array(z.string()),
+})
+
+const source = createPrismaSource<{ me?: string; most?: number }>({
+  model: db.issue,
+  schema,
+  scope: ({ most }) => (most ? { id: { lte: most } } : {}),
+  columns: { assignee: "assignee.name", labels: "labels.name" },
+  fields: { status: { label: "Status" }, assignee: { label: "Assigned to" } },
+  me: ({ me }) => me,
+  today: () => TODAY,
+})
+
+const PEOPLE = ["Zoé", "Ana", "Marc"]
+// title, status, priority, estimate, due, planned, urgent, assignee, labels
+const ROWS = [
+  ["Login page", "todo", "p1", 3, "2026-03-01", "2026-03-01", false, "Zoé", ["ui"]],
+  ["Cart totals", "done", null, null, null, null, true, "Ana", []],
+  ["Checkout (mobile)", "doing", "p0", 5, "2026-04-02", "2026-04-02", false, null, ["ui", "pay"]],
+  ["100% done_now", "done", null, 1, null, null, false, "Zoé", ["pay"]],
+  ["login", "todo", "p1", null, "2026-03-10", "2026-03-10", true, null, []],
+  ["Search-box", "doing", "p2", 8, "2026-03-09", "2026-03-09", false, "Marc", ["ui"]],
+  ["Export CSV", "todo", "p2", 2, "2025-12-31", "2025-12-31", false, "Ana", ["data"]],
+  ["Dark mode", "done", "p0", 5, "2026-01-15", null, false, "Marc", ["ui", "data"]],
+  ["Signup", "todo", null, 13, "2026-05-20", "2026-05-20", true, "Zoé", []],
+  ["Payments API", "doing", "p1", 8, null, "2026-03-31", false, "Ana", ["pay", "data"]],
+  ["Emails", "todo", "p0", null, "2026-02-28", "2026-02-28", false, null, ["data"]],
+  ["Audit log", "done", "p2", 3, "2026-03-11", "2026-03-11", false, "Marc", []],
+] as const
+
+const items: Item[] = ROWS.map(
+  ([title, status, priority, estimate, due, planned, urgent, assignee, labels], index) => ({
+    id: index + 1,
+    title,
+    status,
+    priority,
+    estimate,
+    due,
+    planned,
+    urgent,
+    assignee,
+    labels: [...labels].sort(),
+  }),
+)
+
+beforeAll(async () => {
+  await db.issue.deleteMany()
+  await db.label.deleteMany()
+  await db.user.deleteMany()
+  for (const name of PEOPLE) await db.user.create({ data: { name } })
+  for (const item of items) {
+    const { assignee, labels, due, ...plain } = item as Record<string, unknown>
+    await db.issue.create({
+      data: {
+        ...(plain as { id: number; title: string; status: string }),
+        due: due ? new Date(due as string) : null,
+        ...(assignee ? { assignee: { connect: { name: assignee as string } } } : {}),
+        labels: {
+          connectOrCreate: (labels as string[]).map((name) => ({
+            where: { name },
+            create: { name },
+          })),
+        },
+      },
+    })
+  }
+})
+afterAll(() => db.$disconnect())
+
+const state = (more: Partial<ViewState> = {}): ViewState => ({ ...defaultState(), ...more })
+
+/** Every page of a view, followed to the end. */
+async function all(view: ViewState, context: { me?: string; most?: number } = {}, limit = 3) {
+  const found: Item[] = []
+  let cursor: string | undefined
+  let pages = 0
+  do {
+    const answer = await source.query(
+      { ...toRequest(view), limit, ...(cursor ? { cursor } : {}) },
+      context,
+    )
+    found.push(...answer.items)
+    assert.ok(answer.items.length <= limit)
+    cursor = answer.next
+    assert.ok(++pages < 40, "the pages don't end")
+  } while (cursor)
+  return found
+}
+
+/** What the browser shows for the same view, group by group. */
+function expected(view: ViewState, context: { me?: string } = {}): number[] {
+  const result = runView(items, source.fields, view, { today: TODAY, ...context })
+  const list = result.groups ? result.groups.flatMap((g) => g.items) : result.items
+  return list.map((i) => i.id as number)
+}
+
+const QUERIES = [
+  "",
+  "login",
+  "LOG",
+  "page",
+  "box",
+  "mobile",
+  "-login",
+  "0%",
+  "done_now",
+  "-100%",
+  "lo*n",
+  "title:login",
+  "title:*log*",
+  "title:l*n",
+  "-title:login",
+  "title:100*_*",
+  "status:todo",
+  "status:To*",
+  "status:nope",
+  "-status:done",
+  "status:todo,done",
+  "priority:p1",
+  "-priority:p1",
+  "has:priority",
+  "no:priority",
+  "priority:>p0",
+  "priority:p0..p1",
+  "estimate:3",
+  "estimate:>3",
+  "estimate:>=5",
+  "estimate:<3",
+  "estimate:<=3",
+  "estimate:2..5",
+  "-estimate:5",
+  "estimate:x",
+  "no:estimate",
+  "due:2026-03-10",
+  "due:>2026-03-01",
+  "due:>=2026-03-01",
+  "due:<2026-03-01",
+  "due:<=2026-03-01",
+  "due:2026-03-01..2026-03-31",
+  "due:>2026-03",
+  "due:<=2026-03",
+  "due:2026-03",
+  "due:nope",
+  "due:>2026-13-01",
+  "-due:2026-03-10",
+  "due:@today",
+  "due:<@today",
+  "due:5days",
+  "no:due",
+  "planned:2026-03-10",
+  "planned:>2026-03",
+  "planned:2026-03-01..2026-03-31",
+  "urgent:true",
+  "urgent:no",
+  "-urgent:yes",
+  "urgent:maybe",
+  "assignee:Zoé",
+  "-assignee:Ana",
+  "assigned-to:Marc",
+  "assignee:@me",
+  "assignee:*a*",
+  "has:assignee",
+  "no:assignee",
+  "assignee:>Ana",
+  "labels:ui",
+  "-labels:ui",
+  "labels:ui,pay",
+  "has:labels",
+  "no:labels",
+  "has:title",
+  "no:title",
+  "-title:*",
+  "title:*",
+  "has:urgent",
+  "no:urgent",
+  "last-updated:2026-03-10",
+  "unknown:x",
+  "-unknown:x",
+  "has:unknown",
+  "no:unknown",
+  "status:todo priority:p1",
+  "status:done OR urgent:true",
+  "status:done OR log -urgent:true",
+]
+
+test.each(QUERIES)("filter %j keeps what the browser keeps", async (q) => {
+  const view = state({ q })
+  const context = { me: "Ana" }
+  assert.deepEqual(
+    (await all(view, context)).map((i) => i.id),
+    expected(view, context),
+  )
+})
+
+const SORTS: Partial<ViewState>[] = [
+  ...["title", "status", "priority", "estimate", "due", "planned", "urgent", "assignee"].flatMap(
+    (field) => [
+      { sort: [{ field, dir: "asc" as const }] },
+      { sort: [{ field, dir: "desc" as const }] },
+    ],
+  ),
+  {
+    sort: [
+      { field: "status", dir: "asc" },
+      { field: "estimate", dir: "desc" },
+    ],
+  },
+  {
+    sort: [
+      { field: "assignee", dir: "asc" },
+      { field: "due", dir: "asc" },
+    ],
+  },
+  { sort: [{ field: "labels", dir: "asc" }] },
+  { group: "status" },
+  { group: "priority", sort: [{ field: "title", dir: "desc" }] },
+  { group: "assignee", sort: [{ field: "estimate", dir: "asc" }] },
+  { group: "urgent", sort: [{ field: "priority", dir: "asc" }] },
+  { group: "due" },
+  { group: "estimate", sort: [{ field: "title", dir: "asc" }] },
+]
+
+test.each(SORTS)("order %j is the browser's, page after page", async (more) => {
+  const view = state(more)
+  const served = (await all(view)).map((i) => i.id as number)
+  // A list can't be sorted on: the order is then that of the ids.
+  const reference = more.sort?.[0]?.field === "labels" ? items.map((i) => i.id) : expected(view)
+  assert.deepEqual(served, reference)
+})
+
+test("the view is told it can't sort on a list", () => {
+  assert.equal(source.fields.labels?.sortable, false)
+  assert.equal(source.fields.title?.sortable, undefined)
+})
+
+test("items are what the schema names, dates as days", async () => {
+  const [first] = await all(state())
+  assert.deepEqual(first, items[0])
+})
+
+test("an answer counts over every item, not the page sent", async () => {
+  const view = state({ group: "status", aggregate: { op: "sum", field: "estimate" } })
+  const answer = await source.query({ ...toRequest(view), limit: 2 }, {})
+  const browser = runView(items, source.fields, view, { today: TODAY })
+  assert.equal(answer.total, 12)
+  assert.equal(answer.items.length, 2)
+  assert.deepEqual(
+    answer.groups?.map((g) => [g.key, g.count, g.aggregate]),
+    browser.groups?.map((g) => [g.key, g.items.length, g.aggregate]),
+  )
+  assert.deepEqual(answer.groups?.[0]?.spread, {
+    field: "priority",
+    counts: [
+      { value: "p0", count: 1 },
+      { value: "p1", count: 2 },
+      { value: "p2", count: 1 },
+      { value: "", count: 1 },
+    ],
+  })
+})
+
+test.each(["assignee", "urgent", "due", "priority"])(
+  "groups by %s count as the browser does",
+  async (group) => {
+    const view = state({ group })
+    const answer = await source.query(toRequest(view), {})
+    const browser = runView(items, source.fields, view, { today: TODAY })
+    assert.deepEqual(
+      answer.groups?.map((g) => [g.key, g.count]),
+      browser.groups?.map((g) => [g.key, g.items.length]),
+    )
+  },
+)
+
+test("slices are counted whatever the one chosen", async () => {
+  const view = state({ slice: "priority", sliceValue: "p1", q: "-status:done" })
+  const answer = await source.query(toRequest(view), {})
+  assert.deepEqual(
+    answer.items.map((i) => i.id),
+    expected(view),
+  )
+  assert.equal(answer.total, 3)
+  assert.deepEqual(answer.slices, [
+    { value: "p0", count: 2 },
+    { value: "p1", count: 3 },
+    { value: "p2", count: 2 },
+    { value: "", count: 1 },
+  ])
+  const many = await source.query(toRequest(state({ slice: "labels" })), {})
+  assert.deepEqual(Object.fromEntries((many.slices ?? []).map((s) => [s.value, s.count])), {
+    ui: 4,
+    pay: 3,
+    data: 4,
+    "": 4,
+  })
+})
+
+test.each([
+  ["priority", ""],
+  ["priority", "p0"],
+  ["estimate", "3"],
+  ["estimate", "x"],
+  ["urgent", "true"],
+  ["assignee", "Ana"],
+  ["assignee", ""],
+  ["labels", "pay"],
+  ["labels", ""],
+  ["title", ""],
+  ["due", "2026-03-01"],
+  ["due", "2026-03"],
+  ["due", "2026-Q1"],
+  ["due", "2026-W10"],
+  ["due", "2026"],
+  ["due", ""],
+  ["secret", ""],
+  ["planned", "2026-03"],
+])("the slice %s = %j holds what the browser holds", async (field, value) => {
+  const view = state({ slice: field, sliceValue: value })
+  const served = (await all(view)).map((i) => i.id)
+  // The browser's slice of a list compares the whole of it: the server takes the items holding one.
+  if (field === "labels")
+    assert.deepEqual(
+      served,
+      items
+        .filter((i) => {
+          const list = i.labels as string[]
+          return value ? list.includes(value) : list.length === 0
+        })
+        .map((i) => i.id),
+    )
+  else assert.deepEqual(served, expected(view))
+})
+
+test("a slice of nothing the source knows is empty", async () => {
+  for (const [field, value] of [
+    ["secret", "x"],
+    ["due", "2026-W99"],
+    ["due", "abcd-Q1"],
+  ]) {
+    const answer = await source.query({ slice: { field, value } }, {})
+    assert.equal(answer.total, 0, `${field}=${value}`)
+  }
+})
+
+test("the scope holds for the items, the counts and the slices", async () => {
+  const view = state({ group: "status", slice: "priority", q: "-0%" })
+  const answer = await source.query(toRequest(view), { most: 3 })
+  assert.equal(answer.total, 3)
+  assert.equal(
+    answer.groups?.reduce((sum, g) => sum + g.count, 0),
+    3,
+  )
+  assert.equal(
+    answer.slices?.reduce((sum, s) => sum + s.count, 0),
+    3,
+  )
+})
+
+test("an item that leaves the filter between two pages costs no other", async () => {
+  const view = state({ q: "status:todo" })
+  const first = await source.query({ ...toRequest(view), limit: 2 }, {})
+  const last = first.items.at(-1)?.id as number
+  await db.issue.update({ where: { id: last }, data: { status: "done" } })
+  const rest = await source.query({ ...toRequest(view), limit: 20, cursor: first.next }, {})
+  await db.issue.update({ where: { id: last }, data: { status: "todo" } })
+  assert.deepEqual(
+    [...first.items, ...rest.items].map((i) => i.id),
+    expected(view),
+  )
+})
+
+test("what is not a request is refused, and a page has a most", async () => {
+  for (const request of [null, { limit: -1 }, { sort: [{ field: "title" }] }, { cursor: "%%" }])
+    await assert.rejects(() => source.query(request, {}), RequestError, JSON.stringify(request))
+  const small = createPrismaSource({
+    model: db.issue,
+    schema: z.object({ id: z.number(), title: z.string() }),
+    scope: () => ({}),
+    maxLimit: 4,
+  })
+  const answer = await small.query({ limit: 100 }, undefined)
+  assert.equal(answer.items.length, 4)
+  // Only what the schema names leaves.
+  assert.deepEqual(Object.keys(answer.items[0] as Item), ["id", "title"])
+  assert.equal((await small.query({ q: "status:done" }, undefined)).total, 0)
+  assert.equal(
+    (
+      await small.query(
+        {
+          sort: [{ field: "secret", dir: "asc" }],
+          group: "secret",
+          sliceBy: "secret",
+          aggregate: { op: "sum", field: "secret" },
+        },
+        undefined,
+      )
+    ).total,
+    12,
+  )
+})
+
+test("without anyone to be, @me is only a word", async () => {
+  assert.equal((await source.query({ q: "assignee:@me" }, {})).total, 0)
+  const anonymous = createPrismaSource({
+    model: db.issue,
+    schema: z.object({ id: z.number(), title: z.string() }),
+    scope: () => ({}),
+  })
+  assert.equal((await anonymous.query({ q: "title:@me" }, undefined)).total, 0)
+})
+
+test("a relation every item has can't be empty, and no other choice means no spread", async () => {
+  const assigned = createPrismaSource({
+    model: db.issue,
+    schema: z.object({ id: z.number(), title: z.string(), assignee: z.string() }),
+    columns: { assignee: "assignee.name" },
+    scope: () => ({ assigneeId: { not: null } }),
+  })
+  assert.equal((await assigned.query({ q: "no:assignee" }, undefined)).total, 0)
+  const grouped = await assigned.query({ group: "assignee" }, undefined)
+  assert.deepEqual(
+    grouped.groups?.map((g) => [g.key, g.count, g.spread]),
+    [
+      ["Ana", 3, undefined],
+      ["Marc", 3, undefined],
+      ["Zoé", 3, undefined],
+    ],
+  )
+})
+
+test("past a most of runs, the database orders the rest", async () => {
+  const twice = ["status", "priority", "status", "priority"].map((field) => ({
+    field,
+    dir: "asc" as const,
+  }))
+  assert.deepEqual(
+    (await all(state({ sort: twice }))).map((i) => i.id),
+    expected(state({ sort: twice.slice(0, 2) })),
+  )
+})
+
+test("a database that minds the case is told not to", async () => {
+  const asked: unknown[] = []
+  const postgres = createPrismaSource({
+    model: {
+      findMany: async () => [],
+      count: async (args) => {
+        asked.push(args.where)
+        return 0
+      },
+    },
+    schema: z.object({ id: z.number(), title: z.string() }),
+    scope: () => ({}),
+    mode: "insensitive",
+  })
+  await postgres.query({ q: "title:Ab title:x* cart" }, undefined)
+  const written = JSON.stringify(asked[0])
+  assert.match(written, /"equals":"Ab","mode":"insensitive"/)
+  assert.match(written, /"startsWith":"x","mode":"insensitive"/)
+  assert.match(written, /"startsWith":"cart","mode":"insensitive"/)
+})
+
+test("a schema the view can't show is refused, and says why", () => {
+  const make = (shape: z.ZodRawShape, columns?: Record<string, string>) => () =>
+    createPrismaSource({ model: db.issue, schema: z.object(shape), scope: () => ({}), columns })
+  assert.throws(make({ title: z.string() }), /needs an `id`/)
+  assert.throws(make({ id: z.number(), meta: z.object({ a: z.string() }) }), /can't be shown/)
+  assert.throws(make({ id: z.number(), tags: z.array(z.string()) }), /needs a column of a relation/)
+  assert.throws(make({ id: z.number(), who: z.string() }, { who: "a.b.c" }), /one relation at most/)
+})

@@ -95,6 +95,10 @@ export interface Group {
   label: string
   items: Item[]
   aggregate: number | string | null
+  /** How many items it holds, when a server counted more than it sent. */
+  count?: number
+  /** How they spread over another choice field, as a server counted it. */
+  spread?: ServerGroup["spread"]
 }
 
 /** Group keys in field order: select options first, then the rest sorted, empty last. */
@@ -155,6 +159,8 @@ export interface ViewResult {
   /** Items after the filter only, which is what the slice counts are made from. */
   filtered: Item[]
   total: number
+  /** The counts of the slice panel, when a server made them over more than it sent. */
+  slices?: { value: string; count: number }[]
 }
 
 export function runView(
@@ -181,11 +187,31 @@ export interface ViewRequest {
   sort: SortRule[]
   group?: string
   slice?: { field: string; value: string }
+  /** The field of the slice panel, whose values are to be counted. */
+  sliceBy?: string
   aggregate: Aggregate
+  /** Where the next page starts: the `next` of the previous answer, sent back as it is. */
+  cursor?: string
+  /** How many items a page holds. */
+  limit?: number
+}
+/** A group counted over every item of it, whether or not its items have been sent. */
+export interface ServerGroup {
+  key: string
+  count: number
+  aggregate: number | string | null
+  /** How its items spread over another choice field, by value. */
+  spread?: { field: string; counts: { value: string; count: number }[] }
 }
 export interface ViewResponse {
   items: Item[]
+  /** How many items match, over all pages. */
   total: number
+  /** Left out on the last page. */
+  next?: string
+  groups?: ServerGroup[]
+  /** How many items hold each value of the `sliceBy` field, the slice itself aside. */
+  slices?: { value: string; count: number }[]
 }
 export type DataSource =
   | Item[]
@@ -200,8 +226,53 @@ export function toRequest(state: ViewState): ViewRequest {
     ...(state.slice && state.sliceValue !== undefined
       ? { slice: { field: state.slice, value: state.sliceValue } }
       : {}),
+    ...(state.slice ? { sliceBy: state.slice } : {}),
     aggregate: state.aggregate,
   }
+}
+
+/**
+ * The view of the pages a server has sent so far, with its numbers over every item. `items` are
+ * all of the pages, `answer` what the last one said.
+ */
+export function serverResult(
+  items: Item[],
+  answer: Pick<ViewResponse, "total" | "groups" | "slices">,
+  fields: Fields,
+  group?: string,
+): ViewResult {
+  const def = fields[group as string]
+  return {
+    items,
+    filtered: items,
+    total: answer.total,
+    groups:
+      answer.groups?.map(({ key, count, aggregate, spread }) => ({
+        key,
+        label: key === "" ? "" : optionLabel(def, key),
+        items: items.filter((item) => valueKey(def, item[group as string]) === key),
+        aggregate,
+        count,
+        ...(spread ? { spread } : {}),
+      })) ?? null,
+    ...(answer.slices ? { slices: answer.slices } : {}),
+  }
+}
+
+/** The values of the slice panel from a server's counts, in the order of the field. */
+export function slicesOf(
+  fields: Fields,
+  key: string,
+  counts: { value: string; count: number }[],
+): SliceValue[] {
+  const def = fields[key]
+  const found = new Map((def?.options ?? []).map((o) => [o.value, 0]))
+  for (const { value, count } of counts) found.set(value, count)
+  return orderedKeys(fields, key, found.keys()).map((value) => ({
+    value,
+    label: value === "" ? "" : optionLabel(def, value),
+    count: found.get(value) as number,
+  }))
 }
 
 /** Resolves a data source to the visible items and groups. Arrays run here; servers decide themselves. */

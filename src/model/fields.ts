@@ -18,6 +18,8 @@ export interface FieldDef {
   options?: SelectOption[]
   /** Cells and the detail panel may edit this field through `onItemChange` (Q7). Default: true. */
   editable?: boolean
+  /** Whether the view can be sorted by this field: a server can't order by a list. Default: true. */
+  sortable?: boolean
 }
 
 export type Fields = Record<string, FieldDef>
@@ -77,6 +79,8 @@ export function fieldLabel(key: string, def: FieldDef | undefined): string {
 export function valueKey(def: FieldDef | undefined, value: unknown): string {
   if (value === null || value === undefined || value === "") return ""
   if (def?.type === "date") return String(value).slice(0, 10)
+  // A list, like the labels of an item.
+  if (Array.isArray(value)) return value.join(", ")
   return String(value)
 }
 

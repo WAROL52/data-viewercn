@@ -67,6 +67,7 @@ const viewerFiles = [
     "filter-box.tsx",
     "toolbar.tsx",
     "detail.tsx",
+    "page-status.tsx",
     "confirm.tsx",
     "download.ts",
     "row-menu.tsx",
@@ -151,6 +152,22 @@ const items = [
       ...shadcnOf([react("view-actions.tsx")]),
     ],
     files: [react("view-actions.tsx")],
+  },
+  {
+    name: "data-viewercn-query",
+    description:
+      "For items a server sends a page at a time: useServerView, over TanStack Query, gives the viewer its result.",
+    dependencies: [sdkCore, sdkReact, "@tanstack/react-query", "react"],
+    registryDependencies: [`${prefix}data-viewercn-react`],
+    files: [react("use-server-view.ts")],
+  },
+  {
+    name: "data-viewercn-prisma",
+    description:
+      "Server side: the source of a view over a Prisma model. A zod schema says what may leave; filter, sort, pages and counts are made by the database.",
+    dependencies: ["zod"],
+    registryDependencies: [`${prefix}data-viewercn-model`],
+    files: sources("src/server").map((path) => ({ path, folder: "server" })),
   },
   {
     name: "data-viewercn-slice-panel",

@@ -44,9 +44,22 @@ export interface ViewerContextValue {
   me?: string | undefined
   /** What the app adds to the menu of an item. */
   itemActions?: ((item: Item) => ReactNode) | undefined
+  /** Set when the items come from a server, a page at a time. */
+  pages?: Pages | undefined
   /** The open saved view, which `ViewTabs` publishes for the filter line and the View menu. */
   openView: OpenView | undefined
   setOpenView: (view: OpenView | undefined) => void
+}
+
+/** What a source that sends its items a page at a time says of them. */
+export interface Pages {
+  hasMore: boolean
+  /** A page, or the first of a new view, is on its way. */
+  loading: boolean
+  loadMore: () => void
+  /** Why the last request failed. */
+  error?: Error | undefined
+  retry: () => void
 }
 
 export type OpenViewAction = "rename" | "duplicate" | "save" | "save-as" | "discard" | "delete"
@@ -78,6 +91,8 @@ export interface DataViewerProps extends Omit<PartProps<"section">, "children" |
   /** The view. Keep it in the URL with `useViewState`. */
   value: ViewState
   onValueChange: (value: ViewState, details: ViewerChangeDetails) => void
+  /** With a `result` that holds some of the items: how to get the others. */
+  pages?: Pages
   /** Without `onItemChange` nothing is editable. */
   /** Saves a change to an item. Return a message to refuse it, or a promise of one. */
   onItemChange?: (
@@ -110,6 +125,7 @@ export function DataViewer({
   fields,
   items = [],
   result,
+  pages,
   value,
   onValueChange,
   onItemChange,
@@ -171,6 +187,7 @@ export function DataViewer({
       itemActions,
       openView,
       setOpenView,
+      pages,
     }),
     [
       fields,
@@ -189,6 +206,7 @@ export function DataViewer({
       me,
       itemActions,
       openView,
+      pages,
     ],
   )
   const root = usePart(handle, "root", {}, { ...props, children }, "section")

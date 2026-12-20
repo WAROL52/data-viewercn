@@ -105,20 +105,24 @@ function ColumnActions({ column }: { column: string }): ReactNode {
   const show = (next: string[]): void => void api.setFields(next.join() === all.join() ? [] : next)
   return (
     <>
-      <DropdownMenuGroup>
-        {(["asc", "desc"] as const).map((dir) => (
-          <Toggle
-            key={dir}
-            icon={dir === "asc" ? ArrowUpNarrowWideIcon : ArrowDownNarrowWideIcon}
-            on={sort === dir}
-            label={t(`column.sort.${dir}`)}
-            active={t(`column.sorted.${dir}`)}
-            run={() => api.setSort(column, dir)}
-            stop={() => api.setSort("")}
-          />
-        ))}
-      </DropdownMenuGroup>
-      <DropdownMenuSeparator />
+      {fields[column]?.sortable === false ? null : (
+        <>
+          <DropdownMenuGroup>
+            {(["asc", "desc"] as const).map((dir) => (
+              <Toggle
+                key={dir}
+                icon={dir === "asc" ? ArrowUpNarrowWideIcon : ArrowDownNarrowWideIcon}
+                on={sort === dir}
+                label={t(`column.sort.${dir}`)}
+                active={t(`column.sorted.${dir}`)}
+                run={() => api.setSort(column, dir)}
+                stop={() => api.setSort("")}
+              />
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuSub>
         <DropdownMenuSubTrigger>
           <ListFilterIcon aria-hidden="true" />

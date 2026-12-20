@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { sliceValues } from "../model/engine.ts"
+import { slicesOf, sliceValues } from "../model/engine.ts"
 import { fieldLabel, titleField } from "../model/fields.ts"
 import { useFillHeight } from "./use-fill-height.ts"
 import { useViewer } from "./viewer.tsx"
@@ -80,7 +80,10 @@ export function SlicePanel(): ReactNode {
           value={chosen}
           onValueChange={([next]) => api.setSlice(key, next?.slice(PREFIX.length))}
         >
-          {sliceValues(result.filtered, fields, key).map((entry) => {
+          {(result.slices
+            ? slicesOf(fields, key, result.slices)
+            : sliceValues(result.filtered, fields, key)
+          ).map((entry) => {
             const color = fields[key]?.options?.find((o) => o.value === entry.value)?.color
             return (
               <ToggleGroupItem

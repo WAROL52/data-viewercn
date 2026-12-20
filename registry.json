@@ -168,6 +168,11 @@
           "target": "~/data-viewercn/react/detail.tsx"
         },
         {
+          "path": "src/react/page-status.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/page-status.tsx"
+        },
+        {
           "path": "src/react/confirm.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/confirm.tsx"
@@ -468,6 +473,49 @@
           "path": "src/react/view-actions.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/view-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-query",
+      "description": "For items a server sends a page at a time: useServerView, over TanStack Query, gives the viewer its result.",
+      "dependencies": [
+        "@ui-sdk/core@0.1.0-beta.26",
+        "@ui-sdk/react@0.1.0-beta.26",
+        "@tanstack/react-query",
+        "react"
+      ],
+      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/use-server-view.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-server-view.ts"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-prisma",
+      "description": "Server side: the source of a view over a Prisma model. A zod schema says what may leave; filter, sort, pages and counts are made by the database.",
+      "dependencies": ["zod"],
+      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-model"],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/server/columns.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/columns.ts"
+        },
+        {
+          "path": "src/server/source.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/source.ts"
+        },
+        {
+          "path": "src/server/where.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/where.ts"
         }
       ]
     },
