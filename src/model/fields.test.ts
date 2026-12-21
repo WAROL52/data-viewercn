@@ -9,7 +9,7 @@ import {
   itemTitle,
   optionLabel,
   valueKey,
-} from "./fields.ts"
+} from "./fields"
 
 test("field builders set the type and keep options", () => {
   assert.deepEqual(field.text(), { type: "text" })

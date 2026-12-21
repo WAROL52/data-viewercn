@@ -11,19 +11,19 @@ import {
   useRef,
   useState,
 } from "react"
-import { type ViewerChangeDetails, viewer } from "../core/viewer/viewer.ts"
+import { type ViewerChangeDetails, viewer } from "../core/viewer/viewer"
 /** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
-import { type Calendar, closedDate } from "../model/calendar.ts"
-import { runView, type ViewResult } from "../model/engine.ts"
-import type { Fields, Item } from "../model/fields.ts"
+import { type Calendar, closedDate } from "../model/calendar"
+import { runView, type ViewResult } from "../model/engine"
+import type { Fields, Item } from "../model/fields"
 import {
   createTranslator,
   formatDate,
   type MessageKey,
   type Messages,
   type Translator,
-} from "../model/i18n.ts"
-import type { ViewState } from "../model/state.ts"
+} from "../model/i18n"
+import type { ViewState } from "../model/state"
 
 type ViewerApi = ReturnType<typeof usePrimitive<typeof viewer>>["api"]
 

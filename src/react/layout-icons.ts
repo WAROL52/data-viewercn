@@ -6,7 +6,7 @@ import {
   SquareKanban,
   Table2,
 } from "lucide-react"
-import type { Layout } from "../model/state.ts"
+import type { Layout } from "../model/state"
 
 /** The icon of each layout, on its tab and in the menus. */
 export const LAYOUT_ICONS: Record<Layout, LucideIcon> = {

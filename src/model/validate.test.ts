@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { type StandardSchema, validatePatch } from "./validate.ts"
+import { type StandardSchema, validatePatch } from "./validate"
 
 const schema: StandardSchema<{ points: number }> = {
   "~standard": {

@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeAll, expect, test } from "vitest"
-import { field } from "../model/fields.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { chartReady } from "../test/chart-ready.tsx"
-import { ChartView } from "./chart.tsx"
-import { Harness } from "./harness.tsx"
+import { field } from "../model/fields"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { chartReady } from "../test/chart-ready"
+import { ChartView } from "./chart"
+import { Harness } from "./harness"
 
 const fields = {
   status: field.select([{ value: "todo", label: "To do" }, { value: "done" }], { label: "Status" }),

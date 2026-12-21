@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { type Calendar, closedDate, newCalendarDay, openSpan, readCalendar } from "./calendar.ts"
-import { field } from "./fields.ts"
-import { toDay } from "./roadmap.ts"
+import { type Calendar, closedDate, newCalendarDay, openSpan, readCalendar } from "./calendar"
+import { field } from "./fields"
+import { toDay } from "./roadmap"
 
 const calendar: Calendar = [
   { weekday: 0, kind: "holiday" },

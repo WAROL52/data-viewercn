@@ -11,92 +11,92 @@
         {
           "path": "src/model/board.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/board.ts"
+          "target": "data-viewercn/model/board.ts"
         },
         {
           "path": "src/model/calendar.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/calendar.ts"
+          "target": "data-viewercn/model/calendar.ts"
         },
         {
           "path": "src/model/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/chart.ts"
+          "target": "data-viewercn/model/chart.ts"
         },
         {
           "path": "src/model/dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/dashboard.ts"
+          "target": "data-viewercn/model/dashboard.ts"
         },
         {
           "path": "src/model/engine.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/engine.ts"
+          "target": "data-viewercn/model/engine.ts"
         },
         {
           "path": "src/model/export.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/export.ts"
+          "target": "data-viewercn/model/export.ts"
         },
         {
           "path": "src/model/fields.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/fields.ts"
+          "target": "data-viewercn/model/fields.ts"
         },
         {
           "path": "src/model/i18n.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/i18n.ts"
+          "target": "data-viewercn/model/i18n.ts"
         },
         {
           "path": "src/model/index.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/index.ts"
+          "target": "data-viewercn/model/index.ts"
         },
         {
           "path": "src/model/intl.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/intl.ts"
+          "target": "data-viewercn/model/intl.ts"
         },
         {
           "path": "src/model/query.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/query.ts"
+          "target": "data-viewercn/model/query.ts"
         },
         {
           "path": "src/model/roadmap.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/roadmap.ts"
+          "target": "data-viewercn/model/roadmap.ts"
         },
         {
           "path": "src/model/state.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/state.ts"
+          "target": "data-viewercn/model/state.ts"
         },
         {
           "path": "src/model/store.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/store.ts"
+          "target": "data-viewercn/model/store.ts"
         },
         {
           "path": "src/model/suggest.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/suggest.ts"
+          "target": "data-viewercn/model/suggest.ts"
         },
         {
           "path": "src/model/table.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/table.ts"
+          "target": "data-viewercn/model/table.ts"
         },
         {
           "path": "src/model/url-adapter.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/url-adapter.ts"
+          "target": "data-viewercn/model/url-adapter.ts"
         },
         {
           "path": "src/model/validate.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/model/validate.ts"
+          "target": "data-viewercn/model/validate.ts"
         }
       ]
     },
@@ -130,107 +130,107 @@
         {
           "path": "src/core/viewer/viewer.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/viewer/viewer.ts"
+          "target": "data-viewercn/core/viewer/viewer.ts"
         },
         {
           "path": "src/core/view-tabs/view-tabs.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/view-tabs/view-tabs.ts"
+          "target": "data-viewercn/core/view-tabs/view-tabs.ts"
         },
         {
           "path": "src/react/viewer.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/viewer.tsx"
+          "target": "data-viewercn/react/viewer.tsx"
         },
         {
           "path": "src/react/use-view-state.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-view-state.ts"
+          "target": "data-viewercn/react/use-view-state.ts"
         },
         {
           "path": "src/react/view-header.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/view-header.tsx"
+          "target": "data-viewercn/react/view-header.tsx"
         },
         {
           "path": "src/react/view-tabs.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/view-tabs.tsx"
+          "target": "data-viewercn/react/view-tabs.tsx"
         },
         {
           "path": "src/react/filter-box.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/filter-box.tsx"
+          "target": "data-viewercn/react/filter-box.tsx"
         },
         {
           "path": "src/react/toolbar.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/toolbar.tsx"
+          "target": "data-viewercn/react/toolbar.tsx"
         },
         {
           "path": "src/react/detail.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/detail.tsx"
+          "target": "data-viewercn/react/detail.tsx"
         },
         {
           "path": "src/react/page-status.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/page-status.tsx"
+          "target": "data-viewercn/react/page-status.tsx"
         },
         {
           "path": "src/react/confirm.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/confirm.tsx"
+          "target": "data-viewercn/react/confirm.tsx"
         },
         {
           "path": "src/react/download.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/download.ts"
+          "target": "data-viewercn/react/download.ts"
         },
         {
           "path": "src/react/row-menu.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/row-menu.tsx"
+          "target": "data-viewercn/react/row-menu.tsx"
         },
         {
           "path": "src/react/group-line.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/group-line.tsx"
+          "target": "data-viewercn/react/group-line.tsx"
         },
         {
           "path": "src/react/roadmap-menus.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/roadmap-menus.tsx"
+          "target": "data-viewercn/react/roadmap-menus.tsx"
         },
         {
           "path": "src/react/menu-row.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/menu-row.tsx"
+          "target": "data-viewercn/react/menu-row.tsx"
         },
         {
           "path": "src/react/use-menus.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-menus.ts"
+          "target": "data-viewercn/react/use-menus.ts"
         },
         {
           "path": "src/react/use-fill-height.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-fill-height.ts"
+          "target": "data-viewercn/react/use-fill-height.ts"
         },
         {
           "path": "src/react/use-virtual-rows.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-virtual-rows.ts"
+          "target": "data-viewercn/react/use-virtual-rows.ts"
         },
         {
           "path": "src/react/use-when-seen.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-when-seen.ts"
+          "target": "data-viewercn/react/use-when-seen.ts"
         },
         {
           "path": "src/react/layout-icons.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/layout-icons.ts"
+          "target": "data-viewercn/react/layout-icons.ts"
         }
       ]
     },
@@ -242,7 +242,7 @@
         {
           "path": "src/react/data-viewercn.css",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/data-viewercn.css"
+          "target": "data-viewercn/react/data-viewercn.css"
         }
       ]
     },
@@ -256,21 +256,22 @@
         "dropdown-menu"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/table/table.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/table/table.ts"
+          "target": "data-viewercn/core/table/table.ts"
         },
         {
           "path": "src/react/table.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/table.tsx"
+          "target": "data-viewercn/react/table.tsx"
         },
         {
           "path": "src/react/column-menu.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/column-menu.tsx"
+          "target": "data-viewercn/react/column-menu.tsx"
         }
       ]
     },
@@ -288,31 +289,32 @@
         "input"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/board/board.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/board/board.ts"
+          "target": "data-viewercn/core/board/board.ts"
         },
         {
           "path": "src/react/board.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/board.tsx"
+          "target": "data-viewercn/react/board.tsx"
         },
         {
           "path": "src/react/board-column.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/board-column.tsx"
+          "target": "data-viewercn/react/board-column.tsx"
         },
         {
           "path": "src/react/board-more.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/board-more.tsx"
+          "target": "data-viewercn/react/board-more.tsx"
         },
         {
           "path": "src/react/board-reveal.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/board-reveal.tsx"
+          "target": "data-viewercn/react/board-reveal.tsx"
         }
       ]
     },
@@ -331,31 +333,32 @@
         "popover"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/roadmap/roadmap.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/roadmap/roadmap.ts"
+          "target": "data-viewercn/core/roadmap/roadmap.ts"
         },
         {
           "path": "src/react/roadmap.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/roadmap.tsx"
+          "target": "data-viewercn/react/roadmap.tsx"
         },
         {
           "path": "src/react/calendar-editor.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/calendar-editor.tsx"
+          "target": "data-viewercn/react/calendar-editor.tsx"
         },
         {
           "path": "src/react/roadmap-scroll.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/roadmap-scroll.ts"
+          "target": "data-viewercn/react/roadmap-scroll.ts"
         },
         {
           "path": "src/react/roadmap-markers.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/roadmap-markers.tsx"
+          "target": "data-viewercn/react/roadmap-markers.tsx"
         }
       ]
     },
@@ -374,61 +377,62 @@
         "dropdown-menu"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/chart/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/chart/chart.ts"
+          "target": "data-viewercn/core/chart/chart.ts"
         },
         {
           "path": "src/react/chart.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart.tsx"
+          "target": "data-viewercn/react/chart.tsx"
         },
         {
           "path": "src/react/chart-echarts.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-echarts.tsx"
+          "target": "data-viewercn/react/chart-echarts.tsx"
         },
         {
           "path": "src/react/chart-engine.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-engine.ts"
+          "target": "data-viewercn/react/chart-engine.ts"
         },
         {
           "path": "src/react/chart-shapes.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-shapes.ts"
+          "target": "data-viewercn/react/chart-shapes.ts"
         },
         {
           "path": "src/react/chart-variants.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-variants.ts"
+          "target": "data-viewercn/react/chart-variants.ts"
         },
         {
           "path": "src/react/chart-styles.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-styles.ts"
+          "target": "data-viewercn/react/chart-styles.ts"
         },
         {
           "path": "src/react/chart-layout.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-layout.ts"
+          "target": "data-viewercn/react/chart-layout.ts"
         },
         {
           "path": "src/react/chart-export.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-export.ts"
+          "target": "data-viewercn/react/chart-export.ts"
         },
         {
           "path": "src/react/chart-option.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-option.ts"
+          "target": "data-viewercn/react/chart-option.ts"
         },
         {
           "path": "src/react/chart-menu.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart-menu.tsx"
+          "target": "data-viewercn/react/chart-menu.tsx"
         }
       ]
     },
@@ -449,31 +453,32 @@
         "toggle"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/dashboard/dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/dashboard/dashboard.ts"
+          "target": "data-viewercn/core/dashboard/dashboard.ts"
         },
         {
           "path": "src/react/dashboard.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/dashboard.tsx"
+          "target": "data-viewercn/react/dashboard.tsx"
         },
         {
           "path": "src/react/dashboard-block.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/dashboard-block.tsx"
+          "target": "data-viewercn/react/dashboard-block.tsx"
         },
         {
           "path": "src/react/view-body.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/view-body.tsx"
+          "target": "data-viewercn/react/view-body.tsx"
         },
         {
           "path": "src/react/use-stored-dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-stored-dashboard.ts"
+          "target": "data-viewercn/react/use-stored-dashboard.ts"
         }
       ]
     },
@@ -492,7 +497,7 @@
         {
           "path": "src/react/view-actions.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/view-actions.tsx"
+          "target": "data-viewercn/react/view-actions.tsx"
         }
       ]
     },
@@ -511,12 +516,12 @@
         {
           "path": "src/react/use-server-view.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-server-view.ts"
+          "target": "data-viewercn/react/use-server-view.ts"
         },
         {
           "path": "src/react/use-column-pages.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/use-column-pages.ts"
+          "target": "data-viewercn/react/use-column-pages.ts"
         }
       ]
     },
@@ -530,22 +535,22 @@
         {
           "path": "src/server/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/server/chart.ts"
+          "target": "data-viewercn/server/chart.ts"
         },
         {
           "path": "src/server/columns.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/server/columns.ts"
+          "target": "data-viewercn/server/columns.ts"
         },
         {
           "path": "src/server/source.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/server/source.ts"
+          "target": "data-viewercn/server/source.ts"
         },
         {
           "path": "src/server/where.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/server/where.ts"
+          "target": "data-viewercn/server/where.ts"
         }
       ]
     },
@@ -564,7 +569,7 @@
         {
           "path": "src/react/slice-panel.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/slice-panel.tsx"
+          "target": "data-viewercn/react/slice-panel.tsx"
         }
       ]
     },
@@ -582,16 +587,17 @@
         "WAROL52/data-viewercn/data-viewercn-actions"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/react/layouts.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/layouts.tsx"
+          "target": "data-viewercn/react/layouts.tsx"
         },
         {
           "path": "src/react/index.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/index.ts"
+          "target": "data-viewercn/react/index.ts"
         }
       ]
     }

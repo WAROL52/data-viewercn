@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, expect, test } from "vitest"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { field, type Item } from "../model/fields.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { Harness } from "./harness.tsx"
-import { RoadmapView } from "./roadmap.tsx"
-import { Toolbar } from "./toolbar.tsx"
+import { field, type Item } from "../model/fields"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { Harness } from "./harness"
+import { RoadmapView } from "./roadmap"
+import { Toolbar } from "./toolbar"
 
 const fields = {
   title: field.text({ label: "Title" }),

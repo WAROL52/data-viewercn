@@ -1,5 +1,5 @@
 /** The drawing as a file, SVG or PNG. */
-import { download } from "./download.ts"
+import { download } from "./download"
 
 const THEMED = /var\(|light-dark\(/
 

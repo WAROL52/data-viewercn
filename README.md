@@ -15,9 +15,12 @@ Le projet est jeune (version 0) : les API peuvent encore changer.
 
 ## Installer
 
-Il faut un projet React avec shadcn en base UI SDK et l'alias `@/`.
+Il faut un projet React avec l'alias `@/` et shadcn sur **UI SDK** (`-b ui-sdk`). Base UI (`-b base`) est une autre bibliothèque : le code ne compile pas avec.
 
 ```sh
+# shadcn sur UI SDK, dans un projet Next ou Vite
+pnpm dlx shadcn@latest init -b ui-sdk -p nova
+
 # tout
 pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn
 
@@ -25,7 +28,7 @@ pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn
 pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-table
 ```
 
-Le code arrive dans `data-viewercn/` à la racine du projet. Importez `data-viewercn/react/data-viewercn.css` dans la feuille de style globale. La liste des items est dans [`registry.json`](registry.json).
+Le code arrive dans `src/data-viewercn/` si le projet a un dossier `src/`, sinon dans `data-viewercn/`. Importez `data-viewercn/react/data-viewercn.css` dans la feuille de style globale. La liste des items est dans [`registry.json`](registry.json).
 
 ## Utiliser
 

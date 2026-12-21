@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { act, Profiler } from "react"
 import { expect, test } from "vitest"
-import { field } from "../model/fields.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { Harness } from "./harness.tsx"
-import { SlicePanel } from "./slice-panel.tsx"
+import { field } from "../model/fields"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { Harness } from "./harness"
+import { SlicePanel } from "./slice-panel"
 
 const fields = {
   title: field.text({ label: "Title" }),

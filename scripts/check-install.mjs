@@ -102,7 +102,10 @@ async function ecrireRegistreLocal(dossier) {
   return chemins
 }
 
-async function creerProjetVide(dossier) {
+// "flat": files at the root of the project; "src": the layout of the Next and Vite templates.
+async function creerProjetVide(dossier, disposition) {
+  const base = disposition === "src" ? "src" : "."
+  await mkdir(join(dossier, base), { recursive: true })
   await writeFile(
     join(dossier, "package.json"),
     JSON.stringify({ name: "projet-vide", private: true, type: "module" }, null, 2),
@@ -110,27 +113,37 @@ async function creerProjetVide(dossier) {
   // A shadcn project on UI SDK, as `shadcn init --base ui-sdk` makes one.
   const components = JSON.parse(await readFile(join(racine, "components.json"), "utf8"))
   components.rsc = false
-  components.tailwind.css = "app.css"
+  components.tailwind.css = join(base, "app.css")
   await writeFile(join(dossier, "components.json"), JSON.stringify(components, null, 2))
-  await writeFile(join(dossier, "app.css"), '@import "tailwindcss";\n')
+  await writeFile(join(dossier, base, "app.css"), '@import "tailwindcss";\n')
+  // What tells the CLI a project keeps its code under src/.
+  if (disposition === "src") await writeFile(join(dossier, "vite.config.ts"), "export default {}\n")
   // The same strict options as this repository (tsconfig.base.json), with React's JSX.
   const tsconfig = JSON.parse(await readFile(join(racine, "tsconfig.base.json"), "utf8"))
   tsconfig.compilerOptions.jsx = "react-jsx"
   tsconfig.compilerOptions.types = []
-  tsconfig.compilerOptions.paths = { "@/*": ["./*"] }
+  tsconfig.compilerOptions.paths = { "@/*": [`./${base}/*`] }
+  // Next's template does not set it: the copies must compile without.
+  delete tsconfig.compilerOptions.allowImportingTsExtensions
   tsconfig.compilerOptions.lib = ["ES2022", "ESNext.Disposable", "DOM", "DOM.Iterable"]
-  tsconfig.include = ["**/*.ts", "**/*.tsx"]
+  tsconfig.include = [`${base}/**/*.ts`, `${base}/**/*.tsx`]
   await writeFile(join(dossier, "tsconfig.json"), JSON.stringify(tsconfig, null, 2))
 }
 
 const racineTemporaire = await mkdtemp(join(tmpdir(), "data-viewercn-installation-"))
 try {
   const chemins = await ecrireRegistreLocal(join(racineTemporaire, "registre"))
-  for (const item of items) {
-    console.log(`2. Installing ${item.name}`)
-    const dossier = join(racineTemporaire, `projet-${item.name}`)
+  // Every item as the templates lay a project out; the whole of it also without src/.
+  const essais = items.flatMap((item) =>
+    (item.name === "data-viewercn" || seul !== null ? ["src", "flat"] : ["src"]).map(
+      (disposition) => ({ item, disposition }),
+    ),
+  )
+  for (const { item, disposition } of essais) {
+    console.log(`2. Installing ${item.name} (${disposition})`)
+    const dossier = join(racineTemporaire, `projet-${item.name}-${disposition}`)
     await mkdir(dossier)
-    await creerProjetVide(dossier)
+    await creerProjetVide(dossier, disposition)
     const installation = await lancer(
       "npx",
       ["--yes", SHADCN, "add", chemins.get(item.name), "--yes", "--overwrite"],
@@ -140,7 +153,7 @@ try {
     if (installation.code !== 0) console.log(installation.sortie.slice(-2000))
 
     for (const f of item.files) {
-      const cible = f.target.replace(/^~\//, "")
+      const cible = join(disposition === "src" ? "src" : ".", f.target)
       const installe = await readFile(join(dossier, cible), "utf8").catch(() => null)
       const attendu = await readFile(join(racine, f.path), "utf8")
       verifier(installe === attendu, `${cible} is installed with the registry content`)

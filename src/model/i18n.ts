@@ -1,5 +1,5 @@
 /** Messages (Q10): English and French built in, or delegate to the app's own library with `t`. */
-import { dateFormat, numberFormat } from "./intl.ts"
+import { dateFormat, numberFormat } from "./intl"
 
 export const en = {
   "layout.table": "Table",

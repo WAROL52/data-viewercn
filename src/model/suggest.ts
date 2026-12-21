@@ -1,6 +1,6 @@
 /** What the filter field offers to write at the caret, as GitHub Projects does. */
-import { type Fields, fieldLabel, type Item, optionLabel, valueKey } from "./fields.ts"
-import { quoteValue, resolveField, splitUnquoted, tokenizeQuery, unquote } from "./query.ts"
+import { type Fields, fieldLabel, type Item, optionLabel, valueKey } from "./fields"
+import { quoteValue, resolveField, splitUnquoted, tokenizeQuery, unquote } from "./query"
 
 export type SuggestionKind = "field" | "operator" | "no" | "has" | "exclude" | "value"
 

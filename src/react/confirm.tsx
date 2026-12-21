@@ -12,7 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { useViewer } from "./viewer.tsx"
+import { useViewer } from "./viewer"
 
 export interface Question {
   title: string

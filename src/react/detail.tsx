@@ -11,9 +11,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields.ts"
-import { cellText, isEditable, parseCell } from "../model/table.ts"
-import { useViewer } from "./viewer.tsx"
+import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields"
+import { cellText, isEditable, parseCell } from "../model/table"
+import { useViewer } from "./viewer"
 
 function FieldRow({ item, field }: { item: Item; field: string }): ReactNode {
   const { fields, locale, commit, editable, t } = useViewer()

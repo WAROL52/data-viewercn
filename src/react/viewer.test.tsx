@@ -2,11 +2,11 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { memo, type ReactNode } from "react"
 import { expect, test, vi } from "vitest"
-import { runView } from "../model/engine.ts"
-import { field } from "../model/fields.ts"
-import { defaultState } from "../model/state.ts"
-import { Harness } from "./harness.tsx"
-import { DataViewer, useItemActions, useViewer } from "./viewer.tsx"
+import { runView } from "../model/engine"
+import { field } from "../model/fields"
+import { defaultState } from "../model/state"
+import { Harness } from "./harness"
+import { DataViewer, useItemActions, useViewer } from "./viewer"
 
 const fields = { title: field.text({ label: "Title" }) }
 const items = [{ id: 1, title: "Login" }]

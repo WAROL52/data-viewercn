@@ -1,6 +1,6 @@
 /** Client-side processing (Q3): filter, slice, sort, group, aggregate; plus the server contract. */
 
-import type { ChartModel } from "./chart.ts"
+import type { ChartModel } from "./chart"
 import {
   compareValues,
   dateBucket,
@@ -9,10 +9,10 @@ import {
   optionLabel,
   unitOfBucket,
   valueKey,
-} from "./fields.ts"
-import { type MatchContext, matchQuery, parseQuery, type Query } from "./query.ts"
-import type { RoadmapDates, RoadmapSummary } from "./roadmap.ts"
-import type { AggOp, Aggregate, ChartConfig, SortRule, ViewState } from "./state.ts"
+} from "./fields"
+import { type MatchContext, matchQuery, parseQuery, type Query } from "./query"
+import type { RoadmapDates, RoadmapSummary } from "./roadmap"
+import type { AggOp, Aggregate, ChartConfig, SortRule, ViewState } from "./state"
 
 /** What a data source can do (Q17, Q18). The UI never offers more than this. */
 export interface Capabilities {

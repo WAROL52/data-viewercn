@@ -12,7 +12,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import { useEffect, useReducer, useRef } from "react"
-import type { ViewRequest, ViewResponse } from "../model/engine.ts"
+import type { ViewRequest, ViewResponse } from "../model/engine"
 
 export type LoadPage = (
   request: ViewRequest,

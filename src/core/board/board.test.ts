@@ -1,7 +1,7 @@
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { expect, test } from "vitest"
-import { type BoardChangeDetails, type BoardOptions, board } from "./board.ts"
+import { type BoardChangeDetails, type BoardOptions, board } from "./board"
 
 const SEP = "\u001f"
 const todo = `${SEP}todo`

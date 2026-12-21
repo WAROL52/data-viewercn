@@ -14,9 +14,9 @@ import {
   sortItems,
   toRequest,
   type ViewRequest,
-} from "./engine.ts"
-import { field } from "./fields.ts"
-import { defaultState } from "./state.ts"
+} from "./engine"
+import { field } from "./fields"
+import { defaultState } from "./state"
 
 const fields = {
   title: field.text({ label: "Title" }),

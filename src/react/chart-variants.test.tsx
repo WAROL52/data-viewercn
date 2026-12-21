@@ -1,9 +1,9 @@
 import { render } from "@testing-library/react"
 import { type ECharts, getInstanceByDom } from "echarts/core"
 import { beforeAll, expect, test, vi } from "vitest"
-import { buildChartModel, chartOptions, chartVariants, variantOf } from "../model/chart.ts"
-import { field } from "../model/fields.ts"
-import { createTranslator } from "../model/i18n.ts"
+import { buildChartModel, chartOptions, chartVariants, variantOf } from "../model/chart"
+import { field } from "../model/fields"
+import { createTranslator } from "../model/i18n"
 import {
   CHART_FLAGS,
   CHART_TYPES,
@@ -15,11 +15,11 @@ import {
   parseState,
   resolveChart,
   serializeState,
-} from "../model/state.ts"
-import { chartReady } from "../test/chart-ready.tsx"
-import { ChartBlock } from "./chart.tsx"
-import { waffleCells } from "./chart-layout.ts"
-import { chartHeight, chartOption, markKeys, targetOf } from "./chart-option.ts"
+} from "../model/state"
+import { chartReady } from "../test/chart-ready"
+import { ChartBlock } from "./chart"
+import { waffleCells } from "./chart-layout"
+import { chartHeight, chartOption, markKeys, targetOf } from "./chart-option"
 
 const fields = {
   status: field.select([{ value: "todo" }, { value: "done" }]),

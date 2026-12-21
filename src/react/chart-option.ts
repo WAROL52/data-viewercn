@@ -1,8 +1,8 @@
 /** The chart model (Q5, Q22) as ECharts options (ADR 0010). Plain data: nothing here draws. */
 import type { EChartsCoreOption } from "echarts/core"
-import { type ChartModel, isStacked, OTHER_KEY, variantOf } from "../model/chart.ts"
-import { formatNumber, type Translator } from "../model/i18n.ts"
-import { monthsOf, waffleCells } from "./chart-layout.ts"
+import { type ChartModel, isStacked, OTHER_KEY, variantOf } from "../model/chart"
+import { formatNumber, type Translator } from "../model/i18n"
+import { monthsOf, waffleCells } from "./chart-layout"
 import {
   calendar,
   calendarHeight,
@@ -16,9 +16,9 @@ import {
   sankey,
   sunburst,
   years,
-} from "./chart-shapes.ts"
-import { withStyle } from "./chart-styles.ts"
-import { type Look, variantHeight, withVariant } from "./chart-variants.ts"
+} from "./chart-shapes"
+import { withStyle } from "./chart-styles"
+import { type Look, variantHeight, withVariant } from "./chart-variants"
 
 /** Theme colours, as CSS variables: the drawing follows a change of theme by itself. */
 const TEXT = "var(--foreground, CanvasText)"

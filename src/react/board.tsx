@@ -8,7 +8,7 @@ import { flushSync } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { board } from "../core/board/board.ts"
+import { board } from "../core/board/board"
 import {
   boardListKey,
   boardLists,
@@ -16,18 +16,18 @@ import {
   buildBoard,
   cardFieldKeys,
   parseBoardListKey,
-} from "../model/board.ts"
-import { aggregate } from "../model/engine.ts"
-import { fieldLabel, type Item, itemTitle } from "../model/fields.ts"
-import { cellText, groupSpread, moveColumn, sharesOf } from "../model/table.ts"
-import { AddColumn, ColumnHead, LimitDialog } from "./board-column.tsx"
-import { MoreCards } from "./board-more.tsx"
-import { Reveal, useReveal } from "./board-reveal.tsx"
-import { GroupLine } from "./group-line.tsx"
-import { RowMenu } from "./row-menu.tsx"
-import { useFillHeight } from "./use-fill-height.ts"
-import { useMenus } from "./use-menus.ts"
-import { useViewer } from "./viewer.tsx"
+} from "../model/board"
+import { aggregate } from "../model/engine"
+import { fieldLabel, type Item, itemTitle } from "../model/fields"
+import { cellText, groupSpread, moveColumn, sharesOf } from "../model/table"
+import { AddColumn, ColumnHead, LimitDialog } from "./board-column"
+import { MoreCards } from "./board-more"
+import { Reveal, useReveal } from "./board-reveal"
+import { GroupLine } from "./group-line"
+import { RowMenu } from "./row-menu"
+import { useFillHeight } from "./use-fill-height"
+import { useMenus } from "./use-menus"
+import { useViewer } from "./viewer"
 
 const parts = createParts(board, { root: "div", column: "div", list: "div", card: "div" })
 

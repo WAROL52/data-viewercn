@@ -7,19 +7,19 @@
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
 import { createElement, type ReactNode, useCallback, useMemo, useRef } from "react"
-import { defaultColumnKey } from "../model/board.ts"
+import { defaultColumnKey } from "../model/board"
 import {
   heldRequest,
   serverResult,
   toRequest,
   type ViewRequest,
   type ViewResult,
-} from "../model/engine.ts"
-import type { Fields, Item } from "../model/fields.ts"
-import { roadmapDates } from "../model/roadmap.ts"
-import { resolveChart, type ViewState } from "../model/state.ts"
-import { type LoadPage, pagesOptions, useColumnPages } from "./use-column-pages.ts"
-import type { Pages } from "./viewer.tsx"
+} from "../model/engine"
+import type { Fields, Item } from "../model/fields"
+import { roadmapDates } from "../model/roadmap"
+import { resolveChart, type ViewState } from "../model/state"
+import { type LoadPage, pagesOptions, useColumnPages } from "./use-column-pages"
+import type { Pages } from "./viewer"
 
 export interface ServerViewOptions {
   fields: Fields

@@ -5,8 +5,8 @@
 import assert from "node:assert/strict"
 import { afterAll, beforeAll, inject, test } from "vitest"
 import { z } from "zod"
-import { createClient } from "../../playground/prisma/client.ts"
-import { buildChartModel } from "../model/chart.ts"
+import { createClient } from "../../playground/prisma/client"
+import { buildChartModel } from "../model/chart"
 import {
   aggregate as aggregateOf,
   heldRequest,
@@ -14,20 +14,20 @@ import {
   serverResult,
   toRequest,
   type ViewResponse,
-} from "../model/engine.ts"
-import type { Item } from "../model/fields.ts"
-import { parseQuery } from "../model/query.ts"
-import { buildRoadmap, roadmapDates } from "../model/roadmap.ts"
+} from "../model/engine"
+import type { Item } from "../model/fields"
+import { parseQuery } from "../model/query"
+import { buildRoadmap, roadmapDates } from "../model/roadmap"
 import {
   CHART_TYPES,
   type ChartConfig,
   defaultState,
   resolveChart,
   type ViewState,
-} from "../model/state.ts"
-import { describe } from "./columns.ts"
-import { createPrismaSource, RequestError } from "./source.ts"
-import { orderByOf, queryWhere } from "./where.ts"
+} from "../model/state"
+import { describe } from "./columns"
+import { createPrismaSource, RequestError } from "./source"
+import { orderByOf, queryWhere } from "./where"
 
 const db = createClient(inject("databaseUrl"))
 const TODAY = "2026-03-10"

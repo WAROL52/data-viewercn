@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
-import { buildChartModel } from "../model/chart.ts"
-import { field } from "../model/fields.ts"
-import { createTranslator } from "../model/i18n.ts"
-import { type ChartConfig, type ChartType, resolveChart } from "../model/state.ts"
-import { chartHeight, chartOption, markKeys } from "./chart-option.ts"
+import { buildChartModel } from "../model/chart"
+import { field } from "../model/fields"
+import { createTranslator } from "../model/i18n"
+import { type ChartConfig, type ChartType, resolveChart } from "../model/state"
+import { chartHeight, chartOption, markKeys } from "./chart-option"
 
 const fields = {
   status: field.select([{ value: "todo", label: "To do", color: "#123456" }, { value: "done" }]),

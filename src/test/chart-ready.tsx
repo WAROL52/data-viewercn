@@ -1,7 +1,7 @@
 import { cleanup, render, waitFor } from "@testing-library/react"
-import { createTranslator } from "../model/i18n.ts"
-import { resolveChart } from "../model/state.ts"
-import { ChartBlock } from "../react/chart.tsx"
+import { createTranslator } from "../model/i18n"
+import { resolveChart } from "../model/state"
+import { ChartBlock } from "../react/chart"
 
 /** The drawing is loaded on demand: once it has been, the charts that follow render at once. */
 export async function chartReady(): Promise<void> {

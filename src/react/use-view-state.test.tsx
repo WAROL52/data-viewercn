@@ -2,11 +2,11 @@ import { act, render, screen } from "@testing-library/react"
 import { useState } from "react"
 import { renderToString } from "react-dom/server"
 import { expect, test } from "vitest"
-import type { ViewerChangeDetails } from "../core/viewer/viewer.ts"
-import { field } from "../model/fields.ts"
-import { parseState, type ViewState } from "../model/state.ts"
-import { createHistoryAdapter, createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { useAdapterLocation, useViewState } from "./use-view-state.ts"
+import type { ViewerChangeDetails } from "../core/viewer/viewer"
+import { field } from "../model/fields"
+import { parseState, type ViewState } from "../model/state"
+import { createHistoryAdapter, createMemoryUrlAdapter } from "../model/url-adapter"
+import { useAdapterLocation, useViewState } from "./use-view-state"
 
 const fields = { title: field.text({ label: "Title" }) }
 const details = (reason: ViewerChangeDetails["reason"]) => ({ reason }) as ViewerChangeDetails

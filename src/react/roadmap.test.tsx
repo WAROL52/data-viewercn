@@ -2,10 +2,10 @@ import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { expect, test } from "vitest"
-import { field } from "../model/fields.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { Harness } from "./harness.tsx"
-import { RoadmapView } from "./roadmap.tsx"
+import { field } from "../model/fields"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { Harness } from "./harness"
+import { RoadmapView } from "./roadmap"
 
 const fields = {
   title: field.text({ label: "Title" }),

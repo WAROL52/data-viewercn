@@ -6,7 +6,7 @@ import {
   type RoadmapOptions,
   type RoadmapSpan,
   roadmap,
-} from "./roadmap.ts"
+} from "./roadmap"
 
 const markup = `<root>
   <track value="Ana"><bar value="a">Login<handle value="a-start" edge="start"></handle><handle value="a-end" edge="end"></handle></bar></track>

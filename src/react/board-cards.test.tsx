@@ -4,9 +4,9 @@ import { createAgent } from "@ui-sdk/react/agent"
 import { useState } from "react"
 import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { field, type Item } from "../model/fields.ts"
-import { BoardView } from "./board.tsx"
-import { Harness } from "./harness.tsx"
+import { field, type Item } from "../model/fields"
+import { BoardView } from "./board"
+import { Harness } from "./harness"
 
 const fields = {
   title: field.text({ label: "Title" }),

@@ -24,8 +24,8 @@ import {
   slotLists,
   slotOf,
   updateBlock,
-} from "./dashboard.ts"
-import { field } from "./fields.ts"
+} from "./dashboard"
+import { field } from "./fields"
 
 /** The page as text: each section's layout, then what each place holds. */
 const page = (def: DashboardDef): string[] =>

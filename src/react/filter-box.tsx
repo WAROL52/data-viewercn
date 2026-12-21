@@ -43,9 +43,9 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { type FieldDef, type FieldType, fieldLabel } from "../model/fields.ts"
-import { type Suggestion, suggest } from "../model/suggest.ts"
-import { useViewer } from "./viewer.tsx"
+import { type FieldDef, type FieldType, fieldLabel } from "../model/fields"
+import { type Suggestion, suggest } from "../model/suggest"
+import { useViewer } from "./viewer"
 
 const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   text: CaseSensitiveIcon,

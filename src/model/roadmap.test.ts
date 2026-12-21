@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { field, type Item } from "./fields.ts"
+import { field, type Item } from "./fields"
 import {
   addDays,
   buildRoadmap,
@@ -10,8 +10,8 @@ import {
   spanItemPatch,
   spanPatch,
   toDay,
-} from "./roadmap.ts"
-import { defaultState, type ViewState, type Zoom } from "./state.ts"
+} from "./roadmap"
+import { defaultState, type ViewState, type Zoom } from "./state"
 
 const fields = {
   team: field.select([{ value: "a" }, { value: "b" }]),

@@ -11,10 +11,10 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
-import { fieldLabel, itemTitle } from "../model/fields.ts"
-import { formatDate } from "../model/i18n.ts"
-import type { RoadmapMarker } from "../model/roadmap.ts"
-import { useViewer } from "./viewer.tsx"
+import { fieldLabel, itemTitle } from "../model/fields"
+import { formatDate } from "../model/i18n"
+import type { RoadmapMarker } from "../model/roadmap"
+import { useViewer } from "./viewer"
 
 /** One card per marked day, met by its flag from outside. */
 export function usePopovers() {

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { StarIcon } from "lucide-react"
 import { expect, test } from "vitest"
-import { ViewHeader } from "./view-header.tsx"
+import { ViewHeader } from "./view-header"
 
 test("the header shows the title with a lock, and the app's tools after it", () => {
   render(

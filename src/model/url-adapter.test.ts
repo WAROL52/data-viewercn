@@ -5,7 +5,7 @@ import {
   createMemoryUrlAdapter,
   type HistoryWindow,
   mergeParams,
-} from "./url-adapter.ts"
+} from "./url-adapter"
 
 function fakeWindow(search: string) {
   const calls: string[] = []

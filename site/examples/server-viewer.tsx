@@ -1,12 +1,12 @@
 "use client"
-import type { ViewRequest, ViewResponse } from "../../src/model/engine.ts"
-import type { Fields } from "../../src/model/fields.ts"
-import type { ViewState } from "../../src/model/state.ts"
-import { Layouts } from "../../src/react/layouts.tsx"
-import { Toolbar } from "../../src/react/toolbar.tsx"
-import { useServerView } from "../../src/react/use-server-view.ts"
-import { useStoredDashboard } from "../../src/react/use-stored-dashboard.ts"
-import { DataViewer, type DataViewerProps } from "../../src/react/viewer.tsx"
+import type { ViewRequest, ViewResponse } from "../../src/model/engine"
+import type { Fields } from "../../src/model/fields"
+import type { ViewState } from "../../src/model/state"
+import { Layouts } from "../../src/react/layouts"
+import { Toolbar } from "../../src/react/toolbar"
+import { useServerView } from "../../src/react/use-server-view"
+import { useStoredDashboard } from "../../src/react/use-stored-dashboard"
+import { DataViewer, type DataViewerProps } from "../../src/react/viewer"
 
 async function load(request: ViewRequest, { signal }: { signal: AbortSignal }) {
   const response = await fetch("/api/issues", {

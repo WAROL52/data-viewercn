@@ -1,5 +1,5 @@
 /** Where the view state lives (Q6). The core never touches `window`: adapters are handed one. */
-import { STATE_KEYS } from "./state.ts"
+import { STATE_KEYS } from "./state"
 
 export interface UrlAdapter {
   /** The current URL params. */

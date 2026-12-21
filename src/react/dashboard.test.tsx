@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { useState } from "react"
 import { beforeAll, expect, test } from "vitest"
-import { type BlockKind, type DashboardDef, defaultDashboard, SLOTS } from "../model/dashboard.ts"
-import { field } from "../model/fields.ts"
-import { chartReady } from "../test/chart-ready.tsx"
-import { DashboardView } from "./dashboard.tsx"
-import { Harness } from "./harness.tsx"
-import { useStoredDashboard } from "./use-stored-dashboard.ts"
+import { type BlockKind, type DashboardDef, defaultDashboard, SLOTS } from "../model/dashboard"
+import { field } from "../model/fields"
+import { chartReady } from "../test/chart-ready"
+import { DashboardView } from "./dashboard"
+import { Harness } from "./harness"
+import { useStoredDashboard } from "./use-stored-dashboard"
 
 beforeAll(chartReady, 90_000)
 

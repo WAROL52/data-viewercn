@@ -1,7 +1,7 @@
 /** Saved views and dashboards (Q9, Q13, Q24): a pluggable store, with memory and storage backends. */
-import type { DashboardDef } from "./dashboard.ts"
-import type { Fields } from "./fields.ts"
-import { parseState, serializeState, type ViewState } from "./state.ts"
+import type { DashboardDef } from "./dashboard"
+import type { Fields } from "./fields"
+import { parseState, serializeState, type ViewState } from "./state"
 
 export interface SavedView {
   id: string

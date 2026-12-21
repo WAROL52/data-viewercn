@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
-import { buildChartModel } from "./chart.ts"
-import { sliceItems } from "./engine.ts"
-import { dateBucket, field, formatBucket, unitOfBucket } from "./fields.ts"
-import { parseState, resolveChart, serializeState } from "./state.ts"
+import { buildChartModel } from "./chart"
+import { sliceItems } from "./engine"
+import { dateBucket, field, formatBucket, unitOfBucket } from "./fields"
+import { parseState, resolveChart, serializeState } from "./state"
 
 const fields = {
   status: { type: "select" },

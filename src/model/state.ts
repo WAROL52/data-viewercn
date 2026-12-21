@@ -1,5 +1,5 @@
 /** View state and its URL form (decisions Q6, Q13, Q15-Q18, Q22). */
-import type { Fields } from "./fields.ts"
+import type { Fields } from "./fields"
 
 /** Bump when an existing key changes meaning. Links with a newer `v` are ignored. */
 export const URL_SCHEMA_VERSION = 2

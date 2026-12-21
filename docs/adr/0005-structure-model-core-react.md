@@ -22,4 +22,4 @@ src/
 - Les rôles sont déclarés sur les slots, jamais dans `attrs`. Pas de style en ligne pour un état : `data-*` et variables CSS.
 - Les clés des parties sont des `id` ou `value`, jamais des index.
 - JSDoc `@stable` ou `@experimental` sur chaque export public.
-- Chaque couche expose un `index.ts` ; les imports internes sont relatifs avec extension `.ts`, sans sortir de `src/` (contrainte de la registry).
+- Chaque couche expose un `index.ts` ; les imports internes sont relatifs, sans extension, et sans sortir de `src/` (contrainte de la registry). Amendé le 2026-12-22 : avec l'extension `.ts`, un projet Next créé par défaut ne compile pas les fichiers copiés (`TS5097`), et le CLI shadcn les copie tels quels. `scripts/build-registry.mjs` refuse une extension, et `pnpm run test:install` compile sans `allowImportingTsExtensions`.

@@ -7,7 +7,7 @@
 
 import { createVirtualizer, type VirtualItem } from "@ui-sdk/core"
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import { useFillHeight } from "./use-fill-height.ts"
+import { useFillHeight } from "./use-fill-height"
 
 /** A row or the name of a group, in the order they show. */
 export type VirtualRow = { kind: "group"; key: string } | { kind: "item"; id: string }

@@ -1,7 +1,7 @@
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { expect, test } from "vitest"
-import { type DashboardChangeDetails, type DashboardOptions, dashboard } from "./dashboard.ts"
+import { type DashboardChangeDetails, type DashboardOptions, dashboard } from "./dashboard"
 
 const section = (id: string, places: [string, string?][]) =>
   `<section value="${id}"><handle value="${id}">⠿</handle>${places

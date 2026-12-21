@@ -2,13 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { expect, test } from "vitest"
-import type { Calendar } from "../model/calendar.ts"
-import { field, type Item } from "../model/fields.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { ItemDetail } from "./detail.tsx"
-import { Harness } from "./harness.tsx"
-import { RoadmapView } from "./roadmap.tsx"
-import { TableView } from "./table.tsx"
+import type { Calendar } from "../model/calendar"
+import { field, type Item } from "../model/fields"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { ItemDetail } from "./detail"
+import { Harness } from "./harness"
+import { RoadmapView } from "./roadmap"
+import { TableView } from "./table"
 
 const fields = {
   title: field.text({ label: "Title" }),

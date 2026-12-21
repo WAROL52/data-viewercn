@@ -1,5 +1,5 @@
 /** Field model (decision Q2): explicit definitions, optionally pre-filled from a JSON Schema. */
-import { dateFormat } from "./intl.ts"
+import { dateFormat } from "./intl"
 
 export type Item = Record<string, unknown>
 export type FieldType = "text" | "number" | "date" | "select" | "boolean"

@@ -197,6 +197,20 @@ const items = [
   },
 ]
 
+// A project compiles the copies as they are: not all of them allow ".ts" in an import.
+for (const { path } of items.flatMap((item) => item.files)) {
+  if (/(from |import\(|import )"\.\.?\/[^"]+\.tsx?"/.test(readFileSync(join(root, path), "utf8"))) {
+    throw new Error(`${path}: import without the .ts or .tsx extension`)
+  }
+}
+
+/** What the CLI says once an item is added. */
+const NOTES = [
+  "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.",
+  "Import data-viewercn/react/data-viewercn.css in your global stylesheet.",
+  "Documentation: https://warol52.github.io/data-viewercn/",
+].join("\n")
+
 const registry = {
   $schema: "https://ui.shadcn.com/schema/registry.json",
   name: "data-viewercn",
@@ -204,10 +218,14 @@ const registry = {
   items: items.map(({ files, ...item }) => ({
     ...item,
     type: "registry:file",
+    ...(item.name === "data-viewercn" || /-(table|board|roadmap|chart|dashboard)$/.test(item.name)
+      ? { docs: NOTES }
+      : {}),
     files: files.map((f) => ({
       path: f.path,
       type: "registry:file",
-      target: `~/data-viewercn/${f.folder}/${f.path.split("/").pop()}`,
+      // Without "~/", the CLI puts it under src/ in a project that has one, where "@/" points.
+      target: `data-viewercn/${f.folder}/${f.path.split("/").pop()}`,
     })),
   })),
 }

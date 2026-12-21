@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { createTranslator, en, formatDate, formatNumber, fr } from "./i18n.ts"
+import { createTranslator, en, formatDate, formatNumber, fr } from "./i18n"
 
 test("both dictionaries have the same keys", () => {
   assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort())

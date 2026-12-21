@@ -1,4 +1,4 @@
-import { type Fields, type Item, valueKey } from "./fields.ts"
+import { type Fields, type Item, valueKey } from "./fields"
 
 /**
  * The days that are not like the others: holidays, special days, and days a bar cannot start or end.

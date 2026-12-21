@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server"
 import { expect, test, vi } from "vitest"
-import { createTranslator } from "../model/i18n.ts"
-import { resolveChart } from "../model/state.ts"
+import { createTranslator } from "../model/i18n"
+import { resolveChart } from "../model/state"
 
 const fields = { status: { type: "select" } } as const
 
@@ -10,8 +10,8 @@ test("the server writes the drawing, with the texts of the data escaped", {
 }, async () => {
   // As on a server: the library is asked for as soon as the chart's module is read.
   vi.stubGlobal("window", undefined)
-  const { ChartBlock } = await import("./chart.tsx")
-  await import("./chart-engine.ts")
+  const { ChartBlock } = await import("./chart")
+  await import("./chart-engine")
   const html = renderToString(
     <ChartBlock
       items={[{ id: 1, status: "<img src=x>" }]}

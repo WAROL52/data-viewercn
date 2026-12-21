@@ -1,8 +1,8 @@
 /** Roadmap model (Q19): items as bars on a time scale. All dates are `YYYY-MM-DD`. */
-import { type Group, groupItems } from "./engine.ts"
-import type { Fields, Item } from "./fields.ts"
-import { valueKey } from "./fields.ts"
-import type { ViewState, Zoom } from "./state.ts"
+import { type Group, groupItems } from "./engine"
+import type { Fields, Item } from "./fields"
+import { valueKey } from "./fields"
+import type { ViewState, Zoom } from "./state"
 
 const DAY = 86_400_000
 export const toDay = (iso: string): number => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY)

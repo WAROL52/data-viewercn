@@ -1,7 +1,7 @@
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { expect, test } from "vitest"
-import { cellId, parseCellId, type TableOptions, table } from "./table.ts"
+import { cellId, parseCellId, type TableOptions, table } from "./table"
 
 const a = cellId("1", "title")
 const b = cellId("1", "points")

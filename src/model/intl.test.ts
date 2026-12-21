@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest"
-import { dateFormat, numberFormat } from "./intl.ts"
+import { dateFormat, numberFormat } from "./intl"
 
 test("a formatter is built once for a locale and its options, then reused", () => {
   const made = vi.spyOn(Intl, "DateTimeFormat")

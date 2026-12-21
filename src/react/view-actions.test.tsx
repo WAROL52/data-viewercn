@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { afterEach, expect, test, vi } from "vitest"
-import { type DashboardDef, defaultDashboard } from "../model/dashboard.ts"
-import { field } from "../model/fields.ts"
-import { Harness } from "./harness.tsx"
-import { CopyLink, DashboardMenu, ExportMenu, FullScreen } from "./view-actions.tsx"
+import { type DashboardDef, defaultDashboard } from "../model/dashboard"
+import { field } from "../model/fields"
+import { Harness } from "./harness"
+import { CopyLink, DashboardMenu, ExportMenu, FullScreen } from "./view-actions"
 
 const fields = {
   title: field.text({ label: "Title" }),

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { buildChartModel, chartOptions, NEUTRAL, OTHER_KEY } from "./chart.ts"
-import { CHART_TYPES, resolveChart } from "./state.ts"
+import { buildChartModel, chartOptions, NEUTRAL, OTHER_KEY } from "./chart"
+import { CHART_TYPES, resolveChart } from "./state"
 
 test("each type has its own options", () => {
   expect(chartOptions("column")).toEqual({

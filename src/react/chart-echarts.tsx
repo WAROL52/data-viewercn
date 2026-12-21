@@ -7,22 +7,22 @@
 import { createParts } from "@ui-sdk/react/primitive"
 import type { ECharts, EChartsCoreOption } from "echarts/core"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
-import { chart } from "../core/chart/chart.ts"
-import { type ChartModel, variantOf } from "../model/chart.ts"
-import { formatNumber, type Translator } from "../model/i18n.ts"
-import { PANEL } from "./chart-layout.ts"
-import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option.ts"
-import { hasLevels, levelMarks } from "./chart-shapes.ts"
-import { radarPanels } from "./chart-variants.ts"
+import { chart } from "../core/chart/chart"
+import { type ChartModel, variantOf } from "../model/chart"
+import { formatNumber, type Translator } from "../model/i18n"
+import { PANEL } from "./chart-layout"
+import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option"
+import { hasLevels, levelMarks } from "./chart-shapes"
+import { radarPanels } from "./chart-variants"
 
 /**
  * ECharts is loaded apart, so that the other layouts don't carry it. Not with `lazy`: a suspended
  * chart would take its marks away until it came.
  */
-type Engine = typeof import("./chart-engine.ts")
+type Engine = typeof import("./chart-engine")
 let loaded: Engine | undefined
 const load = async (): Promise<Engine> => {
-  loaded = await import("./chart-engine.ts")
+  loaded = await import("./chart-engine")
   return loaded
 }
 // The server draws while it renders: it has the library before the first page asks.

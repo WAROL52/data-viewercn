@@ -1,12 +1,12 @@
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
-import { field } from "../model/fields.ts"
-import { createMemoryViewStore } from "../model/store.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { Harness } from "./harness.tsx"
-import { Toolbar } from "./toolbar.tsx"
-import { ViewTabs } from "./view-tabs.tsx"
+import { field } from "../model/fields"
+import { createMemoryViewStore } from "../model/store"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { Harness } from "./harness"
+import { Toolbar } from "./toolbar"
+import { ViewTabs } from "./view-tabs"
 
 const fields = { title: field.text({ label: "Title" }) }
 const items = [{ id: 1, title: "Login" }]

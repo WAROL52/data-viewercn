@@ -1,4 +1,4 @@
-import { defineFields, field } from "../../src/model/fields.ts"
+import { defineFields, field } from "../../src/model/fields"
 
 export const fields = defineFields({
   title: field.text({ label: "Title" }),

@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import { useViewer } from "./viewer.tsx"
+import { useViewer } from "./viewer"
 
 export function PageStatus(): ReactNode {
   const { pages, result, t } = useViewer()
