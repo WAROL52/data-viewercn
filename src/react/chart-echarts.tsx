@@ -158,12 +158,14 @@ export function ChartGraphic({
     // These carry their category: slices, tiles, rings, nodes, days and dials.
     const variant = variantOf(model.config)
     const byMark = (mark: number) => onSelect(markKeys(model)[mark] as string)
+    // A chart that leaves has let its drawing go by now: there is nothing left to take off.
+    const offClick = () => {
+      if (!drawing.isDisposed()) drawing.off("click")
+    }
     if (variant === "polar") {
       // Round a centre there is no band to press: the bar itself.
       drawing.on("click", (e) => byMark(e.dataIndex as number))
-      return () => {
-        drawing.off("click")
-      }
+      return offClick
     }
     if (["pie", "treemap", "sunburst", "sankey", "calendar", "gauge"].includes(type)) {
       // A sunburst that is drilled into keeps its clicks.
@@ -174,9 +176,7 @@ export function ChartGraphic({
         const { key, field } = (e.data ?? {}) as { key?: string; field?: string }
         if (key !== undefined) onSelect(key, field)
       })
-      return () => {
-        drawing.off("click")
-      }
+      return offClick
     }
     if (type === "radar") {
       // The category whose axis is nearest, going round from the top as the axes do.

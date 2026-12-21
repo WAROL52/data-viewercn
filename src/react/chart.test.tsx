@@ -327,3 +327,20 @@ test("the developer has the last word on the options", () => {
   )
   expect(options().title[0].text).toBe("column")
 })
+
+// ECharts warns of anything asked of a drawing it has let go.
+test.each([config("pie"), config("column", { variant: "polar" })])(
+  "a $type chart leaves without a warning",
+  (of) => {
+    const warn = vi.spyOn(console, "warn")
+    const chart = (shown: ChartConfig) => (
+      <ChartBlock items={items} fields={fields} config={shown} t={t} locale="en" />
+    )
+    const { rerender, unmount } = render(chart(of))
+    // Its clicks are taken off, then on again, while it stays.
+    rerender(chart({ ...of }))
+    unmount()
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  },
+)
