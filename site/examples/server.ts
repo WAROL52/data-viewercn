@@ -25,6 +25,8 @@ export const source = createPrismaSource<{ userId: string }>({
   // What a schema can't say: a label, the colors of the options.
   fields: {
     dueAt: { label: "Due" },
+    // The write route takes no change of it: the view doesn't offer to edit it.
+    assignee: { editable: false },
     status: {
       options: [
         { value: "Todo", color: "#d97706" },

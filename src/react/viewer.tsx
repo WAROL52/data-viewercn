@@ -210,10 +210,15 @@ export function DataViewer({
     async (item: Item, patch: Record<string, unknown>): Promise<string | undefined> => {
       const refused = refuse(item, patch)
       if (refused) return refused
-      const outcome = await callbacks.current.onItemChange?.(item, patch)
-      return typeof outcome === "string" ? outcome : undefined
+      try {
+        const outcome = await callbacks.current.onItemChange?.(item, patch)
+        return typeof outcome === "string" ? outcome : undefined
+      } catch {
+        // A callback that throws saved nothing: the user is told, not left with a cell that lies.
+        return translate("edit.failed")
+      }
     },
-    [refuse],
+    [refuse, translate],
   )
   const [refusal, setRefusal] = useState<string>()
   const save = useCallback(

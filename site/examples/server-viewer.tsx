@@ -60,7 +60,10 @@ function Viewer({ fields }: { fields: Fields }) {
           body: JSON.stringify(patch),
         })
         // A message refuses the change, and is shown to the user.
-        if (!response.ok) return ((await response.json()) as { message: string }).message
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { message?: string } | null
+          return body?.message ?? `The server answered ${response.status}`
+        }
         // Asks the server again, so the counts and the groups follow.
         await view.refresh()
       }}

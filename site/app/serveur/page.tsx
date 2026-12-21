@@ -18,10 +18,26 @@ export default function Page() {
         }
       </Code>
 
+      <h2>Prérequis</h2>
       <p>
-        Il faut en plus <code>@tanstack/react-query</code> pour la vue, et Prisma 7 pour le serveur.
-        Trois fichiers, que voici.
+        Prisma 7, pas la 8 : <code>pnpm add -D prisma</code> installe aujourd'hui une version 8
+        candidate. SQLite passe par un adaptateur, et pnpm demande d'approuver les scripts de
+        construction.
       </p>
+      <Code>
+        {
+          "pnpm add @prisma/client@7 @prisma/adapter-better-sqlite3 @tanstack/react-query zod\npnpm add -D prisma@7\npnpm approve-builds"
+        }
+      </Code>
+      <p>
+        Prisma 7 lit l'adresse de la base dans <code>prisma.config.ts</code>, à la racine :
+      </p>
+      <Code>
+        {
+          'import { defineConfig } from "prisma/config"\n\nexport default defineConfig({\n  schema: "prisma/schema.prisma",\n  datasource: { url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" },\n})'
+        }
+      </Code>
+      <p>Puis trois fichiers, que voici.</p>
 
       <h2>La source et la route de lecture</h2>
       <p>

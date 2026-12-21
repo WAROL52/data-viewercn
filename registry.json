@@ -126,6 +126,7 @@
         "alert-dialog"
       ],
       "type": "registry:file",
+      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/viewer/viewer.ts",
@@ -261,7 +262,6 @@
         "dropdown-menu"
       ],
       "type": "registry:file",
-      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/table/table.ts",
@@ -294,7 +294,6 @@
         "input"
       ],
       "type": "registry:file",
-      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/board/board.ts",
@@ -338,7 +337,6 @@
         "popover"
       ],
       "type": "registry:file",
-      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/roadmap/roadmap.ts",
@@ -382,7 +380,6 @@
         "dropdown-menu"
       ],
       "type": "registry:file",
-      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/chart/chart.ts",
@@ -458,7 +455,6 @@
         "toggle"
       ],
       "type": "registry:file",
-      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/core/dashboard/dashboard.ts",
@@ -592,7 +588,6 @@
         "WAROL52/data-viewercn/data-viewercn-actions"
       ],
       "type": "registry:file",
-      "docs": "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.\nImport data-viewercn/react/data-viewercn.css in your global stylesheet.\nDocumentation: https://warol52.github.io/data-viewercn/",
       "files": [
         {
           "path": "src/react/layouts.tsx",
