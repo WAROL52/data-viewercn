@@ -36,6 +36,8 @@ Le traducteur (requête de vue → `where`, `orderBy`) est une fonction pure, ex
 
 Seuls les champs du schéma sont exposés : il sert de liste d'autorisation. Un réglage fait la correspondance quand les noms diffèrent (`assignee` → `assignee.name`). zod ne porte ni couleurs d'options ni libellés traduits : ils se donnent à côté. Le schéma Prisma a perdu parce qu'un champ ajouté en base deviendrait visible ; les `Fields` seuls parce qu'il faudrait tout écrire deux fois.
 
+Types Prisma (2026-12-22, test d'installation) : `DateTime` se déclare `z.date()` (sortie en `AAAA-MM-JJ`), ou `z.iso.date()` pour une date écrite en texte ; `Decimal` et `BigInt` se déclarent `z.number()` et sont lus comme des nombres (un montant au-delà de 2^53 perd en précision). Une ligne qui ne suit pas le schéma lève une erreur qui nomme le champ, et dit `z.date()` quand c'est une date lue comme du texte.
+
 ### Travail du serveur : une page et un résumé de l'ensemble
 
 | Option | ux | correct | risk | cost |

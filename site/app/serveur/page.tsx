@@ -24,6 +24,23 @@ export default function Page() {
       <h2>La vue</h2>
       <Example file="server-viewer.tsx" />
 
+      <h2>Les types de Prisma</h2>
+      <ul>
+        <li>
+          <code>DateTime</code> : <code>z.date()</code> (le champ sort en <code>AAAA-MM-JJ</code>),
+          ou <code>z.iso.date()</code> pour une date écrite en texte. Avec <code>z.string()</code>,
+          une erreur le dit.
+        </li>
+        <li>
+          <code>Decimal</code> et <code>BigInt</code> : <code>z.number()</code>. Au-delà de 2
+          <sup>53</sup>, la précision d'un nombre JavaScript se perd.
+        </li>
+        <li>
+          <code>Boolean</code>, <code>String</code>, <code>Int</code>, <code>Float</code> : le type
+          de zod du même nom ; une liste de valeurs fixes est un <code>z.enum()</code>.
+        </li>
+      </ul>
+
       <h2>Ce que le serveur garantit</h2>
       <ul>
         <li>

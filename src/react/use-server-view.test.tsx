@@ -164,7 +164,7 @@ test("a board reads each column on its own, and counts all of their cards", asyn
   serve({ layout: "board" })
   await shows("50 of 90 items loaded")
   expect(counts()).toEqual(["70", "20"])
-  expect(cards()).toEqual([30, 20])
+  await waitFor(() => expect(cards()).toEqual([30, 20]))
   expect(asked[0]).toMatchObject({ columnsBy: "status", limit: 0 })
   expect(asked.slice(1).map((r) => [r.only?.value, r.itemsOnly])).toEqual([
     ["todo", true],
@@ -177,7 +177,7 @@ test("a board reads each column on its own, and counts all of their cards", asyn
   // Scrolled into view, the end asks by itself.
   act(() => watched.at(-1)?.())
   await shows("90 of 90 items loaded")
-  expect(cards()).toEqual([70, 20])
+  await waitFor(() => expect(cards()).toEqual([70, 20]))
   expect(screen.queryByRole("button", { name: /Load more/ }) === null).toBe(true)
 })
 
@@ -221,7 +221,7 @@ test("a board changes all at once, when every column has answered", async () => 
     expect(counts()).toEqual(["70", "20"])
     await act(async () => open())
     await waitFor(() => expect(counts()).toEqual(["69", "21"]), { timeout: 10_000 })
-    expect(cards()).toEqual([30, 21])
+    await waitFor(() => expect(cards()).toEqual([30, 21]))
   } finally {
     moved.status = "todo"
     gate = undefined
@@ -251,7 +251,7 @@ test("the columns of a board fill as they answer, the first time", async () => {
   try {
     serve({ layout: "board" })
     await shows("30 of 90 items loaded")
-    expect(cards()).toEqual([30, 0])
+    await waitFor(() => expect(cards()).toEqual([30, 0]))
     await act(async () => open())
     await shows("50 of 90 items loaded")
   } finally {

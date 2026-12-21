@@ -178,16 +178,37 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     return read
   }
 
+  /** A value as a schema reads it: a Decimal or a BigInt of the database is a number. */
+  function plain(value: unknown): unknown {
+    if (typeof value === "bigint") return Number(value)
+    const toNumber = (value as { toNumber?: unknown } | null)?.toNumber
+    return typeof toNumber === "function" ? toNumber.call(value) : value
+  }
+
   /** A row as an item, its values as the database holds them. */
   function raw(row: Row, wanted: Column[]): Item {
     const item: Item = { id: row.id }
     for (const column of wanted) {
       const holder = column.relation ? row[column.relation] : row
       item[column.key] = column.many
-        ? (holder as Row[]).map((one) => one[column.name])
-        : ((holder as Row | null)?.[column.name] ?? null)
+        ? (holder as Row[]).map((one) => plain(one[column.name]))
+        : (plain((holder as Row | null)?.[column.name]) ?? null)
     }
     return item
+  }
+
+  /** An item the schema accepts; a source that doesn't match its database says what to change. */
+  function parseRow(item: Item): Item {
+    const read = schema.safeParse(item)
+    if (read.success) return read.data as Item
+    const problems = read.error.issues.map((issue) => {
+      const field = issue.path.join(".")
+      const hint = /received Date/.test(issue.message)
+        ? ": a DateTime column is declared z.date(), and z.iso.date() is for a date written as text"
+        : ""
+      return `field "${field}" (${issue.message})${hint}`
+    })
+    throw new Error(`data-viewercn: a row does not match the schema, ${problems.join("; ")}`)
   }
 
   /** Dates as the view writes them. */
@@ -506,7 +527,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const { rows, next } = await paged()
 
     const all = [...columns.values()]
-    const items = rows.map((row) => shown(schema.parse(raw(row, all)) as Item))
+    const items = rows.map((row) => shown(parseRow(raw(row, all))))
     const answer: ViewResponse = {
       items,
       total: await data.count(listed),
