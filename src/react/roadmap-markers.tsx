@@ -87,9 +87,15 @@ export function useReveal({
   folded,
   unfold,
   loaded,
+  mount,
+  beyond,
   count,
   more,
 }: {
+  /** Asks for the row of an item to be rendered: only those in view are. */
+  mount: (id: string) => void
+  /** Where an item whose row is not rendered is. */
+  beyond: (id: string) => Place
   show: (row: HTMLElement) => void
   folded: (id: string) => boolean
   unfold: (id: string) => void
@@ -133,12 +139,16 @@ export function useReveal({
       goal.current = { id, arrived }
       setSought(id)
       if (folded(id)) unfold(id)
+      else mount(id)
     },
     /** Where an item's row is now; one folded away has no place. */
     place: (id: string): Place => {
       const row = rows.current.get(id)
-      // Pages come in order: what is still to come is further down.
-      if (!row) return loaded(id) || folded(id) ? "shown" : "below"
+      if (!row) {
+        if (folded(id)) return "shown"
+        // Pages come in order: what is still to come is further down.
+        return loaded(id) ? beyond(id) : "below"
+      }
       const chart = row.closest("[data-slot=roadmap]") as HTMLElement
       const view = chart.getBoundingClientRect()
       const box = row.getBoundingClientRect()

@@ -25,7 +25,7 @@ import {
   Trash2Icon,
   ZoomInIcon,
 } from "lucide-react"
-import type { ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import {
@@ -382,7 +382,7 @@ function Changes(): ReactNode {
   )
 }
 
-export function Toolbar(): ReactNode {
+export const Toolbar = memo(function Toolbar(): ReactNode {
   return (
     <div data-slot="dv-toolbar" className="flex flex-wrap items-center gap-2 *:[search]:basis-48">
       <SearchBox />
@@ -390,4 +390,4 @@ export function Toolbar(): ReactNode {
       <ViewOptions />
     </div>
   )
-}
+})

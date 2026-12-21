@@ -65,7 +65,7 @@ export function BoardView(): ReactNode {
   )
   const noValue = t("common.noValue")
   const menuOf = useMenus()
-  const [height, fill] = useFillHeight()
+  const fill = useFillHeight()
   const [limiting, setLimiting] = useState<string | null>(null)
   const columns = model.columns.map((column, index) => {
     const cards = model.lanes.flatMap((lane) => lane.cells[index] as Item[])
@@ -123,7 +123,7 @@ export function BoardView(): ReactNode {
         className="dv-board"
         data-summed={state.aggregate.op === "sum" ? "" : undefined}
         ref={fill}
-        style={{ "--dv-columns": model.columns.length, height } as object}
+        style={{ "--dv-columns": model.columns.length } as object}
       >
         {({ order }) => (
           <>

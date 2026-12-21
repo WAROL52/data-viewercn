@@ -76,6 +76,7 @@ const viewerFiles = [
     "menu-row.tsx",
     "use-menus.ts",
     "use-fill-height.ts",
+    "use-virtual-rows.ts",
     "use-when-seen.ts",
     "layout-icons.ts",
   ].map(react),
@@ -115,7 +116,7 @@ const items = [
   layout(
     "table",
     "Table layout: a ui-sdk grid with sortable headers, column menus, groups and cells edited in place.",
-    [react("column-menu.tsx"), react("use-table-rows.ts")],
+    [react("column-menu.tsx")],
   ),
   layout("board", "Board layout: lanes of columns of cards moved between lists.", [
     react("board-column.tsx"),

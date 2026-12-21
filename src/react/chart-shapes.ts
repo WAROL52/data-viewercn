@@ -1,6 +1,8 @@
 /** The options of the charts that have their own shape: rings, flows, calendar, radar, gauge. */
+
 import type { EChartsCoreOption } from "echarts/core"
 import { type ChartModel, TOTAL_KEY } from "../model/chart.ts"
+import { dateFormat } from "../model/intl.ts"
 import type { ChartFlag } from "../model/state.ts"
 
 /** What a drawing is made with. */
@@ -262,12 +264,10 @@ export const hasLevels = ({ config }: ChartModel): boolean =>
   config.type === "sunburst" || config.type === "sankey"
 
 const month = (locale: string, i: number): string =>
-  new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(Date.UTC(2026, i, 1))
+  dateFormat(locale, { month: "short", timeZone: "UTC" }).format(Date.UTC(2026, i, 1))
 /** From Sunday, as ECharts counts them: 2026-03-01 is one. */
 const weekday = (locale: string, i: number): string =>
-  new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" }).format(
-    Date.UTC(2026, 2, 1 + i),
-  )
+  dateFormat(locale, { weekday: "narrow", timeZone: "UTC" }).format(Date.UTC(2026, 2, 1 + i))
 
 export const years = (model: ChartModel): string[] => [
   ...new Set(model.categories.map((c) => c.key.slice(0, 4))),

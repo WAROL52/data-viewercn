@@ -1,12 +1,15 @@
 import { act, render, screen } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/react/agent"
-import { beforeAll, expect, test } from "vitest"
+import { beforeAll, expect, test, vi } from "vitest"
 import { defaultDashboard } from "../model/dashboard.ts"
 import { field } from "../model/fields.ts"
+import { defaultState } from "../model/state.ts"
 import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
 import { chartReady } from "../test/chart-ready.tsx"
 import { Harness } from "./harness.tsx"
 import { Layouts } from "./layouts.tsx"
+import { Toolbar } from "./toolbar.tsx"
+import { DataViewer } from "./viewer.tsx"
 
 beforeAll(chartReady, 90_000)
 
@@ -76,4 +79,21 @@ test("a slice puts its panel beside the layout, even when it leaves nothing", ()
   show("table", "&slice=status&sliceValue=done&q=Login")
   expect(screen.getByRole("group", { name: "status" })).toBeTruthy()
   expect(screen.getByText("No item matches this view.")).toBeTruthy()
+})
+test("an app that renders again with the same view leaves the toolbar and the layout alone", () => {
+  const state = defaultState()
+  const dashboard = defaultDashboard()
+  const keep = () => {}
+  // The toolbar and the layout translate their labels each time they render.
+  const t = vi.fn((key: string) => key)
+  const app = () => (
+    <DataViewer fields={fields} items={items} value={state} onValueChange={keep} t={t}>
+      <Toolbar />
+      <Layouts dashboard={dashboard} onDashboardChange={keep} />
+    </DataViewer>
+  )
+  const view = render(app())
+  t.mockClear()
+  view.rerender(app())
+  expect(t).not.toHaveBeenCalled()
 })

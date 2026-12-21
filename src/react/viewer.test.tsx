@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 import { expect, test, vi } from "vitest"
 import { runView } from "../model/engine.ts"
 import { field } from "../model/fields.ts"
 import { defaultState } from "../model/state.ts"
 import { Harness } from "./harness.tsx"
-import { DataViewer, useViewer } from "./viewer.tsx"
+import { DataViewer, useItemActions, useViewer } from "./viewer.tsx"
 
 const fields = { title: field.text({ label: "Title" }) }
 const items = [{ id: 1, title: "Login" }]
@@ -108,4 +108,50 @@ test("a commit that returns nothing is accepted", async () => {
   )
   await user.click(screen.getByRole("button", { name: "go" }))
   expect(outcome).toBeUndefined()
+})
+
+test("callbacks written inline don't render the layouts again, and the latest one is used", async () => {
+  let renders = 0
+  const calls: string[] = []
+  const Layout = memo(function Layout(): ReactNode {
+    const { commit, changeCalendar, result } = useViewer()
+    renders++
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          void commit(items[0] as (typeof items)[number], { title: "New" })
+          changeCalendar?.([])
+        }}
+      >
+        Save {result.total}
+      </button>
+    )
+  })
+  function Actions(): ReactNode {
+    return <p>{useItemActions()?.(items[0] as (typeof items)[number])}</p>
+  }
+  const state = defaultState()
+  const result = runView(items, fields, state)
+  const app = (name: string) => (
+    <DataViewer
+      fields={fields}
+      result={result}
+      value={state}
+      onValueChange={() => {}}
+      onItemChange={() => void calls.push(`item ${name}`)}
+      onCalendarChange={() => void calls.push(`calendar ${name}`)}
+      itemActions={() => <span>{name}</span>}
+    >
+      <Layout />
+      <Actions />
+    </DataViewer>
+  )
+  const view = render(app("first"))
+  const before = renders
+  view.rerender(app("second"))
+  expect(renders).toBe(before)
+  expect(screen.getByText("second")).toBeTruthy()
+  await userEvent.click(screen.getByRole("button", { name: "Save 1" }))
+  expect(calls).toEqual(["item second", "calendar second"])
 })

@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
-import { act } from "react"
+import { act, Profiler } from "react"
 import { expect, test } from "vitest"
 import { field } from "../model/fields.ts"
 import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
@@ -40,6 +40,27 @@ test("it lists the values of the sliced field with their counts", () => {
       .getAllByRole("button")
       .map((b) => b.textContent),
   ).toEqual(["To do2", "done0", "No value1"])
+})
+
+test("a window that changes size resizes the panel without rendering it again", () => {
+  let commits = 0
+  render(
+    <Profiler id="panel" onRender={() => commits++}>
+      <Harness fields={fields} items={items} adapter={createMemoryUrlAdapter("slice=status")}>
+        <SlicePanel />
+      </Harness>
+    </Profiler>,
+  )
+  const aside = document.querySelector<HTMLElement>('[data-slot="dv-slice"]') as HTMLElement
+  const tall = window.innerHeight
+  const before = commits
+  act(() => {
+    window.innerHeight = 500
+    fireEvent(window, new Event("resize"))
+  })
+  expect(aside.style.height).toBe("484px")
+  expect(commits).toBe(before)
+  window.innerHeight = tall
 })
 
 test("it takes the height left in the window, and its values scroll in it", () => {

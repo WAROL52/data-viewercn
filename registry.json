@@ -54,6 +54,11 @@
           "target": "~/data-viewercn/model/index.ts"
         },
         {
+          "path": "src/model/intl.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/intl.ts"
+        },
+        {
           "path": "src/model/query.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/model/query.ts"
@@ -213,6 +218,11 @@
           "target": "~/data-viewercn/react/use-fill-height.ts"
         },
         {
+          "path": "src/react/use-virtual-rows.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-virtual-rows.ts"
+        },
+        {
           "path": "src/react/use-when-seen.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/use-when-seen.ts"
@@ -261,11 +271,6 @@
           "path": "src/react/column-menu.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/column-menu.tsx"
-        },
-        {
-          "path": "src/react/use-table-rows.ts",
-          "type": "registry:file",
-          "target": "~/data-viewercn/react/use-table-rows.ts"
         }
       ]
     },

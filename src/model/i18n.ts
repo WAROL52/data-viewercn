@@ -1,4 +1,5 @@
 /** Messages (Q10): English and French built in, or delegate to the app's own library with `t`. */
+import { dateFormat, numberFormat } from "./intl.ts"
 
 export const en = {
   "layout.table": "Table",
@@ -745,13 +746,13 @@ export function createTranslator(options: TranslatorOptions = {}): Translator {
 }
 
 export function formatNumber(value: number, locale = "en"): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
+  return numberFormat(locale, { maximumFractionDigits: 2 }).format(value)
 }
 
 /** Formats a `YYYY-MM-DD` day. Anything else comes back as it is. */
 export function formatDate(value: string, locale = "en"): string {
   if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return value
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+  return dateFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(`${value.slice(0, 10)}T00:00:00Z`),
   )
 }

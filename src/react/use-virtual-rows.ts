@@ -1,23 +1,34 @@
 "use client"
 
 /**
- * What makes a long table fast: it takes the height left in the window and renders the rows in view
- * only, with UI SDK's `createVirtualizer`.
+ * What makes a long table or roadmap fast: it takes the height left in the window and renders the
+ * rows in view only, with UI SDK's `createVirtualizer`.
  */
 
 import { createVirtualizer, type VirtualItem } from "@ui-sdk/core"
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import type { TableRow } from "../model/table.ts"
 import { useFillHeight } from "./use-fill-height.ts"
 
-/** Rows rendered before the table is measured: on the server, and on the first pass. */
-const FIRST = 50
-/** Heights a row starts from, in pixels, until it is measured. The header is one item row. */
-const ITEM = 37
-const GROUP = 41
+/** A row or the name of a group, in the order they show. */
+export type VirtualRow = { kind: "group"; key: string } | { kind: "item"; id: string }
+
+export interface VirtualRowsOptions {
+  /** Rows rendered before the box is measured: on the server, and on the first pass. */
+  first: number
+  /** Heights an item and a group name start from, in pixels, until they are measured. */
+  item: number
+  group: number
+  /** The height of what stays above the rows. */
+  head: number
+  /** Ids to keep rendered besides the row the keyboard is on, like one being gone to. */
+  wanted?: () => (string | undefined)[]
+}
+
 const NONE: VirtualItem[] = []
 
-export function useTableRows(rows: TableRow[]) {
+export function useVirtualRows(rows: VirtualRow[], options: VirtualRowsOptions) {
+  const settings = useRef(options)
+  settings.current = options
   const latest = useRef(rows)
   latest.current = rows
   const active = useRef(-1)
@@ -27,20 +38,27 @@ export function useTableRows(rows: TableRow[]) {
     createVirtualizer({
       count: () => latest.current.length,
       key: (index) => {
-        const row = latest.current[index] as TableRow
+        const row = latest.current[index] as VirtualRow
         return row.kind === "group" ? `g-${row.key}` : row.id
       },
-      estimate: (index) => (latest.current[index]?.kind === "group" ? GROUP : ITEM),
+      estimate: (index) =>
+        settings.current[latest.current[index]?.kind === "group" ? "group" : "item"],
       overscan: 8,
-      scrollMargin: ITEM,
+      scrollMargin: options.head,
       // Group headers stay, to stick under the column names while their rows scroll; so does the
       // row the keyboard is on, so scrolling away from it does not drop focus.
-      keep: () => [active.current, ...groups.current],
+      keep: () => {
+        const wanted = settings.current.wanted?.() ?? []
+        const found = latest.current.flatMap((row, index) =>
+          row.kind === "item" && wanted.includes(row.id) ? [index] : [],
+        )
+        return [active.current, ...found, ...groups.current]
+      },
     }),
   )
   const items = useSyncExternalStore(virtual.subscribe, virtual.items, () => NONE)
   const [sized, setSized] = useState(false)
-  const [height, fill] = useFillHeight()
+  const fill = useFillHeight()
   // The group whose rows are under the header row: the ones before it are left behind.
   const [current, setCurrent] = useState(-1)
   const scrolled = useRef(0)
@@ -88,13 +106,15 @@ export function useTableRows(rows: TableRow[]) {
       end = item.start + item.size
     }
   } else {
-    for (let index = 0; index < Math.min(rows.length, FIRST); index++) shown.push({ index, gap: 0 })
+    for (let index = 0; index < Math.min(rows.length, options.first); index++)
+      shown.push({ index, gap: 0 })
   }
 
   return {
+    /** Reads the rows again, when what has to be kept changed. */
+    refresh: virtual.refresh,
     scroller,
     current,
-    height,
     shown,
     /** The space the rows after the last rendered one would take. */
     rest: sized ? Math.max(0, virtual.size() - end) : 0,

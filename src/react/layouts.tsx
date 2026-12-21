@@ -1,7 +1,7 @@
 "use client"
 
 /** The layout the view state asks for. */
-import type { ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 import type { DashboardDef } from "../model/dashboard.ts"
 import { DashboardView } from "./dashboard.tsx"
 import { Sliced, ViewBody } from "./view-body.tsx"
@@ -13,7 +13,10 @@ export interface LayoutsProps {
   onDashboardChange: (dashboard: DashboardDef) => void
 }
 
-export function Layouts({ dashboard, onDashboardChange }: LayoutsProps): ReactNode {
+export const Layouts = memo(function Layouts({
+  dashboard,
+  onDashboardChange,
+}: LayoutsProps): ReactNode {
   const { state } = useViewer()
   return (
     <Sliced>
@@ -24,4 +27,4 @@ export function Layouts({ dashboard, onDashboardChange }: LayoutsProps): ReactNo
       )}
     </Sliced>
   )
-}
+})

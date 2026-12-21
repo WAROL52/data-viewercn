@@ -2,7 +2,15 @@
 
 import type { PartProps } from "@ui-sdk/react/primitive"
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive"
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react"
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { type ViewerChangeDetails, viewer } from "../core/viewer/viewer.ts"
 /** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
 import { type Calendar, closedDate } from "../model/calendar.ts"
@@ -42,8 +50,6 @@ export interface ViewerContextValue {
   items: Item[]
   /** Who `@me` is in a filter. */
   me?: string | undefined
-  /** What the app adds to the menu of an item. */
-  itemActions?: ((item: Item) => ReactNode) | undefined
   /** Set when the items come from a server, a page at a time. */
   pages?: Pages | undefined
   /** The open saved view, which `ViewTabs` publishes for the filter line and the View menu. */
@@ -86,6 +92,17 @@ export interface OpenView {
 }
 
 const Context = createContext<ViewerContextValue | null>(null)
+
+/** Apart from the viewer: apps write it inline, and only the menus of the items read it. */
+const ItemActions = createContext<((item: Item) => ReactNode) | undefined>(undefined)
+
+/** What the app adds to the menu of an item. */
+export function useItemActions(): ((item: Item) => ReactNode) | undefined {
+  return useContext(ItemActions)
+}
+
+/** Without `items`: the same array at every render, so that nothing is computed again. */
+const NO_ITEMS: Item[] = []
 
 /** The viewer a layout belongs to. Throws outside a `DataViewer`. */
 // biome-ignore lint/suspicious/noConfusingVoidType: `void` lets `() => {}` be passed as a handler that accepts the change
@@ -138,7 +155,7 @@ export interface DataViewerProps extends Omit<PartProps<"section">, "children" |
 
 export function DataViewer({
   fields,
-  items = [],
+  items = NO_ITEMS,
   result,
   pages,
   value,
@@ -167,6 +184,16 @@ export function DataViewer({
       runView(items, fields, value, { ...(today ? { today } : {}), ...(me ? { me } : {}) }),
     [result, items, fields, value, today, me],
   )
+  // Apps write their callbacks inline. Read when called, they leave the layouts as they are.
+  const callbacks = useRef({ onItemChange, onCalendarChange })
+  callbacks.current = { onItemChange, onCalendarChange }
+  const takesCalendar = onCalendarChange !== undefined
+  const changeCalendar = useMemo(
+    () =>
+      takesCalendar ? (next: Calendar) => callbacks.current.onCalendarChange?.(next) : undefined,
+    [takesCalendar],
+  )
+  const editable = onItemChange !== undefined
   const refuse = useCallback(
     (item: Item, patch: Record<string, unknown>): string | undefined => {
       const date = closedDate(calendar ?? [], fields, item, patch)
@@ -178,10 +205,10 @@ export function DataViewer({
     async (item: Item, patch: Record<string, unknown>): Promise<string | undefined> => {
       const refused = refuse(item, patch)
       if (refused) return refused
-      const outcome = await onItemChange?.(item, patch)
+      const outcome = await callbacks.current.onItemChange?.(item, patch)
       return typeof outcome === "string" ? outcome : undefined
     },
-    [onItemChange, refuse],
+    [refuse],
   )
   const context = useMemo<ViewerContextValue>(
     () => ({
@@ -193,13 +220,12 @@ export function DataViewer({
       api: handle.api,
       today: today ?? new Date().toISOString().slice(0, 10),
       calendar,
-      changeCalendar: onCalendarChange,
+      changeCalendar,
       refuse,
       commit,
-      editable: onItemChange !== undefined,
+      editable,
       items,
       me,
-      itemActions,
       openView,
       setOpenView,
       pages,
@@ -213,19 +239,22 @@ export function DataViewer({
       handle.api,
       today,
       calendar,
-      onCalendarChange,
+      changeCalendar,
       refuse,
       commit,
-      onItemChange,
+      editable,
       items,
       me,
-      itemActions,
       openView,
       pages,
     ],
   )
   const root = usePart(handle, "root", {}, { ...props, children }, "section")
-  return <Context.Provider value={context}>{root}</Context.Provider>
+  return (
+    <Context.Provider value={context}>
+      <ItemActions.Provider value={itemActions}>{root}</ItemActions.Provider>
+    </Context.Provider>
+  )
 }
 
 export type { MessageKey }

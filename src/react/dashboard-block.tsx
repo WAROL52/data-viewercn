@@ -26,7 +26,7 @@ import { Choose } from "./menu-row.tsx"
 import { ViewOptions } from "./toolbar.tsx"
 import { Boxed } from "./use-fill-height.ts"
 import { Sliced, ViewBody } from "./view-body.tsx"
-import { DataViewer, type Pages, useViewer } from "./viewer.tsx"
+import { DataViewer, type Pages, useItemActions, useViewer } from "./viewer.tsx"
 
 /** The one number of a stat block. */
 function Stat(): ReactNode {
@@ -112,6 +112,7 @@ export interface BlockViewProps {
 
 export function BlockView({ block, onViewChange, heading, actions }: BlockViewProps): ReactNode {
   const parent = useViewer()
+  const itemActions = useItemActions()
   const { fields, t } = parent
   // How the block is being read (an open item, closed groups) is not part of what it is.
   const [reading, setReading] = useState<Pick<ViewState, "item" | "closed">>({})
@@ -147,7 +148,7 @@ export function BlockView({ block, onViewChange, heading, actions }: BlockViewPr
       {...(parent.calendar ? { calendar: parent.calendar } : {})}
       {...(parent.changeCalendar ? { onCalendarChange: parent.changeCalendar } : {})}
       {...(parent.me ? { me: parent.me } : {})}
-      {...(parent.itemActions ? { itemActions: parent.itemActions } : {})}
+      {...(itemActions ? { itemActions } : {})}
       {...(parent.editable ? { onItemChange: parent.commit } : {})}
     >
       <header>

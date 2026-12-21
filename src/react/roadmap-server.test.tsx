@@ -40,6 +40,18 @@ class Watcher {
 }
 vi.stubGlobal("IntersectionObserver", Watcher)
 
+// jsdom lays nothing out: give the roadmap a height, so that it renders the rows in view.
+Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+  configurable: true,
+  get() {
+    return (this as HTMLElement).dataset.slot === "roadmap" ? 360 : 0
+  },
+})
+Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+  configurable: true,
+  value: () => {},
+})
+
 const asked: ViewRequest[] = []
 
 /** A server made of the browser's engine. */
@@ -120,12 +132,12 @@ test("the counts and markers are of every item, and rows come with the scroll", 
   expect(screen.getByRole("button", { name: /done/ }).textContent).toContain("20")
   // The marker of an item whose row is still to come is already there.
   expect(screen.getByRole("button", { name: /Issue 90/ }).textContent).toBe("1")
-  expect(rows()).toBe(30)
+  expect(rows()).toBeLessThan(30)
   await act(async () => watched.at(-1)?.())
   await screen.findByText("60 of 90 items loaded")
   await act(async () => watched.at(-1)?.())
   await screen.findByText("90 of 90 items loaded")
-  expect(rows()).toBe(90)
+  expect(rows()).toBeLessThan(30)
   expect(document.querySelector('[data-slot="dv-gantt-more"]') === null).toBe(true)
 })
 
@@ -140,9 +152,8 @@ test("a marker leads to a row still to come: pages are read until it is there", 
   const user = userEvent.setup()
   await serve()
   await user.click(screen.getByRole("button", { name: /Issue 90/ }))
-  await waitFor(() => expect(rows()).toBe(90), { timeout: 10_000 })
-  const row = screen.getByRole("button", { name: "Issue 90" }).closest(".dv-gantt-row")
-  expect(row?.hasAttribute("data-found")).toBe(true)
+  const found = await screen.findByRole("button", { name: "Issue 90" }, { timeout: 10_000 })
+  await waitFor(() => expect(found.closest(".dv-gantt-row")?.hasAttribute("data-found")).toBe(true))
   expect(asked.map((r) => r.cursor)).toEqual([undefined, "30", "60"])
 })
 

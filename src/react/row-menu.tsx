@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import type { Item } from "../model/fields.ts"
-import { useViewer } from "./viewer.tsx"
+import { useItemActions, useViewer } from "./viewer.tsx"
 
 export function RowMenu({
   item,
@@ -22,7 +22,8 @@ export function RowMenu({
   item: Item
   controller: ReturnType<typeof createMenuController<string>>
 }): ReactNode {
-  const { api, t, itemActions } = useViewer()
+  const { api, t } = useViewer()
+  const itemActions = useItemActions()
   const extra = itemActions?.(item)
   return (
     <DropdownMenu controller={controller}>

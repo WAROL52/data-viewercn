@@ -1,6 +1,8 @@
 /** The variants: other ways of showing the same data, after ECharts' examples. */
+
 import type { EChartsCoreOption } from "echarts/core"
 import { type ChartModel, variantOf } from "../model/chart.ts"
+import { dateFormat } from "../model/intl.ts"
 import type { ChartVariant } from "../model/state.ts"
 import { monthsOf, PANEL, panelColumns, panelRows, waffleCells } from "./chart-layout.ts"
 
@@ -479,7 +481,7 @@ export const monthColumns = (width: number): number => Math.max(1, Math.floor(wi
 
 /** One small calendar for each month that has a day to show. */
 const months: Change = (option, { model, width, locale }) => {
-  const named = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" })
+  const named = dateFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" })
   const [first] = option.series
   const [frame] = option.calendar
   const shown = monthsOf(model)
