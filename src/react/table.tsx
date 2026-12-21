@@ -20,7 +20,7 @@ import { ColumnMenu } from "./column-menu.tsx"
 import { GroupLine } from "./group-line.tsx"
 import { RowMenu } from "./row-menu.tsx"
 import { useMenus } from "./use-menus.ts"
-import { useTableRows } from "./use-table-rows.ts"
+import { useVirtualRows } from "./use-virtual-rows.ts"
 import { useViewer } from "./viewer.tsx"
 
 const parts = createParts(table, {
@@ -32,6 +32,9 @@ const parts = createParts(table, {
   input: "input",
   error: "div",
 })
+
+/** The header is one item row. */
+const ROWS = { first: 50, item: 37, group: 41, head: 37 }
 
 function CellValue({ field, item }: { field: string; item: Item }): ReactNode {
   const { fields, state, locale, api, t } = useViewer()
@@ -87,7 +90,7 @@ export function TableView(): ReactNode {
   const model = useMemo(() => buildTable(result, fields, state), [result, fields, state])
   const menuOf = useMenus()
   const rowMenuOf = useMenus()
-  const virtual = useTableRows(model.rows)
+  const virtual = useVirtualRows(model.rows, ROWS)
   const items = useMemo(
     () => new Map(model.rows.flatMap((r) => (r.kind === "item" ? [[r.id, r.item] as const] : []))),
     [model],

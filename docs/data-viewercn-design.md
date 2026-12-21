@@ -297,7 +297,7 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 
 ## Mise en œuvre (v0.0.0)
 
-- **Performance** : la hauteur d'un layout est écrite sur son élément, pas gardée dans un état ; les formateurs `Intl` sont réutilisés (`src/model/intl.ts`) ; `Layouts` et `Toolbar` sont mémoïsés et `DataViewer` garde un contexte stable quand l'application écrit ses callbacks en ligne. `itemActions` se lit avec `useItemActions()`, plus dans `useViewer()`.
+- **Performance** : la hauteur d'un layout est écrite sur son élément, pas gardée dans un état ; les formateurs `Intl` sont réutilisés (`src/model/intl.ts`) ; `Layouts` et `Toolbar` sont mémoïsés et `DataViewer` garde un contexte stable quand l'application écrit ses callbacks en ligne. La table et la roadmap ne rendent que les lignes en vue (`use-virtual-rows.ts`) : la recherche du navigateur (Ctrl+F) ne trouve pas les autres. Les noms de groupe, la ligne qui a le focus et celle qu'un marqueur vise restent rendus. `itemActions` se lit avec `useItemActions()`, plus dans `useViewer()`.
 
 - **Site** : `site/` est la documentation et la démo, exportée en fichiers statiques pour GitHub Pages (`.github/workflows/pages.yml`, publié depuis `develop`). La démo est le viewer du playground, côté client ; la partie serveur n'y est que documentée.
 

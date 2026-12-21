@@ -16,7 +16,7 @@ import {
   PlusIcon,
   ZoomInIcon,
 } from "lucide-react"
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
+import { Fragment, type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
@@ -56,8 +56,8 @@ import {
 import { DateItems, MarkerItems, SortItems, ZoomItems } from "./roadmap-menus.tsx"
 import { useTimeline, useView } from "./roadmap-scroll.ts"
 import { RowMenu } from "./row-menu.tsx"
-import { useFillHeight } from "./use-fill-height.ts"
 import { useMenus } from "./use-menus.ts"
+import { useVirtualRows, type VirtualRow } from "./use-virtual-rows.ts"
 import { useWhenSeen } from "./use-when-seen.ts"
 import { useViewer } from "./viewer.tsx"
 
@@ -279,6 +279,9 @@ function Weeks(scale: Scale): ReactNode {
     .map((tick) => <i key={tick.date} style={{ insetInlineStart: `${tick.left}%` }} />)
 }
 
+/** The heights of a row and of a group name, under the two lines of the scale. */
+const ROWS = { first: 30, item: 36, group: 41, head: 66 }
+
 export function RoadmapView(): ReactNode {
   const { fields, state, result, t, locale, today, api, commit, editable, calendar, pages } =
     useViewer()
@@ -311,9 +314,30 @@ export function RoadmapView(): ReactNode {
     return new Map([...marked, ...rows])
   }, [model, fields, state.group])
   const closed = new Set(state.group ? (state.closed ?? []) : [])
-  const shownIds = scale.tracks.filter((id) => !closed.has(groupOf.get(id) as string))
+  const barsOf = useMemo(() => {
+    const byTrack = new Map<string, RoadmapSpan[]>()
+    for (const span of spans) byTrack.set(span.track, [...(byTrack.get(span.track) ?? []), span])
+    return byTrack
+  }, [spans])
+  // The names of the groups and the rows of the open ones, as they follow each other.
+  const entries: VirtualRow[] = model.rows.flatMap((row) => [
+    ...(state.group ? [{ kind: "group", key: row.key } as const] : []),
+    ...(closed.has(row.key)
+      ? []
+      : row.entries.map((e) => ({ kind: "item", id: String(e.item.id) }) as const)),
+  ])
+  const indexOf = new Map(
+    entries.map((e, index) => [e.kind === "group" ? `g-${e.key}` : e.id, index]),
+  )
+  /** The row being gone to, which is rendered wherever it is. */
+  const sought = useRef<string>(undefined)
+  const virtual = useVirtualRows(entries, { ...ROWS, wanted: () => [sought.current] })
+  const gaps = new Map(virtual.shown.map(({ index, gap }) => [index, gap]))
+  const shownIds = virtual.shown.flatMap(({ index }) => {
+    const entry = entries[index]
+    return entry?.kind === "item" ? [entry.id] : []
+  })
   const menuOf = useMenus()
-  const fill = useFillHeight()
   const corner = useRef<HTMLDivElement>(null)
   const side = useCallback(() => corner.current, [])
   const dayWidth = DAY_WIDTH[state.zoom]
@@ -323,13 +347,13 @@ export function RoadmapView(): ReactNode {
     (node: HTMLElement | null) => {
       timeline.ref(node)
       // React calls a ref that returns its cleanup with an element only.
-      const unfill = fill(node as HTMLElement)
+      const disconnect = virtual.scroller(node as HTMLElement)
       return () => {
-        unfill()
+        disconnect()
         timeline.ref(null)
       }
     },
-    [fill, timeline.ref],
+    [virtual.scroller, timeline.ref],
   )
   const canEdit = editable && (model.startKey ?? model.endKey) !== undefined
   const day = (iso: string): string => formatDate(iso, locale)
@@ -353,6 +377,14 @@ export function RoadmapView(): ReactNode {
     folded: (id) => closed.has(groupOf.get(id) as string),
     unfold: (id) => void api.setClosed([...closed].filter((key) => key !== groupOf.get(id))),
     loaded: (id) => byId.has(id),
+    mount: (id) => {
+      sought.current = id
+      virtual.refresh()
+    },
+    beyond: (id) =>
+      (indexOf.get(id) as number) < (virtual.shown[0] as { index: number }).index
+        ? "above"
+        : "below",
     count: byId.size,
     more: !waiting && pages.hasMore ? pages.loadMore : undefined,
   })
@@ -365,14 +397,27 @@ export function RoadmapView(): ReactNode {
     void commit(byId.get(id) as Item, { [state.group]: to.key === "" ? null : to.key })
   }
 
-  const rowOf = (entry: RoadmapEntry, number: number): ReactNode => {
+  const rowOf = (entry: RoadmapEntry, number: number, index: number): ReactNode => {
     const { item, start, end } = entry
     const id = String(item.id)
     const title = itemTitle(item, fields)
     const from = start ? (toDay(start) - scale.min) * dayWidth : 0
     const to = end ? (toDay(end) + 1 - scale.min) * dayWidth : 0
     return (
-      <div key={id} ref={rowRef(id)} className="dv-gantt-row">
+      // biome-ignore lint/a11y/noStaticElementInteractions: hears which row holds the focus
+      <div
+        key={id}
+        ref={(node) => {
+          const forget = rowRef(id)(node as HTMLDivElement)
+          virtual.measure(index)(node)
+          return () => {
+            forget()
+            virtual.measure(index)(null)
+          }
+        }}
+        className="dv-gantt-row"
+        onFocus={() => virtual.setActive(index)}
+      >
         <div className="dv-gantt-side">
           <span className="dv-gantt-number">{number}</span>
           <Button
@@ -425,15 +470,13 @@ export function RoadmapView(): ReactNode {
           </DropdownMenuTrigger>
         </div>
         <parts.Track value={id}>
-          {spans
-            .filter((s) => s.track === id)
-            .map((span) => (
-              <parts.Bar key={span.id} value={span.id}>
-                <parts.Handle value={`${span.id}-start`} edge="start" />
-                <span>{span.title}</span>
-                <parts.Handle value={`${span.id}-end`} edge="end" />
-              </parts.Bar>
-            ))}
+          {(barsOf.get(id) ?? []).map((span) => (
+            <parts.Bar key={span.id} value={span.id}>
+              <parts.Handle value={`${span.id}-start`} edge="start" />
+              <span>{span.title}</span>
+              <parts.Handle value={`${span.id}-end`} edge="end" />
+            </parts.Bar>
+          ))}
           {start || !canEdit ? null : <AddGhost min={scale.min} days={model.days} mark={mark} />}
         </parts.Track>
       </div>
@@ -448,9 +491,34 @@ export function RoadmapView(): ReactNode {
     const count = served?.count ?? items.length
     const first = number + 1
     number += count
-    const rows = () => row.entries.map((entry, index) => rowOf(entry, first + index))
-    if (!state.group) return <div key={row.key}>{rows()}</div>
     const open = !closed.has(row.key)
+    const at = state.group ? (indexOf.get(`g-${row.key}`) as number) : -1
+    /** The rows in view, each after the space the ones left out before it would take. */
+    const rows = () =>
+      row.entries.map((entry, index) => {
+        const place = at + 1 + index
+        const gap = gaps.get(place)
+        if (gap === undefined) return null
+        return (
+          <Fragment key={String(entry.item.id)}>
+            {gap > 0 ? <div aria-hidden="true" data-slot="dv-gap" style={{ height: gap }} /> : null}
+            {rowOf(entry, first + index, place)}
+          </Fragment>
+        )
+      })
+    // What is left out after the last row of a group is said before the next name, or at the end.
+    const after = () => {
+      const next = state.group ? at + 1 + (open ? row.entries.length : 0) : entries.length
+      const height = next < entries.length ? (gaps.get(next) ?? 0) : virtual.rest
+      return height > 0 ? <div aria-hidden="true" data-slot="dv-gap" style={{ height }} /> : null
+    }
+    if (!state.group)
+      return (
+        <div key={row.key}>
+          {rows()}
+          {after()}
+        </div>
+      )
     const color = fields[state.group]?.options?.find((o) => o.value === row.key)?.color
     return (
       <Collapsible
@@ -462,7 +530,7 @@ export function RoadmapView(): ReactNode {
           void api.setClosed(next ? others : [...others, row.key])
         }}
       >
-        <h3 className="dv-lane-head">
+        <h3 className="dv-lane-head" ref={virtual.measure(at)}>
           <CollapsibleTrigger
             render={
               <Button
@@ -484,7 +552,10 @@ export function RoadmapView(): ReactNode {
             />
           </CollapsibleTrigger>
         </h3>
-        <CollapsibleContent>{open ? rows() : null}</CollapsibleContent>
+        <CollapsibleContent>
+          {open ? rows() : null}
+          {after()}
+        </CollapsibleContent>
       </Collapsible>
     )
   }
