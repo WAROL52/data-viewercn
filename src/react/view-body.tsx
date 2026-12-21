@@ -2,13 +2,13 @@
 
 /** A view of the items: the layout the state asks for, beside its slices. */
 import type { ReactNode } from "react"
-import { BoardView } from "./board.tsx"
-import { ChartView } from "./chart.tsx"
-import { PageStatus } from "./page-status.tsx"
-import { RoadmapView } from "./roadmap.tsx"
-import { SlicePanel } from "./slice-panel.tsx"
-import { TableView } from "./table.tsx"
-import { useViewer } from "./viewer.tsx"
+import { BoardView } from "./board"
+import { ChartView } from "./chart"
+import { PageStatus } from "./page-status"
+import { RoadmapView } from "./roadmap"
+import { SlicePanel } from "./slice-panel"
+import { TableView } from "./table"
+import { useViewer } from "./viewer"
 
 export function Sliced({ children }: { children: ReactNode }): ReactNode {
   const { state } = useViewer()

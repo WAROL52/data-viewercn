@@ -11,7 +11,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useViewer } from "./viewer.tsx"
+import { useViewer } from "./viewer"
 
 export interface Choice {
   value: string

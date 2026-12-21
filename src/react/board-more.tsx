@@ -3,8 +3,8 @@
 /** The end of a column that has more cards to read: they come when it scrolls into view. */
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import { useWhenSeen } from "./use-when-seen.ts"
-import { type ColumnPages, useViewer } from "./viewer.tsx"
+import { useWhenSeen } from "./use-when-seen"
+import { type ColumnPages, useViewer } from "./viewer"
 
 export function MoreCards({ pages, column }: { pages: ColumnPages; column: string }): ReactNode {
   const { t } = useViewer()

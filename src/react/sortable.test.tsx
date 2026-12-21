@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test } from "vitest"
-import { field } from "../model/fields.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { Harness } from "./harness.tsx"
-import { TableView } from "./table.tsx"
-import { Toolbar } from "./toolbar.tsx"
+import { field } from "../model/fields"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { Harness } from "./harness"
+import { TableView } from "./table"
+import { Toolbar } from "./toolbar"
 
 const fields = {
   title: field.text({ label: "Title" }),

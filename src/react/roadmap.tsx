@@ -24,12 +24,12 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { type RoadmapSpan, roadmap } from "../core/roadmap/roadmap.ts"
-import { openSpan, readCalendar } from "../model/calendar.ts"
-import { aggregate } from "../model/engine.ts"
-import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields.ts"
-import { formatDate } from "../model/i18n.ts"
-import { dateFormat } from "../model/intl.ts"
+import { type RoadmapSpan, roadmap } from "../core/roadmap/roadmap"
+import { openSpan, readCalendar } from "../model/calendar"
+import { aggregate } from "../model/engine"
+import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields"
+import { formatDate } from "../model/i18n"
+import { dateFormat } from "../model/intl"
 import {
   buildRoadmap,
   fromDay,
@@ -39,11 +39,11 @@ import {
   spanItemPatch,
   spanPatch,
   toDay,
-} from "../model/roadmap.ts"
-import type { Zoom } from "../model/state.ts"
-import { groupSpread, sharesOf } from "../model/table.ts"
-import { CalendarEditor, CalendarList, DAY_KIND } from "./calendar-editor.tsx"
-import { GroupLine } from "./group-line.tsx"
+} from "../model/roadmap"
+import type { Zoom } from "../model/state"
+import { groupSpread, sharesOf } from "../model/table"
+import { CalendarEditor, CalendarList, DAY_KIND } from "./calendar-editor"
+import { GroupLine } from "./group-line"
 import {
   flash,
   MarkerCards,
@@ -52,14 +52,14 @@ import {
   useLines,
   usePopovers,
   useReveal,
-} from "./roadmap-markers.tsx"
-import { DateItems, MarkerItems, SortItems, ZoomItems } from "./roadmap-menus.tsx"
-import { useTimeline, useView } from "./roadmap-scroll.ts"
-import { RowMenu } from "./row-menu.tsx"
-import { useMenus } from "./use-menus.ts"
-import { useVirtualRows, type VirtualRow } from "./use-virtual-rows.ts"
-import { useWhenSeen } from "./use-when-seen.ts"
-import { useViewer } from "./viewer.tsx"
+} from "./roadmap-markers"
+import { DateItems, MarkerItems, SortItems, ZoomItems } from "./roadmap-menus"
+import { useTimeline, useView } from "./roadmap-scroll"
+import { RowMenu } from "./row-menu"
+import { useMenus } from "./use-menus"
+import { useVirtualRows, type VirtualRow } from "./use-virtual-rows"
+import { useWhenSeen } from "./use-when-seen"
+import { useViewer } from "./viewer"
 
 const parts = createParts(roadmap, {
   root: "div",

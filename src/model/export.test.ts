@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { toCsv, toJson } from "./export.ts"
-import { field } from "./fields.ts"
+import { toCsv, toJson } from "./export"
+import { field } from "./fields"
 
 const fields = {
   title: field.text({ label: "Title" }),

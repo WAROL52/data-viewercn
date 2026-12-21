@@ -2,7 +2,7 @@
  * A view's filter and sort as Prisma arguments, meaning what they mean in the browser
  * (`model/query.ts`). Pure: nothing is read.
  */
-import { dateBucket, type SelectOption, unitOfBucket } from "../model/fields.ts"
+import { dateBucket, type SelectOption, unitOfBucket } from "../model/fields"
 import {
   type Cond,
   type MatchContext,
@@ -10,9 +10,9 @@ import {
   type Query,
   resolveField,
   resolveRelativeDate,
-} from "../model/query.ts"
-import type { SortRule } from "../model/state.ts"
-import type { Column, Described } from "./columns.ts"
+} from "../model/query"
+import type { SortRule } from "../model/state"
+import type { Column, Described } from "./columns"
 
 export type Where = Record<string, unknown>
 export type OrderBy = Record<string, unknown>

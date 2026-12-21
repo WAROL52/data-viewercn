@@ -33,11 +33,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { chartOptions, chartVariants, variantOf } from "../model/chart.ts"
-import { fieldLabel, titleField } from "../model/fields.ts"
-import { CHART_PERIODS, CHART_STATS, CHART_TYPES, type ChartConfig, ZOOMS } from "../model/state.ts"
-import { Choose, Row } from "./menu-row.tsx"
-import { useViewer } from "./viewer.tsx"
+import { chartOptions, chartVariants, variantOf } from "../model/chart"
+import { fieldLabel, titleField } from "../model/fields"
+import { CHART_PERIODS, CHART_STATS, CHART_TYPES, type ChartConfig, ZOOMS } from "../model/state"
+import { Choose, Row } from "./menu-row"
+import { useViewer } from "./viewer"
 
 /** A row that ticks any of a few values. */
 function Checks<T extends string>(props: {

@@ -1,8 +1,8 @@
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { expect, test } from "vitest"
-import { defaultState, type ViewState } from "../../model/state.ts"
-import { type ViewerChangeDetails, type ViewerOptions, viewer } from "./viewer.ts"
+import { defaultState, type ViewState } from "../../model/state"
+import { type ViewerChangeDetails, type ViewerOptions, viewer } from "./viewer"
 
 const markup = "<root></root>"
 const open = (options: ViewerOptions = { label: "Issues" }) => mount(viewer, options, markup)

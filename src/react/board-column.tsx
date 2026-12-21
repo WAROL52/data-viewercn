@@ -34,9 +34,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import type { BoardColumn } from "../model/board.ts"
-import type { ColumnMove } from "../model/table.ts"
-import { useViewer } from "./viewer.tsx"
+import type { BoardColumn } from "../model/board"
+import type { ColumnMove } from "../model/table"
+import { useViewer } from "./viewer"
 
 const MOVES: [ColumnMove, LucideIcon][] = [
   ["left", ArrowLeftIcon],

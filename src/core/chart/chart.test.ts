@@ -1,7 +1,7 @@
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { expect, test } from "vitest"
-import { type ChartOptions, chart } from "./chart.ts"
+import { type ChartOptions, chart } from "./chart"
 
 const markup = `<root>
   <mark value="todo">1</mark><mark value="done">2</mark><mark value="blocked">3</mark>

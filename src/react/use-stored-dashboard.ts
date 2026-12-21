@@ -2,7 +2,7 @@
 
 /** A dashboard kept in the browser's storage: its sections, its blocks and how each one shows. */
 import { useCallback, useEffect, useState } from "react"
-import { type DashboardDef, defaultDashboard, parseDashboard } from "../model/dashboard.ts"
+import { type DashboardDef, defaultDashboard, parseDashboard } from "../model/dashboard"
 
 export function useStoredDashboard(
   key = "data-viewercn:dashboard",

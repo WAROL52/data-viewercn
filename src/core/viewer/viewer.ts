@@ -16,8 +16,8 @@ import {
   type ViewState,
   ZOOMS,
   type Zoom,
-} from "../../model/state.ts"
-import { nextSort } from "../../model/table.ts"
+} from "../../model/state"
+import { nextSort } from "../../model/table"
 
 /** Why the view changed. */
 export type ViewerChangeReason =

@@ -2,10 +2,10 @@
 
 /** The view state in the URL (Q6), driven by the host's router: it gives the query string and a way to navigate. */
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
-import type { ViewerChangeDetails } from "../core/viewer/viewer.ts"
-import type { Fields } from "../model/fields.ts"
-import { parseState, serializeState, type ViewState } from "../model/state.ts"
-import { mergeParams, type UrlAdapter } from "../model/url-adapter.ts"
+import type { ViewerChangeDetails } from "../core/viewer/viewer"
+import type { Fields } from "../model/fields"
+import { parseState, serializeState, type ViewState } from "../model/state"
+import { mergeParams, type UrlAdapter } from "../model/url-adapter"
 
 export interface ViewLocation {
   /** The current query string, without the `?`: your router's search params. */

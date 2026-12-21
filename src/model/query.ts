@@ -6,7 +6,7 @@ import {
   type Item,
   optionLabel,
   valueKey,
-} from "./fields.ts"
+} from "./fields"
 
 export type FieldOp = "eq" | "gt" | "gte" | "lt" | "lte" | "range" | "set"
 export type Cond =

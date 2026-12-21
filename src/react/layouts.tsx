@@ -2,10 +2,10 @@
 
 /** The layout the view state asks for. */
 import { memo, type ReactNode } from "react"
-import type { DashboardDef } from "../model/dashboard.ts"
-import { DashboardView } from "./dashboard.tsx"
-import { Sliced, ViewBody } from "./view-body.tsx"
-import { useViewer } from "./viewer.tsx"
+import type { DashboardDef } from "../model/dashboard"
+import { DashboardView } from "./dashboard"
+import { Sliced, ViewBody } from "./view-body"
+import { useViewer } from "./viewer"
 
 export interface LayoutsProps {
   /** The dashboard definition, for the dashboard layout. */

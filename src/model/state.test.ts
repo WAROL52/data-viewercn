@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { field } from "./fields.ts"
+import { field } from "./fields"
 import {
   defaultState,
   parseState,
@@ -8,7 +8,7 @@ import {
   serializeState,
   URL_SCHEMA_VERSION,
   type ViewState,
-} from "./state.ts"
+} from "./state"
 
 const fields = {
   title: field.text(),

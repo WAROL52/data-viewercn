@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { field } from "./fields.ts"
-import { defaultState } from "./state.ts"
+import { field } from "./fields"
+import { defaultState } from "./state"
 import {
   createMemoryViewStore,
   createStorageViewStore,
   isModified,
   type KeyValueStorage,
-} from "./store.ts"
+} from "./store"
 
 test("create, list, rename, set and duplicate", async () => {
   const store = createMemoryViewStore()

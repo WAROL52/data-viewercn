@@ -13,10 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { slicesOf, sliceValues } from "../model/engine.ts"
-import { fieldLabel, titleField } from "../model/fields.ts"
-import { useFillHeight } from "./use-fill-height.ts"
-import { useViewer } from "./viewer.tsx"
+import { slicesOf, sliceValues } from "../model/engine"
+import { fieldLabel, titleField } from "../model/fields"
+import { useFillHeight } from "./use-fill-height"
+import { useViewer } from "./viewer"
 
 /** A toggle needs a value even for the items without one. */
 const PREFIX = "="

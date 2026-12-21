@@ -21,12 +21,12 @@ import {
   type CalendarForm,
   type DayKind,
   newCalendarDay,
-} from "../model/calendar.ts"
-import { formatDate } from "../model/i18n.ts"
-import { dateFormat } from "../model/intl.ts"
-import { fromDay } from "../model/roadmap.ts"
-import { useConfirm } from "./confirm.tsx"
-import { useViewer } from "./viewer.tsx"
+} from "../model/calendar"
+import { formatDate } from "../model/i18n"
+import { dateFormat } from "../model/intl"
+import { fromDay } from "../model/roadmap"
+import { useConfirm } from "./confirm"
+import { useViewer } from "./viewer"
 
 export const DAY_KIND = {
   holiday: "calendar.holiday",

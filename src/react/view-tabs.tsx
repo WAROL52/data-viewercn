@@ -45,12 +45,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { viewStrip } from "../core/view-tabs/view-tabs.ts"
-import { defaultState, LAYOUTS, type Layout, parseState, serializeState } from "../model/state.ts"
-import { isModified, type SavedView, type ViewStore, viewParams } from "../model/store.ts"
-import { useConfirm } from "./confirm.tsx"
-import { LAYOUT_ICONS } from "./layout-icons.ts"
-import { type OpenViewAction, useViewer } from "./viewer.tsx"
+import { viewStrip } from "../core/view-tabs/view-tabs"
+import { defaultState, LAYOUTS, type Layout, parseState, serializeState } from "../model/state"
+import { isModified, type SavedView, type ViewStore, viewParams } from "../model/store"
+import { useConfirm } from "./confirm"
+import { LAYOUT_ICONS } from "./layout-icons"
+import { type OpenViewAction, useViewer } from "./viewer"
 
 const parts = createParts(viewStrip, { item: "div", input: "input" })
 

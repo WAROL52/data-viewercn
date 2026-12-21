@@ -2,7 +2,7 @@
 // https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/filtering-projects
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { field } from "./fields.ts"
+import { field } from "./fields"
 import {
   filterValues,
   matchQuery,
@@ -10,9 +10,9 @@ import {
   setFilterValues,
   toggleFilter,
   tokenizeQuery,
-} from "./query.ts"
-import { defaultState, parseState, serializeState } from "./state.ts"
-import { viewParams } from "./store.ts"
+} from "./query"
+import { defaultState, parseState, serializeState } from "./state"
+import { viewParams } from "./store"
 
 const fields = {
   title: field.text({ label: "Title" }),

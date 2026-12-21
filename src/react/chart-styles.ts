@@ -1,8 +1,8 @@
 /** The styles: how the marks look, whatever they show. Several go together. */
 import type { EChartsCoreOption } from "echarts/core"
-import { chartOptions } from "../model/chart.ts"
-import type { ChartFlag } from "../model/state.ts"
-import { each, type Look, type Loose } from "./chart-variants.ts"
+import { chartOptions } from "../model/chart"
+import type { ChartFlag } from "../model/state"
+import { each, type Look, type Loose } from "./chart-variants"
 
 const TINT = "rgba(128, 128, 128, 0.1)"
 const BANDS = ["rgba(128, 128, 128, 0.14)", "rgba(128, 128, 128, 0.03)"]

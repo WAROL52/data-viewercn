@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { field } from "./fields.ts"
-import { type Suggestion, suggest } from "./suggest.ts"
+import { field } from "./fields"
+import { type Suggestion, suggest } from "./suggest"
 
 const fields = {
   title: field.text({ label: "Title" }),

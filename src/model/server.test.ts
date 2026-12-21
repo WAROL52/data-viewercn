@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { buildBoard } from "./board.ts"
-import { serverResult, slicesOf } from "./engine.ts"
-import { field, valueKey } from "./fields.ts"
-import { defaultState } from "./state.ts"
-import { buildTable } from "./table.ts"
+import { buildBoard } from "./board"
+import { serverResult, slicesOf } from "./engine"
+import { field, valueKey } from "./fields"
+import { defaultState } from "./state"
+import { buildTable } from "./table"
 
 const fields = {
   title: field.text(),

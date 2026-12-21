@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import { buildChartModel, CHART_COLORS, isStacked, NEUTRAL, OTHER_KEY } from "./chart.ts"
-import { field } from "./fields.ts"
-import type { ChartConfig } from "./state.ts"
+import { buildChartModel, CHART_COLORS, isStacked, NEUTRAL, OTHER_KEY } from "./chart"
+import { field } from "./fields"
+import type { ChartConfig } from "./state"
 
 const fields = {
   status: field.select([{ value: "todo", label: "To do", color: "red" }, { value: "done" }]),

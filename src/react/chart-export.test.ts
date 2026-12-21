@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest"
-import { exportChart, svgFile } from "./chart-export.ts"
+import { exportChart, svgFile } from "./chart-export"
 
 afterEach(() => {
   vi.restoreAllMocks()

@@ -11,15 +11,15 @@ import {
   chartOptions,
   OTHER_KEY,
   TOTAL_KEY,
-} from "../model/chart.ts"
-import { type Fields, fieldLabel, formatBucket, type Item, optionLabel } from "../model/fields.ts"
-import { formatNumber, type Translator } from "../model/i18n.ts"
-import { type ChartConfig, resolveChart } from "../model/state.ts"
-import { ChartGraphic } from "./chart-echarts.tsx"
-import { exportChart } from "./chart-export.ts"
-import { ChartMenu } from "./chart-menu.tsx"
-import { nameOf } from "./chart-option.ts"
-import { useViewer } from "./viewer.tsx"
+} from "../model/chart"
+import { type Fields, fieldLabel, formatBucket, type Item, optionLabel } from "../model/fields"
+import { formatNumber, type Translator } from "../model/i18n"
+import { type ChartConfig, resolveChart } from "../model/state"
+import { ChartGraphic } from "./chart-echarts"
+import { exportChart } from "./chart-export"
+import { ChartMenu } from "./chart-menu"
+import { nameOf } from "./chart-option"
+import { useViewer } from "./viewer"
 
 const statText = (id: string, v: number, locale: string): string =>
   id === "topShare" ? `${formatNumber(v, locale)}%` : formatNumber(v, locale)

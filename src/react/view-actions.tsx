@@ -14,12 +14,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { type DashboardDef, defaultDashboard, parseDashboard } from "../model/dashboard.ts"
-import { toCsv, toJson } from "../model/export.ts"
-import { buildTable } from "../model/table.ts"
-import { useConfirm } from "./confirm.tsx"
-import { downloadText } from "./download.ts"
-import { useViewer } from "./viewer.tsx"
+import { type DashboardDef, defaultDashboard, parseDashboard } from "../model/dashboard"
+import { toCsv, toJson } from "../model/export"
+import { buildTable } from "../model/table"
+import { useConfirm } from "./confirm"
+import { downloadText } from "./download"
+import { useViewer } from "./viewer"
 
 /** How long "Link copied" stays. */
 const SAID = 2000

@@ -8,7 +8,7 @@ import {
   type Fields,
   fieldsFromSchema,
   type JsonSchemaProperty,
-} from "../model/fields.ts"
+} from "../model/fields"
 
 /** Where a field is read: a column (`"estimate"`), or a column of a relation (`"assignee.name"`). */
 export type ColumnMap = Record<string, string>

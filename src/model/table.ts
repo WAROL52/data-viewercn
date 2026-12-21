@@ -1,16 +1,9 @@
 /** Table model (Q14): columns, rows with group headers, the sort cycle and cell text and input. */
-import { type Group, groupItems, type ViewResult } from "./engine.ts"
-import {
-  type FieldDef,
-  type Fields,
-  fieldLabel,
-  type Item,
-  optionLabel,
-  valueKey,
-} from "./fields.ts"
-import type { MessageKey } from "./i18n.ts"
-import { formatDate, formatNumber } from "./i18n.ts"
-import type { SortRule, ViewState } from "./state.ts"
+import { type Group, groupItems, type ViewResult } from "./engine"
+import { type FieldDef, type Fields, fieldLabel, type Item, optionLabel, valueKey } from "./fields"
+import type { MessageKey } from "./i18n"
+import { formatDate, formatNumber } from "./i18n"
+import type { SortRule, ViewState } from "./state"
 
 export interface TableColumn {
   key: string

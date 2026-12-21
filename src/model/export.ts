@@ -1,5 +1,5 @@
 /** Items as a file: CSV for a spreadsheet, JSON for a program. */
-import { type Fields, type Item, valueKey } from "./fields.ts"
+import { type Fields, type Item, valueKey } from "./fields"
 
 /** Text a spreadsheet would run as a formula, when it opens the file. */
 const FORMULA = /^[=+\-@\t\r]/

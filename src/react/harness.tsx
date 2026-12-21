@@ -1,9 +1,9 @@
 /** Test helper: a DataViewer on a memory URL with a layout inside. */
 import { type ReactNode, useMemo } from "react"
-import type { Fields, Item } from "../model/fields.ts"
-import { createMemoryUrlAdapter, type UrlAdapter } from "../model/url-adapter.ts"
-import { useAdapterLocation, useViewState } from "./use-view-state.ts"
-import { DataViewer, type DataViewerProps } from "./viewer.tsx"
+import type { Fields, Item } from "../model/fields"
+import { createMemoryUrlAdapter, type UrlAdapter } from "../model/url-adapter"
+import { useAdapterLocation, useViewState } from "./use-view-state"
+import { DataViewer, type DataViewerProps } from "./viewer"
 
 export function Harness({
   fields,

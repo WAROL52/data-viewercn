@@ -1,10 +1,10 @@
 /** The variants: other ways of showing the same data, after ECharts' examples. */
 
 import type { EChartsCoreOption } from "echarts/core"
-import { type ChartModel, variantOf } from "../model/chart.ts"
-import { dateFormat } from "../model/intl.ts"
-import type { ChartVariant } from "../model/state.ts"
-import { monthsOf, PANEL, panelColumns, panelRows, waffleCells } from "./chart-layout.ts"
+import { type ChartModel, variantOf } from "../model/chart"
+import { dateFormat } from "../model/intl"
+import type { ChartVariant } from "../model/state"
+import { monthsOf, PANEL, panelColumns, panelRows, waffleCells } from "./chart-layout"
 
 // An option is plain data whose shape depends on its type: it is read and rewritten here.
 // biome-ignore lint/suspicious/noExplicitAny: see above

@@ -30,12 +30,12 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu"
-import { sliceValues } from "../model/engine.ts"
-import { titleField } from "../model/fields.ts"
-import { filterValues, setFilterValues } from "../model/query.ts"
-import { type ColumnMove, moveColumn } from "../model/table.ts"
-import type { MenuController } from "./use-menus.ts"
-import { useViewer } from "./viewer.tsx"
+import { sliceValues } from "../model/engine"
+import { titleField } from "../model/fields"
+import { filterValues, setFilterValues } from "../model/query"
+import { type ColumnMove, moveColumn } from "../model/table"
+import type { MenuController } from "./use-menus"
+import { useViewer } from "./viewer"
 
 const MOVES: [ColumnMove, LucideIcon][] = [
   ["left", ArrowLeftIcon],

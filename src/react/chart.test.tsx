@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { type ECharts, getInstanceByDom } from "echarts/core"
 import { beforeAll, expect, test, vi } from "vitest"
-import { field } from "../model/fields.ts"
-import { createTranslator } from "../model/i18n.ts"
+import { field } from "../model/fields"
+import { createTranslator } from "../model/i18n"
 import {
   CHART_FLAGS,
   CHART_STATS,
@@ -11,11 +11,11 @@ import {
   type ChartConfig,
   type ChartType,
   resolveChart,
-} from "../model/state.ts"
-import { createMemoryUrlAdapter } from "../model/url-adapter.ts"
-import { chartReady } from "../test/chart-ready.tsx"
-import { ChartBlock, ChartOptionsContext, ChartView } from "./chart.tsx"
-import { Harness } from "./harness.tsx"
+} from "../model/state"
+import { createMemoryUrlAdapter } from "../model/url-adapter"
+import { chartReady } from "../test/chart-ready"
+import { ChartBlock, ChartOptionsContext, ChartView } from "./chart"
+import { Harness } from "./harness"
 
 const fields = {
   status: field.select([{ value: "todo", label: "To do" }, { value: "done" }]),

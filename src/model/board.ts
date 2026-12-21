@@ -1,7 +1,7 @@
 /** Board model (Q16): columns by one field, optional swimlanes by the shared `group` key. */
-import { orderedKeys } from "./engine.ts"
-import { type Fields, type Item, optionLabel, titleField, valueKey } from "./fields.ts"
-import type { ViewState } from "./state.ts"
+import { orderedKeys } from "./engine"
+import { type Fields, type Item, optionLabel, titleField, valueKey } from "./fields"
+import type { ViewState } from "./state"
 
 export interface BoardColumn {
   key: string

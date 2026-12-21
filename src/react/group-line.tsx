@@ -4,9 +4,9 @@
 
 import { ChevronRightIcon } from "lucide-react"
 import type { ReactNode } from "react"
-import { type FieldDef, fieldLabel } from "../model/fields.ts"
-import { formatAggregate, type GroupShare } from "../model/table.ts"
-import { useViewer } from "./viewer.tsx"
+import { type FieldDef, fieldLabel } from "../model/fields"
+import { formatAggregate, type GroupShare } from "../model/table"
+import { useViewer } from "./viewer"
 
 /** How the items of a group spread over another field: a bar, and the same counts in words. */
 function Spread({ field, shares }: { field: string; shares: GroupShare[] }): ReactNode {

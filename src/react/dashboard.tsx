@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Toggle } from "@/components/ui/toggle"
-import { dashboard } from "../core/dashboard/dashboard.ts"
+import { dashboard } from "../core/dashboard/dashboard"
 import {
   addBlock,
   addSection,
@@ -51,10 +51,10 @@ import {
   slotLists,
   slotOf,
   updateBlock,
-} from "../model/dashboard.ts"
-import { useConfirm } from "./confirm.tsx"
-import { BlockView } from "./dashboard-block.tsx"
-import { useViewer } from "./viewer.tsx"
+} from "../model/dashboard"
+import { useConfirm } from "./confirm"
+import { BlockView } from "./dashboard-block"
+import { useViewer } from "./viewer"
 
 const parts = createParts(dashboard, {
   root: "div",

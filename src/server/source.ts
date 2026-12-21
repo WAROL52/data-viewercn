@@ -3,26 +3,20 @@
  * items and the numbers of the whole set. Prisma is not imported: the model is given.
  */
 import { z } from "zod"
-import { buildChartModel } from "../model/chart.ts"
+import { buildChartModel } from "../model/chart"
 import {
   aggregate,
   orderedKeys,
   type ServerGroup,
   sortItems,
   type ViewResponse,
-} from "../model/engine.ts"
-import {
-  type FieldDef,
-  type Item,
-  type SelectOption,
-  titleField,
-  valueKey,
-} from "../model/fields.ts"
-import { matchQuery, parseQuery, type Query } from "../model/query.ts"
-import { summarizeRoadmap } from "../model/roadmap.ts"
-import { AGG_OPS, type Aggregate, type SortRule } from "../model/state.ts"
-import { chartFields, chartSchema, localeSchema } from "./chart.ts"
-import { type Column, type ColumnMap, type Described, describe } from "./columns.ts"
+} from "../model/engine"
+import { type FieldDef, type Item, type SelectOption, titleField, valueKey } from "../model/fields"
+import { matchQuery, parseQuery, type Query } from "../model/query"
+import { summarizeRoadmap } from "../model/roadmap"
+import { AGG_OPS, type Aggregate, type SortRule } from "../model/state"
+import { chartFields, chartSchema, localeSchema } from "./chart"
+import { type Column, type ColumnMap, type Described, describe } from "./columns"
 import {
   ALL,
   and,
@@ -38,7 +32,7 @@ import {
   queryWhere,
   valueWhere,
   type Where,
-} from "./where.ts"
+} from "./where"
 
 /** A Prisma model, as `prisma.issue`: what the source reads with. */
 export interface PrismaModel {

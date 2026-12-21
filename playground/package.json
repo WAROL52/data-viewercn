@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "db": "prisma generate && prisma db push && node prisma/seed.ts",
+    "db": "prisma generate && prisma db push && tsx prisma/seed.ts",
     "dev": "pnpm run db && next dev -p 47231",
     "build": "pnpm run db && next build",
     "start": "next start -p 47231"
@@ -21,6 +21,7 @@
     "@tanstack/react-query-devtools": "5.108.9",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "tsx": "^4.23.16"
   }
 }

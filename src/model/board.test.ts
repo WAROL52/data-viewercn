@@ -7,9 +7,9 @@ import {
   buildBoard,
   defaultColumnKey,
   parseBoardListKey,
-} from "./board.ts"
-import { field } from "./fields.ts"
-import { defaultState } from "./state.ts"
+} from "./board"
+import { field } from "./fields"
+import { defaultState } from "./state"
 
 const fields = {
   title: field.text(),

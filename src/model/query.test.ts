@@ -1,13 +1,7 @@
 import assert from "node:assert/strict"
 import { expect, test } from "vitest"
-import { field } from "./fields.ts"
-import {
-  matchQuery,
-  parseQuery,
-  resolveRelativeDate,
-  stringifyQuery,
-  tokenizeQuery,
-} from "./query.ts"
+import { field } from "./fields"
+import { matchQuery, parseQuery, resolveRelativeDate, stringifyQuery, tokenizeQuery } from "./query"
 
 const fields = {
   title: field.text(),

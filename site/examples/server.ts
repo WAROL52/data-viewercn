@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { createPrismaSource, type PrismaModel, RequestError } from "../../src/server/source.ts"
+import { createPrismaSource, type PrismaModel, RequestError } from "../../src/server/source"
 
 declare const db: { issue: PrismaModel } // your Prisma client
 declare const userOf: (request: Request) => Promise<string>

@@ -1,7 +1,7 @@
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { expect, test } from "vitest"
-import { type ViewStripOptions, viewStrip } from "./view-tabs.ts"
+import { type ViewStripOptions, viewStrip } from "./view-tabs"
 
 const markup = `<root>
   <item value="v1"><button type="button">Board</button></item>

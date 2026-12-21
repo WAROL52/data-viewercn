@@ -16,7 +16,7 @@
 - Les messages d'erreur du paquet sont en anglais.
 - Développement test-first (skill `tdd`) : un test qui échoue, puis le code minimal.
 - Couches : `src/model` (pur), `src/core/<composant>` (primitives UI SDK), `src/react` (adaptateur `.tsx`), `src/server` (adaptateur Prisma, ADR 0011) ; Biome impose le sens des imports (ADR 0005). Ordre de livraison (Q14) : cœur → Table → Board → Chart → Roadmap → Dashboard.
-- Tout fichier listé dans `registry.json` est copié dans le projet de l'utilisateur : pas d'import qui sort de `src/` hormis `@/components/ui/*` depuis `src/react` (ADR 0009), imports relatifs avec extension `.ts` ou `.tsx`. Après tout changement de fichier, relancer `pnpm run registry`.
+- Tout fichier listé dans `registry.json` est copié dans le projet de l'utilisateur : pas d'import qui sort de `src/` hormis `@/components/ui/*` depuis `src/react` (ADR 0009), imports relatifs **sans** extension `.ts` ou `.tsx` (un projet Next n'active pas `allowImportingTsExtensions` ; ADR 0005). Après tout changement de fichier, relancer `pnpm run registry`.
 - Le schéma des paramètres d'URL est versionné (`URL_SCHEMA_VERSION`) : ne jamais changer le sens d'une clé existante sans incrémenter la version.
 
 ## Tests

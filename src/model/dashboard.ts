@@ -1,7 +1,7 @@
 /** Dashboard definition (Q23): a page of sections, each cut into places by a layout that hold blocks. */
-import type { Fields } from "./fields.ts"
-import { defaultState, parseState, type ViewState } from "./state.ts"
-import { viewParams } from "./store.ts"
+import type { Fields } from "./fields"
+import { defaultState, parseState, type ViewState } from "./state"
+import { viewParams } from "./store"
 
 export const SECTION_LAYOUTS = [
   "full",

@@ -16,10 +16,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { fieldLabel } from "../model/fields.ts"
-import { dateFieldKeys } from "../model/roadmap.ts"
-import { type SortRule, ZOOMS } from "../model/state.ts"
-import { useViewer } from "./viewer.tsx"
+import { fieldLabel } from "../model/fields"
+import { dateFieldKeys } from "../model/roadmap"
+import { type SortRule, ZOOMS } from "../model/state"
+import { useViewer } from "./viewer"
 
 export function MarkerItems(): ReactNode {
   const { fields, state, api, t } = useViewer()

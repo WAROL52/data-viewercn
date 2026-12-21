@@ -12,7 +12,7 @@ import {
   CHART_VARIANTS,
   type ChartConfig,
   ZOOMS,
-} from "../model/state.ts"
+} from "../model/state"
 
 const name = z.string().max(200)
 

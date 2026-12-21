@@ -39,14 +39,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { cardFieldKeys } from "../model/board.ts"
-import { fieldLabel, titleField } from "../model/fields.ts"
-import { LAYOUTS, TABLE_LINES } from "../model/state.ts"
-import { SearchBox } from "./filter-box.tsx"
-import { LAYOUT_ICONS } from "./layout-icons.ts"
-import { type Choice, Choose, Row } from "./menu-row.tsx"
-import { DateItems, MarkerItems, useDateKeys, ZoomItems } from "./roadmap-menus.tsx"
-import { type OpenView, useViewer } from "./viewer.tsx"
+import { cardFieldKeys } from "../model/board"
+import { fieldLabel, titleField } from "../model/fields"
+import { LAYOUTS, TABLE_LINES } from "../model/state"
+import { SearchBox } from "./filter-box"
+import { LAYOUT_ICONS } from "./layout-icons"
+import { type Choice, Choose, Row } from "./menu-row"
+import { DateItems, MarkerItems, useDateKeys, ZoomItems } from "./roadmap-menus"
+import { type OpenView, useViewer } from "./viewer"
 
 /** The columns of the table: any of them, but the first text field, which names the items. */
 function FieldsRow(): ReactNode {

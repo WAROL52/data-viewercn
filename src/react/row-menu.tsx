@@ -12,8 +12,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import type { Item } from "../model/fields.ts"
-import { useItemActions, useViewer } from "./viewer.tsx"
+import type { Item } from "../model/fields"
+import { useItemActions, useViewer } from "./viewer"
 
 export function RowMenu({
   item,

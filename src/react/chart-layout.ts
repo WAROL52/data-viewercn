@@ -1,5 +1,5 @@
 /** Where small multiples go, and what a waffle's squares stand for. */
-import type { ChartModel } from "../model/chart.ts"
+import type { ChartModel } from "../model/chart"
 
 /** The room a small chart takes down the page. */
 export const PANEL = 200

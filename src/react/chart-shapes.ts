@@ -1,9 +1,9 @@
 /** The options of the charts that have their own shape: rings, flows, calendar, radar, gauge. */
 
 import type { EChartsCoreOption } from "echarts/core"
-import { type ChartModel, TOTAL_KEY } from "../model/chart.ts"
-import { dateFormat } from "../model/intl.ts"
-import type { ChartFlag } from "../model/state.ts"
+import { type ChartModel, TOTAL_KEY } from "../model/chart"
+import { dateFormat } from "../model/intl"
+import type { ChartFlag } from "../model/state"
 
 /** What a drawing is made with. */
 export interface Shape {

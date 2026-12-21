@@ -1,9 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test } from "vitest"
-import { createMemoryUrlAdapter, type Fields } from "../model/index.ts"
-import { Harness } from "./harness.tsx"
-import { RoadmapView } from "./roadmap.tsx"
+import { createMemoryUrlAdapter, type Fields } from "../model/index"
+import { Harness } from "./harness"
+import { RoadmapView } from "./roadmap"
 
 const fields: Fields = {
   title: { type: "text", label: "Title" },

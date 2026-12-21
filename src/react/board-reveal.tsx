@@ -5,8 +5,8 @@
  * out of reach costs nothing, and the cards already there stay, to drag and to move among.
  */
 import { type ReactNode, useCallback, useRef, useState } from "react"
-import type { Item } from "../model/fields.ts"
-import { useWhenSeen } from "./use-when-seen.ts"
+import type { Item } from "../model/fields"
+import { useWhenSeen } from "./use-when-seen"
 
 /** The cards a column renders at first, and how many more each time. */
 const FIRST = 12

@@ -1,5 +1,5 @@
 /** The chart model (Q5, Q22): what to draw, independent of any rendering library. */
-import { aggregate, orderedKeys } from "./engine.ts"
+import { aggregate, orderedKeys } from "./engine"
 import {
   type DateUnit,
   dateBucket,
@@ -9,8 +9,8 @@ import {
   type Item,
   optionLabel,
   valueKey,
-} from "./fields.ts"
-import type { ChartConfig, ChartFlag, ChartStat, ChartVariant } from "./state.ts"
+} from "./fields"
+import type { ChartConfig, ChartFlag, ChartStat, ChartVariant } from "./state"
 
 // A palette validated for colour blindness in both themes, in the order that keeps neighbours apart.
 export const CHART_COLORS = [

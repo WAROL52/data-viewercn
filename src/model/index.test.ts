@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
-import * as core from "./index.ts"
+import * as core from "./index"
 
 test("the core entry point exposes the public API", () => {
   for (const name of [
