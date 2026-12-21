@@ -171,6 +171,7 @@ export function DashboardMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
+            data-agent-confirm={t("actions.replaceWarning")}
             onSelect={() =>
               ask({
                 title: t("actions.resetQuestion"),

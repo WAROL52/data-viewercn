@@ -256,7 +256,11 @@ export function DashboardView({ value, onValueChange }: DashboardViewProps): Rea
                             <CopyIcon aria-hidden="true" />
                             {t("common.duplicate")}
                           </DropdownMenuItem>
-                          <DropdownMenuItem value="delete" variant="destructive">
+                          <DropdownMenuItem
+                            value="delete"
+                            variant="destructive"
+                            data-agent-confirm={t("dashboard.removeDescription")}
+                          >
                             <Trash2Icon aria-hidden="true" />
                             {t("common.delete")}
                           </DropdownMenuItem>

@@ -170,6 +170,19 @@ test("an empty section goes at once, one with blocks asks first", async () => {
   expect(page()).toEqual(["wide-start: s3 s4"])
 })
 
+test("what removes warns whoever reads the menu", async () => {
+  const { user, pick } = await editing()
+  // A block of text, to have one whose name is known.
+  await pick("Layout of section 1", "Three thirds")
+  await pick("Add to Section 1, place 3", "Text")
+  for (const trigger of ["Actions for Section 1", "Actions for Note"]) {
+    await user.click(screen.getByRole("button", { name: trigger }))
+    const item = await screen.findByRole("menuitem", { name: "Delete" })
+    expect(item.getAttribute("data-agent-confirm")).toBe("It is removed from this dashboard.")
+    await user.keyboard("{Escape}")
+  }
+})
+
 test("a block is added to an empty place, copied and removed", async () => {
   const { user, pick } = await editing()
   await pick("Layout of section 1", "Three thirds")

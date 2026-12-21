@@ -205,6 +205,7 @@ function Entries({ change }: { change: (next: Calendar) => void }): ReactNode {
                 variant="ghost"
                 size="icon-xs"
                 aria-label={t("calendar.remove", { name })}
+                data-agent-confirm={`${t("calendar.remove", { name })}: ${when}`}
                 onClick={() =>
                   ask({
                     title: t("calendar.remove", { name }),

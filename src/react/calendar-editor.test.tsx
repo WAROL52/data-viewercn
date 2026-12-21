@@ -70,7 +70,9 @@ test("days are added and removed from the roadmap's calendar", async () => {
     await user.click(add)
   }
   expect(seen.at(-1)).toHaveLength(3)
-  await user.click(inside.getByRole("button", { name: "Remove Holiday, Spring break" }))
+  const remove = inside.getByRole("button", { name: "Remove Holiday, Spring break" })
+  expect(remove.getAttribute("data-agent-confirm")).toMatch(/^Remove Holiday, Spring break: /)
+  await user.click(remove)
   await user.click(await screen.findByRole("button", { name: "Delete" }))
   await waitFor(() => expect(seen.at(-1)).toHaveLength(2))
   await user.click(inside.getByRole("button", { name: "Close" }))

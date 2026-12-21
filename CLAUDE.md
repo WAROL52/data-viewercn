@@ -32,7 +32,7 @@
 - Les contrôles de `src/react` sont des composants shadcn en base UI SDK : suivre le skill `shadcn` (`.claude/skills/shadcn/`) ; `components/ui/` est généré par `pnpm dlx shadcn@latest add` et ne se modifie pas à la main.
 
 - Avant d'écrire une primitive ou un composant, suivre le skill `ui-sdk` et lire `node_modules/@ui-sdk/core/docs/` (chercher `core.md` par titre).
-- Tests de primitive : `@ui-sdk/core/testing` avec `src/core/ui-env.test.ts` en premier import. Chaque interface a un test `createAgent`.
+- Tests de primitive : `@ui-sdk/core/testing`. Chaque interface a un test `createAgent`.
 - Le port du playground est 47231 (`PLAYGROUND_PORT` pour le changer) : éviter 3000 et 3001.
 
 ## Documentation

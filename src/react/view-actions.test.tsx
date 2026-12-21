@@ -156,6 +156,12 @@ const file = (text: string) => new File([text], "dashboard.json", { type: "appli
 
 test("a dashboard is reset to the one given, once confirmed", async () => {
   const { user, pick } = await dashboardMenu()
+  await user.click(screen.getByRole("button", { name: "Dashboard options" }))
+  const reset = await screen.findByRole("menuitem", { name: "Reset dashboard" })
+  expect(reset.getAttribute("data-agent-confirm")).toBe(
+    "The current dashboard will be lost. Export it first to keep it.",
+  )
+  await user.keyboard("{Escape}")
   await pick("Reset dashboard")
   await user.click(await screen.findByRole("button", { name: "Cancel" }))
   expect(latest).toEqual(one)
