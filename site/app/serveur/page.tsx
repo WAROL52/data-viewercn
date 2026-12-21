@@ -1,0 +1,56 @@
+import { Code } from "../code.tsx"
+import { Example } from "../example.tsx"
+
+export const metadata = { title: "Serveur · data-viewercn" }
+
+export default function Page() {
+  return (
+    <main className="prose">
+      <h1>Filtrer et paginer sur le serveur</h1>
+      <p>
+        L'adaptateur Prisma répond aux requêtes d'une vue : filtre, tri, pages et chiffres sur
+        l'ensemble des résultats. Il ne fait que lire. Testé avec Prisma 7 et SQLite. Ce site est
+        statique : cette partie n'a pas de démo en ligne.
+      </p>
+      <Code>
+        {
+          "pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-prisma\npnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-query"
+        }
+      </Code>
+
+      <h2>La route</h2>
+      <Example file="server.ts" />
+
+      <h2>La vue</h2>
+      <Example file="server-viewer.tsx" />
+
+      <h2>Ce que le serveur garantit</h2>
+      <ul>
+        <li>
+          Le schéma choisit les champs, il ne les réécrit pas : un <code>transform</code> est
+          refusé. Pour masquer une valeur, exposez une autre colonne.
+        </li>
+        <li>
+          <code>scope</code> est obligatoire et s'ajoute à toutes les lectures.
+        </li>
+        <li>Un filtre porte au plus 100 conditions, un regroupement au plus 200 valeurs.</li>
+      </ul>
+
+      <h2>Limites</h2>
+      <ul>
+        <li>
+          Sur SQLite, un filtre avec <code>%</code>, <code>_</code>, un accent ou plus de 10
+          conditions lit les lignes à chaque requête : à éviter sur de très grandes tables.
+        </li>
+        <li>PostgreSQL n'est pas testé.</li>
+      </ul>
+      <p>
+        Le détail est dans{" "}
+        <a href="https://github.com/WAROL52/data-viewercn/blob/develop/docs/prisma-adapter-design.md">
+          la conception de l'adaptateur
+        </a>
+        .
+      </p>
+    </main>
+  )
+}

@@ -18,7 +18,9 @@
     "playground:dev": "pnpm --filter data-viewercn-playground dev",
     "playground:test": "node scripts/playground-test.mjs",
     "test:browser": "node scripts/browser-test.mjs",
-    "playground:build": "pnpm --filter data-viewercn-playground build"
+    "playground:build": "pnpm --filter data-viewercn-playground build",
+    "site": "pnpm --filter data-viewercn-site dev",
+    "site:build": "pnpm --filter data-viewercn-site build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

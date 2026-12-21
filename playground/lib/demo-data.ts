@@ -1,5 +1,6 @@
 // A large, made-up backlog to judge the interface by: long titles, many groups, missing values.
 // Drawn from a fixed seed, so every load shows the same items.
+import type { Calendar } from "../../src/model/calendar.ts"
 import { defineFields, field, type Item } from "../../src/model/fields.ts"
 
 const choice = (values: [string, string?][]) =>
@@ -98,3 +99,14 @@ export const items: Item[] = Array.from({ length: 240 }, (_, i) => {
     end: planned ? day(from + 3 + next(40)) : null,
   }
 })
+
+/** An example calendar: an application declares its own. */
+export const calendar: Calendar = [
+  { weekday: 0, kind: "disabled", label: "Weekend" },
+  { weekday: 6, kind: "disabled", label: "Weekend" },
+  { date: "01-01", kind: "holiday", label: "New Year" },
+  { date: "05-01", kind: "holiday", label: "Labour Day" },
+  { date: "2026-03-12", kind: "disabled", label: "Office closed" },
+  { date: "2026-03-18", until: "2026-03-19", kind: "special", label: "Team seminar" },
+  { date: "2026-03-25", kind: "special", label: "Release" },
+]
