@@ -10,7 +10,7 @@ import { useCallback, useMemo, useRef } from "react"
 import { defaultColumnKey } from "../model/board.ts"
 import { serverResult, toRequest, type ViewRequest, type ViewResult } from "../model/engine.ts"
 import type { Fields, Item } from "../model/fields.ts"
-import type { ViewState } from "../model/state.ts"
+import { resolveChart, type ViewState } from "../model/state.ts"
 import { type LoadPage, pagesOptions, useColumnPages } from "./use-column-pages.ts"
 import type { Pages } from "./viewer.tsx"
 
@@ -21,20 +21,34 @@ export interface ServerViewOptions {
   load: LoadPage
   /** How many items a page holds. */
   limit?: number
+  /** The language the server writes the names of a chart in: the `locale` of the viewer. */
+  locale?: string
   /** What tells this data from other data in the query cache: a project, a team. */
   queryKey?: readonly unknown[]
 }
 
-export function useServerView({ fields, state, load, limit, queryKey = [] }: ServerViewOptions) {
+export function useServerView({
+  fields,
+  state,
+  load,
+  limit,
+  locale,
+  queryKey = [],
+}: ServerViewOptions) {
   const client = useQueryClient()
   // What doesn't change the data, like the item that is open, is not in the request.
   const request: ViewRequest = { ...toRequest(state), ...(limit ? { limit } : {}) }
   const columnsBy =
     state.layout === "board" ? (state.columns ?? defaultColumnKey(fields)) : undefined
+  // A chart is built by the server over every item: none is sent.
+  const chart = state.layout === "chart" ? resolveChart(state.chart, fields) : undefined
+  const overview: ViewRequest = columnsBy
+    ? { ...request, columnsBy, limit: 0 }
+    : chart
+      ? { ...request, chart, ...(locale ? { locale } : {}), limit: 0 }
+      : request
   const key = ["data-viewercn", ...queryKey]
-  const view = useInfiniteQuery(
-    pagesOptions(key, columnsBy ? { ...request, columnsBy, limit: 0 } : request, load),
-  )
+  const view = useInfiniteQuery(pagesOptions(key, overview, load))
   const { data, hasNextPage, isFetching, error, fetchNextPage } = view
   // The cards of every column shown that holds any, each with its own pages.
   const counted = columnsBy ? data?.pages[0]?.columns : undefined
@@ -88,6 +102,7 @@ export function useServerView({ fields, state, load, limit, queryKey = [] }: Ser
     loading,
     loadMore,
     retry,
+    ...(chart ? { whole: true } : {}),
     ...(columnsBy
       ? {
           columns: Object.fromEntries(

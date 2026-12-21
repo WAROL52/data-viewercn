@@ -20,10 +20,11 @@ export function PageStatus(): ReactNode {
         </Button>
       </div>
     )
+  if (pages.whole && !pages.loading) return null
   return (
     <div data-slot="dv-pages" className="flex items-center gap-3 text-sm text-muted-foreground">
       <span role="status">
-        {pages.loading && result.items.length === 0
+        {pages.loading && (pages.whole || result.items.length === 0)
           ? t("common.loading")
           : t("common.loaded", { n: result.items.length, total: result.total })}
       </span>

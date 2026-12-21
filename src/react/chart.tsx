@@ -36,6 +36,8 @@ export const ChartOptionsContext = createContext<ChartCustomize>((option) => opt
 /** The graphic with its statistics, legend and data table, for one set of items. */
 export function ChartBlock(props: {
   items: Item[]
+  /** The chart a server built over items it has not sent; `items` are then left aside. */
+  built?: ChartModel | undefined
   fields: Fields
   config: ChartConfig
   t: Translator
@@ -44,9 +46,12 @@ export function ChartBlock(props: {
   /** `YYYY-MM-DD`: where a burn-up ends. */
   today?: string
 }): ReactNode {
-  const { config, t, locale, items, fields, today } = props
+  const { t, locale, items, fields, today, built: sent } = props
+  // What a server built is drawn as it was asked for, until the next one is there.
+  const config = sent?.config ?? props.config
   const model = useMemo(() => {
-    const built = buildChartModel(items, fields, config, { locale, ...(today ? { today } : {}) })
+    const built =
+      sent ?? buildChartModel(items, fields, config, { locale, ...(today ? { today } : {}) })
     // Without a grouping, the one series is named after what it measures.
     // A burn-up has two series of its own.
     if (built.config.type === "burnup")
@@ -65,7 +70,7 @@ export function ChartBlock(props: {
       categories: built.categories.map((c) => (c.key === TOTAL_KEY ? { ...c, label: measure } : c)),
       series: built.series.map((s) => ({ ...s, label: measure })),
     }
-  }, [items, fields, config, t, locale, today])
+  }, [sent, items, fields, config, t, locale, today])
   const flags = config.flags
   const customize = useContext(ChartOptionsContext)
   if (model.categories.length === 0) return <p className="dv-empty">{t("chart.empty")}</p>
@@ -167,7 +172,7 @@ type Before =
   | undefined
 
 export function ChartView(): ReactNode {
-  const { fields, state, result, t, locale, today, api } = useViewer()
+  const { fields, state, result, t, locale, today, api, pages } = useViewer()
   const config = useMemo(() => resolveChart(state.chart, fields), [state.chart, fields])
   // The slicing as it was before the chart filtered, to give it back.
   const before = useRef<Before>(undefined)
@@ -265,15 +270,21 @@ export function ChartView(): ReactNode {
           }}
         />
       </div>
-      <ChartBlock
-        items={result.items}
-        fields={fields}
-        config={config}
-        t={t}
-        locale={locale}
-        today={today}
-        onSelect={select}
-      />
+      {/* A server's chart on its way: the items there would draw a part of it only. */}
+      {pages?.loading && !result.chart ? (
+        <p className="dv-empty">{t("common.loading")}</p>
+      ) : (
+        <ChartBlock
+          items={result.items}
+          built={result.chart}
+          fields={fields}
+          config={config}
+          t={t}
+          locale={locale}
+          today={today}
+          onSelect={select}
+        />
+      )}
     </div>
   )
 }

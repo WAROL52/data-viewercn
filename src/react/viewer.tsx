@@ -60,6 +60,8 @@ export interface Pages {
   /** Why the last request failed. */
   error?: Error | undefined
   retry: () => void
+  /** The view is made of numbers alone: there are no items to load. */
+  whole?: boolean
   /** For a board, whose columns are read on their own: the pages of each, by value. */
   columns?: Record<string, ColumnPages> | undefined
 }

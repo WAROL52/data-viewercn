@@ -6,9 +6,16 @@ import assert from "node:assert/strict"
 import { afterAll, beforeAll, inject, test } from "vitest"
 import { z } from "zod"
 import { createClient } from "../../playground/prisma/client.ts"
+import { buildChartModel } from "../model/chart.ts"
 import { runView, toRequest } from "../model/engine.ts"
 import type { Item } from "../model/fields.ts"
-import { defaultState, type ViewState } from "../model/state.ts"
+import {
+  CHART_TYPES,
+  type ChartConfig,
+  defaultState,
+  resolveChart,
+  type ViewState,
+} from "../model/state.ts"
 import { createPrismaSource, RequestError } from "./source.ts"
 
 const db = createClient(inject("databaseUrl"))
@@ -543,6 +550,49 @@ test("the case is matched in memory among the rows LIKE can narrow to", async ()
   // Digits have no case: the database answers alone.
   await spied.query({ q: "title:2026", limit: 1 }, undefined)
   assert.deepEqual(reads, ['{"title":{"equals":"2026"}}'])
+})
+
+const CHARTS: Partial<ChartConfig>[] = [
+  ...CHART_TYPES.map((type) => ({ type })),
+  { type: "bar", x: "assignee", group: "status", y: { op: "sum", field: "estimate" } },
+  { type: "column", x: "due", bucket: "quarter", y: { op: "avg", field: "estimate" } },
+  { type: "line", x: "planned", stats: ["total", "median", "max"], sort: "desc" },
+  { type: "pie", x: "labels", maxSlices: 2 },
+  { type: "sunburst", x: "status", group: "priority", third: "assignee" },
+  { type: "burnup", x: "due", done: "planned", period: "2w" },
+  { type: "gauge", target: 40, y: { op: "max", field: "estimate" } },
+  { type: "bar", x: "secret", y: { op: "sum", field: "secret" } },
+]
+
+test.each(CHARTS)("the chart %j is the one the browser draws", async (asked) => {
+  const view = state({
+    layout: "chart",
+    q: "-title:audit*",
+    sort: [{ field: "title", dir: "desc" }],
+  })
+  const config = resolveChart(asked, source.fields)
+  const answer = await source.query({ ...toRequest(view), chart: config, limit: 0 }, {})
+  const browser = buildChartModel(
+    runView(items, source.fields, view, { today: TODAY }).items,
+    source.fields,
+    config,
+    { today: TODAY },
+  )
+  assert.deepEqual(answer.items, [])
+  // As it crosses the network.
+  assert.deepEqual(JSON.parse(JSON.stringify(answer.chart)), JSON.parse(JSON.stringify(browser)))
+})
+
+test("a chart is named in the reader's language, and refused when it is not one", async () => {
+  const chart = resolveChart({ x: "due" }, source.fields)
+  const french = await source.query({ chart, locale: "fr", limit: 0 }, {})
+  assert.match(french.chart?.categories[0]?.label ?? "", /déc/)
+  for (const request of [
+    { chart: { ...chart, type: "donut" } },
+    { chart: { ...chart, y: { op: "median" } } },
+    { chart, locale: "not a locale" },
+  ])
+    await assert.rejects(() => source.query(request, {}), RequestError, JSON.stringify(request))
 })
 
 test("a database that minds the case is told not to", async () => {

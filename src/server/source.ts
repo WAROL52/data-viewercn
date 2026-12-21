@@ -3,10 +3,18 @@
  * items and the numbers of the whole set. Prisma is not imported: the model is given.
  */
 import { z } from "zod"
-import { aggregate, orderedKeys, type ServerGroup, type ViewResponse } from "../model/engine.ts"
+import { buildChartModel } from "../model/chart.ts"
+import {
+  aggregate,
+  orderedKeys,
+  type ServerGroup,
+  sortItems,
+  type ViewResponse,
+} from "../model/engine.ts"
 import { type FieldDef, type Item, type SelectOption, valueKey } from "../model/fields.ts"
 import { type Cond, matchQuery, parseQuery } from "../model/query.ts"
 import { AGG_OPS, type Aggregate, type SortRule } from "../model/state.ts"
+import { chartFields, chartSchema, localeSchema } from "./chart.ts"
 import { type Column, type ColumnMap, type Described, describe } from "./columns.ts"
 import {
   ALL,
@@ -77,6 +85,8 @@ const requestSchema = z.object({
   only: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
   columnsBy: z.string().optional(),
   itemsOnly: z.boolean().optional(),
+  chart: chartSchema.optional(),
+  locale: localeSchema.optional(),
 })
 
 /** Where a page starts: in which segment, how far in it, and the item before it. */
@@ -132,7 +142,9 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
         read[column.name] = true
         continue
       }
-      const relation = (read[column.relation] ?? { select: {} }) as { select: Row }
+      const relation = (read[column.relation] ?? { select: {} }) as { select: Row; orderBy?: Row }
+      // A list has no order of its own: sorted, the same values are always written alike.
+      if (column.many) relation.orderBy = { [column.name]: "asc" }
       relation.select[column.name] = true
       read[column.relation] = relation
     }
@@ -368,6 +380,17 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const across = asked.columnsBy ? columns.get(asked.columnsBy) : undefined
     if (across && !across.many)
       answer.columns = await groupsOf(sliced, across, totals, { spreads: false })
+    if (asked.chart) {
+      // The items are ordered as the view has them: some drawings keep that order.
+      const named = [...chartFields(asked.chart), ...asked.sort.map((rule) => rule.field)]
+      const drawn = [...new Set(named)].flatMap((key) => columns.get(key) ?? [])
+      answer.chart = buildChartModel(
+        sortItems(await read(sliced, drawn), fields, asked.sort),
+        fields,
+        asked.chart,
+        { today: filter.today, ...(asked.locale ? { locale: asked.locale } : {}) },
+      )
+    }
     const sliceColumn = asked.sliceBy ? columns.get(asked.sliceBy) : undefined
     if (sliceColumn) {
       const slices = await tally(filtered, sliceColumn)

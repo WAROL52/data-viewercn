@@ -513,6 +513,11 @@
       "type": "registry:file",
       "files": [
         {
+          "path": "src/server/chart.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/chart.ts"
+        },
+        {
           "path": "src/server/columns.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/server/columns.ts"

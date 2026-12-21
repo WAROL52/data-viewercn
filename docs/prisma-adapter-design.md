@@ -105,6 +105,15 @@ Chaque colonne a sa propre pagination (choix de l'utilisateur, contre une liste 
 - Avec des lignes de regroupement, les cartes d'une colonne arrivent ligne par ligne : la suite remplit les lignes du bas.
 - Une limite de colonne se compare au compte du serveur.
 
+## Graphiques (troisième livraison)
+
+Le serveur construit le graphique : il lit, pour tous les résultats, les seules colonnes que le graphique dessine (et celles du tri), puis appelle le modèle du navigateur (`buildChartModel`). La réponse porte les séries, aucun élément. Le choix (celui de l'utilisateur) s'est fait contre une agrégation par la base, que Prisma ne sait faire ni par mois ni par relation et qui aurait demandé un second calcul à tenir identique, et contre l'envoi des colonnes au navigateur, dont la réponse grossit avec la base.
+
+- `ViewRequest` porte `chart` (validé comme toute entrée) et `locale`, la langue des noms ; la date du jour est celle de la source.
+- Les valeurs d'une liste sont lues triées : sans cela « data, ui » et « ui, data » feraient deux catégories.
+- Coût : une ligne lue par résultat. Il faudra agréger en base au-delà de quelques centaines de milliers de lignes.
+- Les blocs graphiques d'un dashboard ne sont pas encore servis par le serveur.
+
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
 - Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.

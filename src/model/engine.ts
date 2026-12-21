@@ -1,4 +1,6 @@
 /** Client-side processing (Q3): filter, slice, sort, group, aggregate; plus the server contract. */
+
+import type { ChartModel } from "./chart.ts"
 import {
   compareValues,
   dateBucket,
@@ -9,7 +11,7 @@ import {
   valueKey,
 } from "./fields.ts"
 import { type MatchContext, matchQuery, parseQuery, type Query } from "./query.ts"
-import type { AggOp, Aggregate, SortRule, ViewState } from "./state.ts"
+import type { AggOp, Aggregate, ChartConfig, SortRule, ViewState } from "./state.ts"
 
 /** What a data source can do (Q17, Q18). The UI never offers more than this. */
 export interface Capabilities {
@@ -161,6 +163,8 @@ export interface ViewResult {
   total: number
   /** The numbers of the board's columns, when a server counted them. */
   columns?: ServerGroup[]
+  /** The chart, when a server built it. */
+  chart?: ChartModel
   /** The counts of the slice panel, when a server made them over more than it sent. */
   slices?: { value: string; count: number }[]
 }
@@ -202,6 +206,9 @@ export interface ViewRequest {
   columnsBy?: string
   /** No numbers, when another request has them. */
   itemsOnly?: boolean
+  /** The chart to build over every matching item, its names written for `locale`. */
+  chart?: ChartConfig
+  locale?: string
 }
 /** A group counted over every item of it, whether or not its items have been sent. */
 export interface ServerGroup {
@@ -220,6 +227,7 @@ export interface ViewResponse {
   groups?: ServerGroup[]
   /** The columns of the `columnsBy` field that hold items. */
   columns?: ServerGroup[]
+  chart?: ChartModel
   /** How many items hold each value of the `sliceBy` field, the slice itself aside. */
   slices?: { value: string; count: number }[]
 }
@@ -247,7 +255,7 @@ export function toRequest(state: ViewState): ViewRequest {
  */
 export function serverResult(
   items: Item[],
-  answer: Pick<ViewResponse, "total" | "groups" | "slices" | "columns">,
+  answer: Pick<ViewResponse, "total" | "groups" | "slices" | "columns" | "chart">,
   fields: Fields,
   group?: string,
 ): ViewResult {
@@ -267,6 +275,7 @@ export function serverResult(
       })) ?? null,
     ...(answer.slices ? { slices: answer.slices } : {}),
     ...(answer.columns ? { columns: answer.columns } : {}),
+    ...(answer.chart ? { chart: answer.chart } : {}),
   }
 }
 

@@ -449,9 +449,12 @@ checks["server board: each column is read on its own, and a moved card keeps the
       js(
         `[...document.querySelectorAll(".dv-column")].map((c) => c.querySelectorAll("strong").length)`,
       )
-    // A page each: none is asked for before the cards it follows are there.
-    await becomes(pageStatus, "229 of 240 items loaded")
+    await until(counts, (c) => c.length === 5)
     const before = counts()
+    // A page of 50 each, whatever the database holds: none is asked for before the cards it
+    // follows are there.
+    const first = before.reduce((sum, count) => sum + Math.min(count, 50), 0)
+    await becomes(pageStatus, `${first} of 240 items loaded`)
     assert.equal(
       before.reduce((a, b) => a + b),
       240,
@@ -473,6 +476,17 @@ checks["server board: each column is read on its own, and a moved card keeps the
       await becomes(title, moved)
     }
   }
+
+checks["server chart: the numbers are of every item, and none is sent"] = async () => {
+  await open("/prisma?layout=chart&x=status&cflags=dataTable%2Cvalues")
+  const total = () =>
+    js(
+      `[...document.querySelectorAll("[data-slot=viewer] tbody tr td:last-child")]
+        .reduce((sum, cell) => sum + Number(cell.textContent), 0)`,
+    )
+  await becomes(total, 240)
+  await becomes(pageStatus, null)
+}
 
 for (const scheme of ["light", "dark"]) {
   checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {

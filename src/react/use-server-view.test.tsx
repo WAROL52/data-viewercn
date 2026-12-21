@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { expect, test, vi } from "vitest"
+import { buildChartModel } from "../model/chart.ts"
 import { runView, toRequest, type ViewRequest, type ViewResponse } from "../model/engine.ts"
 import { field, type Item } from "../model/fields.ts"
 import { defaultState, type ViewState } from "../model/state.ts"
@@ -44,7 +45,8 @@ vi.stubGlobal("IntersectionObserver", Watcher)
 async function load(request: ViewRequest): Promise<ViewResponse> {
   asked.push(request)
   if (failing || (brokenColumns && request.only)) throw new Error("down")
-  if (gate && request.only?.value === gate.column) await gate.open
+  const part = request.only?.value ?? (request.chart ? "chart" : undefined)
+  if (gate && part === gate.column) await gate.open
   const state = {
     ...defaultState(),
     q: request.q,
@@ -75,6 +77,10 @@ async function load(request: ViewRequest): Promise<ViewResponse> {
       spread: { field: "status", counts: [{ value: group.key, count: group.count }] },
     }))
   if (request.columnsBy) answer.columns = counts(request.columnsBy)
+  if (request.chart)
+    answer.chart = buildChartModel(view.items, fields, request.chart, {
+      ...(request.locale ? { locale: request.locale } : {}),
+    })
   if (request.sliceBy)
     answer.slices = [
       { value: "todo", count: 70 },
@@ -99,6 +105,9 @@ function Served({ initial }: { initial: ViewState }) {
       <ViewBody />
       <button type="button" onClick={() => setState({ ...state, q: "nothing-here" })}>
         filter it all out
+      </button>
+      <button type="button" onClick={() => setState({ ...state, layout: "chart" })}>
+        chart
       </button>
       <button type="button" onClick={view.refresh}>
         refresh
@@ -243,6 +252,94 @@ test("the columns of a board fill as they answer, the first time", async () => {
   } finally {
     gate = undefined
   }
+})
+
+test("a chart is built by the server over every item, none of them sent", async () => {
+  serve({ layout: "chart", chart: { x: "status", flags: ["dataTable"] } })
+  const table = await screen.findByRole("table", {}, { timeout: 10_000 })
+  expect([...table.querySelectorAll("tbody tr")].map((r) => r.textContent)).toEqual([
+    "To do70",
+    "done20",
+  ])
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toMatchObject({ limit: 0, chart: { x: "status", type: "column" } })
+  // Nothing is left to load.
+  await waitFor(() => expect(screen.queryByRole("status") === null).toBe(true))
+})
+
+test("a chart stays while the next one is on its way", async () => {
+  const user = userEvent.setup()
+  serve({ layout: "chart", chart: { x: "status", flags: ["dataTable"] } })
+  await screen.findByRole("table", {}, { timeout: 10_000 })
+  let open = () => {}
+  gate = {
+    column: "chart",
+    open: new Promise((done) => {
+      open = () => done()
+    }),
+  }
+  try {
+    await user.click(screen.getByRole("button", { name: "refresh" }))
+    await waitFor(() => expect(status()).toBe("Loading…"))
+    expect(screen.getAllByRole("table")).toHaveLength(1)
+    await act(async () => open())
+    await waitFor(() => expect(screen.queryByRole("status") === null).toBe(true))
+  } finally {
+    gate = undefined
+  }
+})
+
+test("a chart is not drawn from the rows of the view before it", async () => {
+  const user = userEvent.setup()
+  serve()
+  await shows("60 of 90 items loaded")
+  let open = () => {}
+  gate = {
+    column: "chart",
+    open: new Promise((done) => {
+      open = () => done()
+    }),
+  }
+  try {
+    await user.click(screen.getByRole("button", { name: "chart" }))
+    expect(screen.getByText("Loading…", { selector: ".dv-empty" }).tagName).toBe("P")
+    expect(screen.queryByRole("figure") === null).toBe(true)
+    await act(async () => open())
+    await screen.findByRole("figure", {}, { timeout: 10_000 })
+  } finally {
+    gate = undefined
+  }
+})
+
+test("a chart is named in the language given, and waits for its own numbers", async () => {
+  asked.length = 0
+  failing = false
+  function French() {
+    const view = useServerView({
+      fields,
+      state: { ...defaultState(), layout: "chart" },
+      load,
+      locale: "fr",
+    })
+    return (
+      <DataViewer
+        aria-label="Issues"
+        fields={fields}
+        value={{ ...defaultState(), layout: "chart" }}
+        onValueChange={() => {}}
+        result={view.result}
+        pages={view.pages}
+      >
+        <ViewBody />
+      </DataViewer>
+    )
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <French />
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(asked[0]?.locale).toBe("fr"))
 })
 
 test("a column that fails is said", async () => {
