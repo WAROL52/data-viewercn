@@ -219,9 +219,8 @@ const registry = {
   items: items.map(({ files, ...item }) => ({
     ...item,
     type: "registry:file",
-    ...(item.name === "data-viewercn" || /-(table|board|roadmap|chart|dashboard)$/.test(item.name)
-      ? { docs: NOTES }
-      : {}),
+    // On the item every other one needs, so that it is said once.
+    ...(item.name === "data-viewercn-react" ? { docs: NOTES } : {}),
     files: files.map((f) => ({
       path: f.path,
       type: "registry:file",

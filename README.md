@@ -20,6 +20,7 @@ Il faut un projet React avec l'alias `@/` et shadcn sur **UI SDK** (`-b ui-sdk`)
 ```sh
 # shadcn sur UI SDK, dans un projet Next ou Vite
 pnpm dlx shadcn@latest init -b ui-sdk -p nova
+# ou un projet Vite neuf : pnpm dlx shadcn@latest init -t vite -n mon-app -b ui-sdk -p nova
 
 # tout
 pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn

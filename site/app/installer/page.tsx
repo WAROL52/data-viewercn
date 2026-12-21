@@ -16,7 +16,7 @@ export default function Page() {
       <p>Dans un projet Next ou Vite existant :</p>
       <Code>pnpm dlx shadcn@latest init -b ui-sdk -p nova</Code>
       <p>Ou pour créer un projet Vite prêt à l'emploi :</p>
-      <Code>pnpm dlx shadcn@latest init -t vite -b ui-sdk -p nova</Code>
+      <Code>pnpm dlx shadcn@latest init -t vite -n mon-app -b ui-sdk -p nova</Code>
       <h2>Tout</h2>
       <Code>pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn</Code>
       <h2>Un seul layout</h2>
@@ -33,6 +33,10 @@ export default function Page() {
         modèle. Pour qu'elle ne le signale pas, ignorez-le :
       </p>
       <Code>{'globalIgnores(["dist", "src/data-viewercn"])'}</Code>
+      <p>
+        Avec Next, dans <code>eslint.config.mjs</code> :
+      </p>
+      <Code>{'globalIgnores([".next/**", "out/**", "src/data-viewercn/**"])'}</Code>
 
       <h2>Les styles</h2>
       <p>Importez la feuille de style dans la feuille globale, après Tailwind :</p>

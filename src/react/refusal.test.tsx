@@ -61,6 +61,27 @@ test("a change a gesture made and the server refused is said above the view, unt
   await waitFor(() => expect(refusal() === null).toBe(true))
 })
 
+test("a callback that throws is a change that failed, and says so", async () => {
+  render(
+    <Harness
+      fields={fields}
+      items={items}
+      search="layout=board"
+      onItemChange={() => {
+        throw new Error("down")
+      }}
+    >
+      <Layouts dashboard={defaultDashboard()} onDashboardChange={() => {}} />
+    </Harness>,
+  )
+  await move("1")
+  await waitFor(() =>
+    expect(document.querySelector('[data-slot="dv-refusal"]')?.textContent).toContain(
+      "Not saved: The change could not be saved.",
+    ),
+  )
+})
+
 test("a field of fixed values offers them while it is typed in", async () => {
   render(
     <Harness fields={fields} items={items} search="item=1" onItemChange={() => undefined}>
