@@ -283,7 +283,7 @@ function Weeks(scale: Scale): ReactNode {
 const ROWS = { first: 30, item: 36, group: 41, head: 66 }
 
 export function RoadmapView(): ReactNode {
-  const { fields, state, result, t, locale, today, api, commit, editable, calendar, pages } =
+  const { fields, state, result, t, locale, today, api, save, editable, calendar, pages } =
     useViewer()
   const mark = useMemo(() => readCalendar(calendar ?? []), [calendar])
   const closedDay = (at: number): boolean => mark(at)?.kind === "disabled"
@@ -394,7 +394,7 @@ export function RoadmapView(): ReactNode {
     const at = model.rows.findIndex((r) => r.key === groupOf.get(id))
     const to = model.rows[at + step]
     if (!state.group || !to) return
-    void commit(byId.get(id) as Item, { [state.group]: to.key === "" ? null : to.key })
+    void save(byId.get(id) as Item, { [state.group]: to.key === "" ? null : to.key })
   }
 
   const rowOf = (entry: RoadmapEntry, number: number, index: number): ReactNode => {
@@ -453,7 +453,7 @@ export function RoadmapView(): ReactNode {
                     closedDay,
                   )
                   if (!open) return
-                  void commit(item, spanPatch(model, open))
+                  void save(item, spanPatch(model, open))
                   timeline.goToToday()
                 }}
               >
@@ -622,7 +622,7 @@ export function RoadmapView(): ReactNode {
           if (open === null) return
           // A bar dropped on another row takes that row's group.
           const moved = span && { ...span, ...open, track: groupOf.get(span.track) as string }
-          void commit(item, spanItemPatch(model, fields, item, moved, state.group))
+          void save(item, spanItemPatch(model, fields, item, moved, state.group))
         }}
         className="dv-gantt"
         data-wrap={state.fullTitles || undefined}

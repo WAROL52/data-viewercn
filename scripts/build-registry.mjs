@@ -76,6 +76,7 @@ const viewerFiles = [
     "menu-row.tsx",
     "use-menus.ts",
     "use-fill-height.ts",
+    "choices.tsx",
     "use-virtual-rows.ts",
     "use-when-seen.ts",
     "layout-icons.ts",

@@ -44,6 +44,11 @@ export interface ViewerContextValue {
   refuse: (item: Item, patch: Record<string, unknown>) => string | undefined
   /** Saves a change to one item. Returns an error message when it was refused. */
   commit: (item: Item, patch: Record<string, unknown>) => Promise<string | undefined>
+  /** Saves a change from a gesture with no field to say why it failed: a refusal is shown above the view. */
+  save: (item: Item, patch: Record<string, unknown>) => Promise<void>
+  /** Why the last change was refused, until the next one is saved or this is dismissed. */
+  refusal: string | undefined
+  dismissRefusal: () => void
   /** Whether items can be changed: `onItemChange` was given. */
   editable: boolean
   /** Every item, unfiltered: what the filter field suggests values from. */
@@ -210,6 +215,14 @@ export function DataViewer({
     },
     [refuse],
   )
+  const [refusal, setRefusal] = useState<string>()
+  const save = useCallback(
+    async (item: Item, patch: Record<string, unknown>): Promise<void> => {
+      setRefusal(await commit(item, patch))
+    },
+    [commit],
+  )
+  const dismissRefusal = useCallback(() => setRefusal(undefined), [])
   const context = useMemo<ViewerContextValue>(
     () => ({
       fields,
@@ -223,6 +236,9 @@ export function DataViewer({
       changeCalendar,
       refuse,
       commit,
+      save,
+      refusal,
+      dismissRefusal,
       editable,
       items,
       me,
@@ -242,6 +258,9 @@ export function DataViewer({
       changeCalendar,
       refuse,
       commit,
+      save,
+      refusal,
+      dismissRefusal,
       editable,
       items,
       me,
