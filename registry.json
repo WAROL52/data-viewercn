@@ -213,6 +213,11 @@
           "target": "~/data-viewercn/react/use-fill-height.ts"
         },
         {
+          "path": "src/react/use-when-seen.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-when-seen.ts"
+        },
+        {
           "path": "src/react/layout-icons.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/layout-icons.ts"

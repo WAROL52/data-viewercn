@@ -11,6 +11,7 @@ import {
   valueKey,
 } from "./fields.ts"
 import { type MatchContext, matchQuery, parseQuery, type Query } from "./query.ts"
+import type { RoadmapDates, RoadmapSummary } from "./roadmap.ts"
 import type { AggOp, Aggregate, ChartConfig, SortRule, ViewState } from "./state.ts"
 
 /** What a data source can do (Q17, Q18). The UI never offers more than this. */
@@ -167,6 +168,8 @@ export interface ViewResult {
   aggregate?: number | string | null
   /** The chart, when a server built it. */
   chart?: ChartModel
+  /** The axis and markers of a roadmap, when a server summed them up. */
+  roadmap?: RoadmapSummary
   /** The counts of the slice panel, when a server made them over more than it sent. */
   slices?: { value: string; count: number }[]
 }
@@ -213,6 +216,8 @@ export interface ViewRequest {
   locale?: string
   /** What the view is held within, as a dashboard holds its blocks: their filters add up. */
   within?: Pick<ViewRequest, "q" | "slice">
+  /** The dates of a roadmap, to be summed up over every item. */
+  roadmap?: RoadmapDates
 }
 /** A group counted over every item of it, whether or not its items have been sent. */
 export interface ServerGroup {
@@ -234,6 +239,7 @@ export interface ViewResponse {
   /** The columns of the `columnsBy` field that hold items. */
   columns?: ServerGroup[]
   chart?: ChartModel
+  roadmap?: RoadmapSummary
   /** How many items hold each value of the `sliceBy` field, the slice itself aside. */
   slices?: { value: string; count: number }[]
 }
@@ -273,7 +279,10 @@ export function heldRequest(state: ViewState, outer: ViewState): ViewRequest {
  */
 export function serverResult(
   items: Item[],
-  answer: Pick<ViewResponse, "total" | "groups" | "slices" | "columns" | "chart" | "aggregate">,
+  answer: Pick<
+    ViewResponse,
+    "total" | "groups" | "slices" | "columns" | "chart" | "aggregate" | "roadmap"
+  >,
   fields: Fields,
   group?: string,
 ): ViewResult {
@@ -294,6 +303,7 @@ export function serverResult(
     ...(answer.slices ? { slices: answer.slices } : {}),
     ...(answer.columns ? { columns: answer.columns } : {}),
     ...(answer.chart ? { chart: answer.chart } : {}),
+    ...(answer.roadmap ? { roadmap: answer.roadmap } : {}),
     ...(answer.aggregate === undefined ? {} : { aggregate: answer.aggregate }),
   }
 }

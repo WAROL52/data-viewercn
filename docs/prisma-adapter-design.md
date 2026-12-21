@@ -122,6 +122,14 @@ Chaque bloc est une vue lue pour elle-même (table paginée, board par colonne, 
 - `useServerView` donne au dashboard de quoi lire ses blocs (`pages.held`) : l'application n'a rien à câbler.
 - Les filtres suggérés dans un bloc viennent des éléments que ce bloc a reçus.
 
+## Roadmap (cinquième livraison)
+
+Les barres arrivent par pages, au fil du défilement vertical ; l'axe des dates, les marqueurs et les comptes par groupe portent sur tous les résultats dès la première page. Le choix (celui de l'utilisateur) s'est fait contre le chargement par période affichée, qui aurait changé les lignes à chaque défilement horizontal et fait perdre sa place au clavier.
+
+- `ViewRequest.roadmap` porte les dates lues (`start`, `end`, `markers`) ; `ViewResponse.roadmap` le premier et le dernier jour, et les éléments de chaque jour marqué, réduits à leur titre, leur groupe et les colonnes lues. La même fonction (`summarizeRoadmap`) sert au navigateur.
+- Un marqueur qui vise une ligne pas encore chargée lit les pages jusqu'à elle.
+- Coût : le résumé est relu à chaque page, et il porte un élément par marque : avec un champ marqueur renseigné partout, sa taille suit celle du résultat.
+
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
 - Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.

@@ -8,7 +8,7 @@
 import { createPopoverController, type PopoverController } from "@ui-sdk/react/popover"
 import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
-import { Fragment, type ReactNode, useRef, useState } from "react"
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { fieldLabel, itemTitle } from "../model/fields.ts"
@@ -86,14 +86,30 @@ export function useReveal({
   show,
   folded,
   unfold,
+  loaded,
+  count,
+  more,
 }: {
   show: (row: HTMLElement) => void
   folded: (id: string) => boolean
   unfold: (id: string) => void
+  /** Whether the item is among those there, when they come a page at a time. */
+  loaded: (id: string) => boolean
+  /** How many are there. */
+  count: number
+  /** Asks for the next page, when one can be. */
+  more: (() => void) | undefined
 }) {
   const rows = useRef(new Map<string, HTMLElement>())
-  /** The item waiting for its group to open. */
+  /** The item waiting for its row: for its group to open, or for its page. */
   const goal = useRef<{ id: string; arrived: () => void } | null>(null)
+  const [sought, setSought] = useState<string>()
+  const missing = sought !== undefined && !loaded(sought)
+  // Page after page, until the one holding it.
+  // Also after each page: a fast one arrives without a render that says it was on its way.
+  useEffect(() => {
+    if (missing && count) more?.()
+  }, [missing, more, count])
   const go = (row: HTMLElement, arrived: () => void) => {
     flash(row)
     onceAtRest(row.closest("[data-slot=roadmap]") as Element, arrived)
@@ -105,20 +121,24 @@ export function useReveal({
       if (goal.current?.id === id) {
         const { arrived } = goal.current
         goal.current = null
+        setSought(undefined)
         go(node, arrived)
       }
       return () => void rows.current.delete(id)
     },
     /** Goes to an item's row, and says when it is there. */
     reveal: (id: string, arrived: () => void) => {
-      if (!folded(id)) return go(rows.current.get(id) as HTMLElement, arrived)
+      const row = rows.current.get(id)
+      if (row && !folded(id)) return go(row, arrived)
       goal.current = { id, arrived }
-      unfold(id)
+      setSought(id)
+      if (folded(id)) unfold(id)
     },
     /** Where an item's row is now; one folded away has no place. */
     place: (id: string): Place => {
       const row = rows.current.get(id)
-      if (!row) return "shown"
+      // Pages come in order: what is still to come is further down.
+      if (!row) return loaded(id) || folded(id) ? "shown" : "below"
       const chart = row.closest("[data-slot=roadmap]") as HTMLElement
       const view = chart.getBoundingClientRect()
       const box = row.getBoundingClientRect()

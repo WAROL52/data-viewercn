@@ -1,5 +1,5 @@
 /** Roadmap model (Q19): items as bars on a time scale. All dates are `YYYY-MM-DD`. */
-import { groupItems } from "./engine.ts"
+import { type Group, groupItems } from "./engine.ts"
 import type { Fields, Item } from "./fields.ts"
 import { valueKey } from "./fields.ts"
 import type { ViewState, Zoom } from "./state.ts"
@@ -84,33 +84,84 @@ function unitDates(from: string, to: string, unit: Unit): string[] {
   return out
 }
 
+/** The date fields a roadmap reads. */
+export interface RoadmapDates {
+  start?: string
+  end?: string
+  /** Those whose days mark the scale. */
+  markers: string[]
+}
+
+/** What a roadmap needs of all the items, whichever of their rows are there. */
+export interface RoadmapSummary {
+  /** The first and last day of any bar. */
+  first?: string
+  last?: string
+  /** The items marking each day of each marker field, by field then day. */
+  markers: { field: string; date: string; items: Item[] }[]
+}
+
+export function roadmapDates(fields: Fields, state: ViewState): RoadmapDates {
+  const dates = dateFieldKeys(fields)
+  // An empty key is a date the view goes without.
+  const start = (state.start ?? dates[0]) || undefined
+  const end = (state.end ?? dates[1] ?? start) || undefined
+  return {
+    ...(start ? { start } : {}),
+    ...(end ? { end } : {}),
+    markers: (state.markers ?? []).filter((key) => dates.includes(key)),
+  }
+}
+
+const readDay = (fields: Fields, item: Item, key: string | undefined): string =>
+  key ? valueKey(fields[key], item[key]) : ""
+
+function entryOf(fields: Fields, item: Item, { start, end }: RoadmapDates): RoadmapEntry {
+  const s = readDay(fields, item, start)
+  const e = readDay(fields, item, end)
+  const from = validDay(s) ? s : validDay(e) ? e : ""
+  const to = validDay(e) && e >= from ? e : from
+  return from ? { item, start: from, end: to } : { item }
+}
+
+export function summarizeRoadmap(
+  items: Item[],
+  fields: Fields,
+  dates: RoadmapDates,
+): RoadmapSummary {
+  const entries = items.map((item) => entryOf(fields, item, dates))
+  const first = entries.flatMap((e) => e.start ?? []).sort()[0]
+  const last = entries
+    .flatMap((e) => e.end ?? [])
+    .sort()
+    .at(-1)
+  const markers = dates.markers.flatMap((field) => {
+    const on = new Map<string, Item[]>()
+    for (const item of items) {
+      const date = readDay(fields, item, field)
+      if (validDay(date)) on.set(date, [...(on.get(date) ?? []), item])
+    }
+    return [...on]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, list]) => ({ field, date, items: list }))
+  })
+  return { ...(first ? { first, last: last as string } : {}), markers }
+}
+
 export function buildRoadmap(
   items: Item[],
   fields: Fields,
   state: ViewState,
   today: string,
+  /** What a server said of the items it has not all sent. */
+  served: { roadmap?: RoadmapSummary; groups?: Group[] | null } = {},
 ): Roadmap {
-  const dates = dateFieldKeys(fields)
-  // An empty key is a date the view goes without.
-  const startKey = (state.start ?? dates[0]) || undefined
-  const endKey = (state.end ?? dates[1] ?? startKey) || undefined
-  const read = (item: Item, key: string | undefined): string =>
-    key ? valueKey(fields[key], item[key]) : ""
-  const entry = (item: Item): RoadmapEntry => {
-    const s = read(item, startKey)
-    const e = read(item, endKey)
-    const start = validDay(s) ? s : validDay(e) ? e : ""
-    const end = validDay(e) && e >= start ? e : start
-    return start ? { item, start, end } : { item }
-  }
-  const byItem = new Map(items.map((item) => [item, entry(item)]))
-
-  let first = today
-  let last = today
-  for (const { start, end } of byItem.values()) {
-    if (start && start < first) first = start
-    if (end && end > last) last = end
-  }
+  const shown = roadmapDates(fields, state)
+  const { start: startKey, end: endKey } = shown
+  const byItem = new Map(items.map((item) => [item, entryOf(fields, item, shown)]))
+  const summary = served.roadmap ?? summarizeRoadmap(items, fields, shown)
+  const first = summary.first && summary.first < today ? summary.first : today
+  const last = summary.last && summary.last > today ? summary.last : today
   const { period, tick, pad } = SCALES[state.zoom]
   const rangeStart = addDays(first, -pad)
   const rangeEnd = addDays(last, pad)
@@ -125,24 +176,14 @@ export function buildRoadmap(
     entries: list.map((item) => byItem.get(item) as RoadmapEntry),
   })
   const rows = state.group
-    ? groupItems(items, fields, state.group, { op: "count" }).map((g) =>
+    ? (served.groups ?? groupItems(items, fields, state.group, { op: "count" })).map((g) =>
         rowOf(g.key, g.label, g.items),
       )
     : [rowOf("", "", items)]
 
-  const markers = (state.markers ?? [])
-    .filter((key) => dates.includes(key))
-    .flatMap((key) => {
-      const on = new Map<string, Item[]>()
-      for (const item of items) {
-        const date = read(item, key)
-        if (validDay(date) && date >= rangeStart && date <= rangeEnd)
-          on.set(date, [...(on.get(date) ?? []), item])
-      }
-      return [...on]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, list]) => ({ field: key, date, left: pct(date), items: list }))
-    })
+  const markers = summary.markers
+    .filter(({ date }) => date >= rangeStart && date <= rangeEnd)
+    .map((marker) => ({ ...marker, left: pct(marker.date) }))
 
   return {
     startKey,

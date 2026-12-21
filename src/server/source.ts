@@ -11,8 +11,15 @@ import {
   sortItems,
   type ViewResponse,
 } from "../model/engine.ts"
-import { type FieldDef, type Item, type SelectOption, valueKey } from "../model/fields.ts"
+import {
+  type FieldDef,
+  type Item,
+  type SelectOption,
+  titleField,
+  valueKey,
+} from "../model/fields.ts"
 import { type Cond, matchQuery, parseQuery } from "../model/query.ts"
+import { summarizeRoadmap } from "../model/roadmap.ts"
 import { AGG_OPS, type Aggregate, type SortRule } from "../model/state.ts"
 import { chartFields, chartSchema, localeSchema } from "./chart.ts"
 import { type Column, type ColumnMap, type Described, describe } from "./columns.ts"
@@ -91,6 +98,13 @@ const requestSchema = z.object({
     .object({
       q: z.string().max(2000).default(""),
       slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+    })
+    .optional(),
+  roadmap: z
+    .object({
+      start: z.string().optional(),
+      end: z.string().optional(),
+      markers: z.array(z.string()).max(10),
     })
     .optional(),
 })
@@ -392,16 +406,36 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const across = asked.columnsBy ? columns.get(asked.columnsBy) : undefined
     if (across && !across.many)
       answer.columns = await groupsOf(sliced, across, totals, { spreads: false })
+    /** Every item, with these fields and those of the sort, in the order of the view. */
+    const whole = async (named: (string | undefined)[]): Promise<Item[]> => {
+      const wanted = [...new Set([...named, ...asked.sort.map((rule) => rule.field)])]
+      const drawn = wanted.flatMap((key) => columns.get(key as string) ?? [])
+      return sortItems(await read(sliced, drawn), fields, asked.sort)
+    }
+    if (asked.roadmap) {
+      const dated = (key: string | undefined): boolean => fields[key as string]?.type === "date"
+      const { start, end, markers } = asked.roadmap
+      const dates = {
+        ...(dated(start) ? { start: start as string } : {}),
+        ...(dated(end) ? { end: end as string } : {}),
+        markers: markers.filter(dated),
+      }
+      // A marked item names itself and its group: its row may not be there yet.
+      const items = await whole([
+        dates.start,
+        dates.end,
+        ...dates.markers,
+        titleField(fields),
+        grouped?.key,
+      ])
+      answer.roadmap = summarizeRoadmap(items, fields, dates)
+    }
     if (asked.chart) {
       // The items are ordered as the view has them: some drawings keep that order.
-      const named = [...chartFields(asked.chart), ...asked.sort.map((rule) => rule.field)]
-      const drawn = [...new Set(named)].flatMap((key) => columns.get(key) ?? [])
-      answer.chart = buildChartModel(
-        sortItems(await read(sliced, drawn), fields, asked.sort),
-        fields,
-        asked.chart,
-        { today: filter.today, ...(asked.locale ? { locale: asked.locale } : {}) },
-      )
+      answer.chart = buildChartModel(await whole(chartFields(asked.chart)), fields, asked.chart, {
+        today: filter.today,
+        ...(asked.locale ? { locale: asked.locale } : {}),
+      })
     }
     const sliceColumn = asked.sliceBy ? columns.get(asked.sliceBy) : undefined
     if (sliceColumn) {

@@ -27,7 +27,7 @@ import {
 import { type RoadmapSpan, roadmap } from "../core/roadmap/roadmap.ts"
 import { openSpan, readCalendar } from "../model/calendar.ts"
 import { aggregate } from "../model/engine.ts"
-import { fieldLabel, type Item, itemTitle } from "../model/fields.ts"
+import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields.ts"
 import { formatDate } from "../model/i18n.ts"
 import {
   buildRoadmap,
@@ -40,7 +40,7 @@ import {
   toDay,
 } from "../model/roadmap.ts"
 import type { Zoom } from "../model/state.ts"
-import { groupSpread } from "../model/table.ts"
+import { groupSpread, sharesOf } from "../model/table.ts"
 import { CalendarEditor, CalendarList, DAY_KIND } from "./calendar-editor.tsx"
 import { GroupLine } from "./group-line.tsx"
 import {
@@ -57,6 +57,7 @@ import { useTimeline, useView } from "./roadmap-scroll.ts"
 import { RowMenu } from "./row-menu.tsx"
 import { useFillHeight } from "./use-fill-height.ts"
 import { useMenus } from "./use-menus.ts"
+import { useWhenSeen } from "./use-when-seen.ts"
 import { useViewer } from "./viewer.tsx"
 
 const parts = createParts(roadmap, {
@@ -278,12 +279,13 @@ function Weeks(scale: Scale): ReactNode {
 }
 
 export function RoadmapView(): ReactNode {
-  const { fields, state, result, t, locale, today, api, commit, editable, calendar } = useViewer()
+  const { fields, state, result, t, locale, today, api, commit, editable, calendar, pages } =
+    useViewer()
   const mark = useMemo(() => readCalendar(calendar ?? []), [calendar])
   const closedDay = (at: number): boolean => mark(at)?.kind === "disabled"
   const model = useMemo(
-    () => buildRoadmap(result.items, fields, state, today),
-    [result.items, fields, state, today],
+    () => buildRoadmap(result.items, fields, state, today, result),
+    [result, fields, state, today],
   )
   const scale = useMemo(() => roadmapScale(model), [model])
   const byId = useMemo(() => new Map(result.items.map((i) => [String(i.id), i])), [result.items])
@@ -291,11 +293,22 @@ export function RoadmapView(): ReactNode {
     () => scale.spans.map((s) => ({ ...s, title: itemTitle(byId.get(s.id) as Item, fields) })),
     [scale, byId, fields],
   )
-  /** The group of every item, to say where a bar carried to another row goes. */
-  const groupOf = useMemo(
-    () => new Map(model.rows.flatMap((r) => r.entries.map((e) => [String(e.item.id), r.key]))),
-    [model],
-  )
+  /**
+   * The group of every item, to say where a bar carried to another row goes; also of the marked
+   * ones whose rows are still to come.
+   */
+  const groupOf = useMemo(() => {
+    const grouped = state.group as string
+    const marked = model.markers.flatMap((marker) =>
+      marker.items.map(
+        (i) => [String(i.id), valueKey(fields[grouped], i[grouped])] as [string, string],
+      ),
+    )
+    const rows = model.rows.flatMap((r) =>
+      r.entries.map((e) => [String(e.item.id), r.key] as [string, string]),
+    )
+    return new Map([...marked, ...rows])
+  }, [model, fields, state.group])
   const closed = new Set(state.group ? (state.closed ?? []) : [])
   const shownIds = scale.tracks.filter((id) => !closed.has(groupOf.get(id) as string))
   const menuOf = useMenus()
@@ -327,6 +340,9 @@ export function RoadmapView(): ReactNode {
   const lines = useLines()
   const marked = useMemo(() => markedDays(model.markers), [model])
   const markerCard = usePopovers()
+  // Near the end of the rows there are, the next page is asked for.
+  const waiting = !pages || pages.loading || pages.error !== undefined
+  const end = useWhenSeen(waiting, pages?.loadMore as () => void)
   const {
     row: rowRef,
     reveal,
@@ -335,6 +351,9 @@ export function RoadmapView(): ReactNode {
     show: timeline.showRow,
     folded: (id) => closed.has(groupOf.get(id) as string),
     unfold: (id) => void api.setClosed([...closed].filter((key) => key !== groupOf.get(id))),
+    loaded: (id) => byId.has(id),
+    count: byId.size,
+    more: !waiting && pages.hasMore ? pages.loadMore : undefined,
   })
 
   /** Carries an item to the group before or after its own. */
@@ -423,8 +442,11 @@ export function RoadmapView(): ReactNode {
   let number = 0
   const group = (row: RoadmapRow): ReactNode => {
     const items = row.entries.map((e) => e.item)
+    // A server counted the whole group, of which some rows may still be to come.
+    const served = result.groups?.find((g) => g.key === row.key)
+    const count = served?.count ?? items.length
     const first = number + 1
-    number += items.length
+    number += count
     const rows = () => row.entries.map((entry, index) => rowOf(entry, first + index))
     if (!state.group) return <div key={row.key}>{rows()}</div>
     const open = !closed.has(row.key)
@@ -451,9 +473,13 @@ export function RoadmapView(): ReactNode {
             <GroupLine
               color={color}
               label={row.label}
-              count={items.length}
-              aggregate={aggregate(items, state.aggregate, fields)}
-              spread={groupSpread(items, fields, state.group)}
+              count={count}
+              aggregate={served ? served.aggregate : aggregate(items, state.aggregate, fields)}
+              spread={
+                served?.spread
+                  ? sharesOf(fields, served.spread)
+                  : groupSpread(items, fields, state.group)
+              }
             />
           </CollapsibleTrigger>
         </h3>
@@ -533,7 +559,7 @@ export function RoadmapView(): ReactNode {
       >
         <div className="dv-gantt-head">
           <div className="dv-gantt-corner" ref={corner}>
-            {t("common.items", { n: result.items.length })}
+            {t("common.items", { n: result.total })}
           </div>
           <div className="dv-gantt-axis">
             <div className="dv-gantt-scale" aria-hidden="true">
@@ -577,6 +603,7 @@ export function RoadmapView(): ReactNode {
             <i className="dv-today" style={{ insetInlineStart: `${model.today}%` }} />
           </div>
           {model.rows.map(group)}
+          {pages?.hasMore ? <div ref={end} data-slot="dv-gantt-more" /> : null}
         </div>
       </parts.Root>
       <CalendarList />

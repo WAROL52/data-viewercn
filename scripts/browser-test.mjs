@@ -501,6 +501,29 @@ checks["server dashboard: each block is read on its own, over every item"] = asy
   await until(stat, (n) => Number(n) > 0 && Number(n) < 240)
 }
 
+checks["server roadmap: the markers are of every item, and lead to rows still to come"] =
+  async () => {
+    await open("/prisma?layout=roadmap&markers=due")
+    await becomes(pageStatus, "50 of 240 items loadedLoad more")
+    assert.equal(js(`document.querySelector(".dv-gantt-corner").textContent`), "240 items")
+    // What the furthest day marked holds, whose rows are pages away.
+    const marked = js(`[...document.querySelectorAll(".dv-gantt-flag")].at(-1).ariaLabel`)
+    js(`void (document.querySelector("[data-slot=roadmap]").scrollTop = 1e6)`)
+    await until(pageStatus, (text) => text !== "50 of 240 items loadedLoad more")
+    js(`void [...document.querySelectorAll(".dv-gantt-flag")].at(-1).focus()`)
+    press("Enter")
+    // One item: Enter goes to it. Several: its card takes the keyboard, and Enter picks one.
+    const found = () =>
+      js(`document.querySelector(".dv-gantt-row[data-found]")?.textContent ?? null`)
+    const card = () => js(`Boolean(document.querySelector("[data-slot=popover-content]"))`)
+    await until(() => card() || found() !== null, Boolean)
+    if (card()) press("Enter")
+    await until(found, (text) => text !== null)
+    assert.ok(
+      marked.includes(js(`document.querySelector(".dv-gantt-row[data-found] button").title`)),
+    )
+  }
+
 for (const scheme of ["light", "dark"]) {
   checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {
     browser("set", "media", scheme)

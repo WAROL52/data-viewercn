@@ -16,6 +16,7 @@ import {
   type ViewResult,
 } from "../model/engine.ts"
 import type { Fields, Item } from "../model/fields.ts"
+import { roadmapDates } from "../model/roadmap.ts"
 import { resolveChart, type ViewState } from "../model/state.ts"
 import { type LoadPage, pagesOptions, useColumnPages } from "./use-column-pages.ts"
 import type { Pages } from "./viewer.tsx"
@@ -65,6 +66,8 @@ export function useServerView(options: ServerViewOptions) {
     ...request,
     ...(columnsBy ? { columnsBy } : {}),
     ...(chart ? { chart, ...(locale ? { locale } : {}) } : {}),
+    // Its axis and markers are of every item, however many of its rows are there.
+    ...(state.layout === "roadmap" ? { roadmap: roadmapDates(fields, state) } : {}),
     ...(columnsBy || whole ? { limit: 0 } : {}),
   }
   const key = ["data-viewercn", ...queryKey]

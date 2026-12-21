@@ -7,8 +7,16 @@ import { afterAll, beforeAll, inject, test } from "vitest"
 import { z } from "zod"
 import { createClient } from "../../playground/prisma/client.ts"
 import { buildChartModel } from "../model/chart.ts"
-import { aggregate as aggregateOf, heldRequest, runView, toRequest } from "../model/engine.ts"
+import {
+  aggregate as aggregateOf,
+  heldRequest,
+  runView,
+  serverResult,
+  toRequest,
+  type ViewResponse,
+} from "../model/engine.ts"
 import type { Item } from "../model/fields.ts"
+import { buildRoadmap, roadmapDates } from "../model/roadmap.ts"
 import {
   CHART_TYPES,
   type ChartConfig,
@@ -628,6 +636,48 @@ test("the numbers carry the total the view asks for, over every item", async () 
       aggregate.op,
     )
   }
+})
+
+const ROADMAPS: Partial<ViewState>[] = [
+  {},
+  { markers: ["due", "planned"] },
+  { markers: ["due"], group: "status", sort: [{ field: "estimate", dir: "desc" }] },
+  { start: "planned", end: "", markers: ["planned", "secret"], group: "priority" },
+  { q: "title:cart*", start: "", end: "", zoom: "year" },
+  { q: "nothing-at-all", markers: ["due"] },
+]
+
+test.each(ROADMAPS)("the roadmap %j is the one the browser draws", async (more) => {
+  const view = state({ layout: "roadmap", ...more })
+  const browser = buildRoadmap(
+    runView(items, source.fields, view, { today: TODAY }).items,
+    source.fields,
+    view,
+    TODAY,
+  )
+  const request = { ...toRequest(view), roadmap: roadmapDates(source.fields, view), limit: 200 }
+  const answer = JSON.parse(JSON.stringify(await source.query(request, {}))) as ViewResponse
+  const result = serverResult(answer.items, answer, source.fields, view.group)
+  const served = buildRoadmap(result.items, source.fields, view, TODAY, result)
+  const seen = ({ rangeStart, rangeEnd, markers, rows }: typeof browser) => ({
+    rangeStart,
+    rangeEnd,
+    markers: markers.map((m) => [m.field, m.date, m.items.map((i) => [i.id, i.title])]),
+    rows: rows.map((r) => [r.key, r.label, r.entries.map((e) => [e.item.id, e.start, e.end])]),
+  })
+  assert.deepEqual(seen(served), seen(browser))
+})
+
+test("the axis and the markers are of every item, before their rows are sent", async () => {
+  const view = state({ layout: "roadmap", markers: ["due"], group: "status" })
+  const roadmap = roadmapDates(source.fields, view)
+  const [first, all] = await Promise.all(
+    [1, 200].map((limit) => source.query({ ...toRequest(view), roadmap, limit }, {})),
+  )
+  assert.equal(first?.items.length, 1)
+  assert.deepEqual(first?.roadmap, all?.roadmap)
+  // What says which group an unloaded item is in comes with it.
+  assert.ok(first?.roadmap?.markers.every((m) => m.items.every((i) => "status" in i)))
 })
 
 test("a chart is named in the reader's language, and refused when it is not one", async () => {

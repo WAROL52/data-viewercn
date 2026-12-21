@@ -48,7 +48,7 @@ Rejetées : A reste un sous-ensemble de C, mais l'utilisateur voulait le pré-re
 
 **Décision : A.** Deux modes derrière la même interface : `data=[...]` (traitement client par défaut) ou `query` callback / `manual` (le dev reçoit la requête normalisée et fournit les lignes et le total). Une même suite de tests couvre les deux modes. Le mode serveur déclare ce qu'il sait faire (voir Q17).
 
-Pour une base lue par Prisma, une source toute faite pagine ce mode serveur (voir [prisma-adapter-design.md](prisma-adapter-design.md)) : `ViewRequest` porte `cursor`, `limit` et `sliceBy` (et, pour un board lu colonne par colonne, `columnsBy`, `only` et `itemsOnly` ; pour un graphique, `chart` et `locale`, la réponse portant le modèle construit ; pour un bloc de dashboard, `within`, et `aggregate` en réponse), et `ViewResponse` porte `next`, les groupes, les colonnes et les tranches comptés sur tous les résultats. Les valeurs d'une liste s'écrivent séparées par des virgules.
+Pour une base lue par Prisma, une source toute faite pagine ce mode serveur (voir [prisma-adapter-design.md](prisma-adapter-design.md)) : `ViewRequest` porte `cursor`, `limit` et `sliceBy` (et, pour un board lu colonne par colonne, `columnsBy`, `only` et `itemsOnly` ; pour un graphique, `chart` et `locale`, la réponse portant le modèle construit ; pour un bloc de dashboard, `within`, et `aggregate` en réponse ; pour une roadmap, `roadmap`), et `ViewResponse` porte `next`, les groupes, les colonnes et les tranches comptés sur tous les résultats. Les valeurs d'une liste s'écrivent séparées par des virgules.
 
 | Option | UX | Correct | Risk | Cost |
 |---|---|---|---|---|
