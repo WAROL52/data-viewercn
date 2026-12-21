@@ -23,6 +23,7 @@ import {
   newCalendarDay,
 } from "../model/calendar.ts"
 import { formatDate } from "../model/i18n.ts"
+import { dateFormat } from "../model/intl.ts"
 import { fromDay } from "../model/roadmap.ts"
 import { useConfirm } from "./confirm.tsx"
 import { useViewer } from "./viewer.tsx"
@@ -44,7 +45,7 @@ const REPEATS = {
 function useEntryText(): (entry: CalendarDay) => { name: string; when: string } {
   const { locale, t } = useViewer()
   const say = (date: string, options: Intl.DateTimeFormatOptions): string =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(Date.parse(date))
+    dateFormat(locale, { ...options, timeZone: "UTC" }).format(Date.parse(date))
   const when = (entry: CalendarDay): string => {
     // The 4th of January 1970 was a Sunday.
     if ("weekday" in entry) return say(fromDay(3 + entry.weekday), { weekday: "long" })

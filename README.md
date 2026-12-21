@@ -65,6 +65,7 @@ Node 22.18 ou plus, et pnpm.
 pnpm install
 pnpm run playground      # http://localhost:47231
 pnpm run site            # le site de documentation, http://localhost:47235
+node scripts/lighthouse.mjs mobile after=site/out   # après un site:build avec PAGES_BASE_PATH=/data-viewercn
 pnpm run check           # types, biome, tests et couverture
 pnpm run test:browser    # vrai navigateur, avec agent-browser (npm i -g agent-browser)
 pnpm run test:install    # installe chaque item du registry dans un projet vide

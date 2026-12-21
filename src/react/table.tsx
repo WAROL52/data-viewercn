@@ -162,7 +162,6 @@ export function TableView(): ReactNode {
         style={
           {
             "--dv-template": [...model.columns.map((c) => track(c.key)), "3.5rem"].join(" "),
-            height: virtual.height,
           } as object
         }
       >

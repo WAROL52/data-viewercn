@@ -1,4 +1,5 @@
 /** Field model (decision Q2): explicit definitions, optionally pre-filled from a JSON Schema. */
+import { dateFormat } from "./intl.ts"
 
 export type Item = Record<string, unknown>
 export type FieldType = "text" | "number" | "date" | "select" | "boolean"
@@ -119,7 +120,7 @@ export function formatBucket(key: string, locale: string): string {
     return `${letter}${key.slice(6)} ${key.slice(0, 4)}`
   }
   const date = new Date(unit === "month" ? `${key}-01` : key)
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     ...(unit === "day" ? { day: "numeric" } : {}),
     month: "short",
     year: "numeric",

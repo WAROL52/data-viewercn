@@ -29,6 +29,7 @@ import { openSpan, readCalendar } from "../model/calendar.ts"
 import { aggregate } from "../model/engine.ts"
 import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields.ts"
 import { formatDate } from "../model/i18n.ts"
+import { dateFormat } from "../model/intl.ts"
 import {
   buildRoadmap,
   fromDay,
@@ -210,7 +211,7 @@ function useNearTicks({ model, width, timeline }: Scale) {
 /** The days, weeks or months under the periods. */
 function Ticks(scale: Scale): ReactNode {
   const { state, locale, today } = useViewer()
-  const format = new Intl.DateTimeFormat(locale, {
+  const format = dateFormat(locale, {
     ...(state.zoom === "year" ? { month: "short" } : { day: "numeric" }),
     timeZone: "UTC",
   })
@@ -312,7 +313,7 @@ export function RoadmapView(): ReactNode {
   const closed = new Set(state.group ? (state.closed ?? []) : [])
   const shownIds = scale.tracks.filter((id) => !closed.has(groupOf.get(id) as string))
   const menuOf = useMenus()
-  const [height, fill] = useFillHeight()
+  const fill = useFillHeight()
   const corner = useRef<HTMLDivElement>(null)
   const side = useCallback(() => corner.current, [])
   const dayWidth = DAY_WIDTH[state.zoom]
@@ -333,7 +334,7 @@ export function RoadmapView(): ReactNode {
   const canEdit = editable && (model.startKey ?? model.endKey) !== undefined
   const day = (iso: string): string => formatDate(iso, locale)
   const part = (iso: string, options: Intl.DateTimeFormatOptions): string =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(Date.parse(iso))
+    dateFormat(locale, { ...options, timeZone: "UTC" }).format(Date.parse(iso))
   const sideWidth = state.showDates ? "32rem" : "22rem"
   const sorted = state.sort.map((s) => fieldLabel(s.field, fields[s.field])).join(", ")
 
@@ -555,7 +556,7 @@ export function RoadmapView(): ReactNode {
         className="dv-gantt"
         data-wrap={state.fullTitles || undefined}
         ref={scroller}
-        style={{ "--dv-width": `${width}px`, "--dv-side": sideWidth, height } as object}
+        style={{ "--dv-width": `${width}px`, "--dv-side": sideWidth } as object}
       >
         <div className="dv-gantt-head">
           <div className="dv-gantt-corner" ref={corner}>

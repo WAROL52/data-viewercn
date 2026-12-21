@@ -54,6 +54,11 @@
           "target": "~/data-viewercn/model/index.ts"
         },
         {
+          "path": "src/model/intl.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/intl.ts"
+        },
+        {
           "path": "src/model/query.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/model/query.ts"

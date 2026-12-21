@@ -40,7 +40,7 @@ export function useTableRows(rows: TableRow[]) {
   )
   const items = useSyncExternalStore(virtual.subscribe, virtual.items, () => NONE)
   const [sized, setSized] = useState(false)
-  const [height, fill] = useFillHeight()
+  const fill = useFillHeight()
   // The group whose rows are under the header row: the ones before it are left behind.
   const [current, setCurrent] = useState(-1)
   const scrolled = useRef(0)
@@ -94,7 +94,6 @@ export function useTableRows(rows: TableRow[]) {
   return {
     scroller,
     current,
-    height,
     shown,
     /** The space the rows after the last rendered one would take. */
     rest: sized ? Math.max(0, virtual.size() - end) : 0,

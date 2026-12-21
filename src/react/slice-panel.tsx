@@ -24,19 +24,14 @@ const PREFIX = "="
 export function SlicePanel(): ReactNode {
   const { fields, state, result, api, t } = useViewer()
   // As high as the layouts beside it, which end where the window does.
-  const [height, fill] = useFillHeight()
+  const fill = useFillHeight()
   const key = state.slice
   if (!key) return null
   const label = fieldLabel(key, fields[key])
   const chosen = state.sliceValue === undefined ? [] : [PREFIX + state.sliceValue]
   return (
     // Stacked over the layout on a narrow screen, it leaves it most of the window.
-    <aside
-      data-slot="dv-slice"
-      ref={fill}
-      style={{ height }}
-      className="flex max-h-64 flex-col gap-1 sm:max-h-none"
-    >
+    <aside data-slot="dv-slice" ref={fill} className="flex max-h-64 flex-col gap-1 sm:max-h-none">
       <div className="flex items-center justify-between gap-2 ps-2.5">
         <DropdownMenu>
           <DropdownMenuTrigger
