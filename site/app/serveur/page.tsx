@@ -18,8 +18,24 @@ export default function Page() {
         }
       </Code>
 
-      <h2>La route</h2>
+      <p>
+        Il faut en plus <code>@tanstack/react-query</code> pour la vue, et Prisma 7 pour le serveur.
+        Trois fichiers, que voici.
+      </p>
+
+      <h2>La source et la route de lecture</h2>
+      <p>
+        L'option <code>fields</code> donne ce qu'un schéma ne dit pas : un libellé, les couleurs des
+        options. Sans elle, un champ s'appelle comme sa colonne.
+      </p>
       <Example file="server.ts" />
+
+      <h2>La route d'écriture</h2>
+      <p>
+        La source ne fait que lire : l'écriture est la vôtre, avec la même portée. Un message
+        renvoyé par la vue refuse le changement : il s'affiche au-dessus de la vue.
+      </p>
+      <Example file="server-write.ts" />
 
       <h2>La vue</h2>
       <Example file="server-viewer.tsx" />
