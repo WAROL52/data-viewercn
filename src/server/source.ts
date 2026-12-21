@@ -87,6 +87,12 @@ const requestSchema = z.object({
   itemsOnly: z.boolean().optional(),
   chart: chartSchema.optional(),
   locale: localeSchema.optional(),
+  within: z
+    .object({
+      q: z.string().max(2000).default(""),
+      slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+    })
+    .optional(),
 })
 
 /** Where a page starts: in which segment, how far in it, and the item before it. */
@@ -341,14 +347,17 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const within = await scope(context)
     const allowed = Object.keys(within).length ? within : ALL
     // Parsed here: what the browser says its filter means is not to be trusted.
-    const filterQuery = parseQuery(asked.q)
-    const exact = await exactly(filterQuery.groups.flat(), allowed, filter)
-    const filtered = and([
-      allowed,
-      queryWhere(filterQuery, described, { ...filter, exact: (cond) => exact.get(cond) }),
-    ])
     const holding = (wanted: typeof asked.slice): Where =>
       wanted ? valueWhere(described, wanted.field, wanted.value) : ALL
+    const matching = async (q: string): Promise<Where> => {
+      const parsedQuery = parseQuery(q)
+      const exact = await exactly(parsedQuery.groups.flat(), allowed, filter)
+      return queryWhere(parsedQuery, described, { ...filter, exact: (cond) => exact.get(cond) })
+    }
+    // What holds the view, as a dashboard holds its blocks: nothing is counted outside of it.
+    const outer = asked.within
+    const bounds = outer ? and([await matching(outer.q), holding(outer.slice)]) : ALL
+    const filtered = and([allowed, bounds, await matching(asked.q)])
     const sliced = and([filtered, holding(asked.slice)])
     const listed = and([sliced, holding(asked.only)])
 
@@ -376,6 +385,9 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
 
     const summed = asked.aggregate.field ? columns.get(asked.aggregate.field) : undefined
     const totals: Aggregate = summed ? asked.aggregate : { op: "count" }
+    answer.aggregate = summed
+      ? aggregate(await read(listed, [summed]), totals, fields)
+      : answer.total
     if (grouped) answer.groups = await groupsOf(sliced, grouped, totals, { spreads: true })
     const across = asked.columnsBy ? columns.get(asked.columnsBy) : undefined
     if (across && !across.many)

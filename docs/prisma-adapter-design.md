@@ -112,7 +112,15 @@ Le serveur construit le graphique : il lit, pour tous les résultats, les seules
 - `ViewRequest` porte `chart` (validé comme toute entrée) et `locale`, la langue des noms ; la date du jour est celle de la source.
 - Les valeurs d'une liste sont lues triées : sans cela « data, ui » et « ui, data » feraient deux catégories.
 - Coût : une ligne lue par résultat. Il faudra agréger en base au-delà de quelques centaines de milliers de lignes.
-- Les blocs graphiques d'un dashboard ne sont pas encore servis par le serveur.
+
+## Dashboard (quatrième livraison)
+
+Chaque bloc est une vue lue pour elle-même (table paginée, board par colonne, graphique, statistique), tenue à l'intérieur du filtre et du slice du dashboard. Le dashboard, lui, ne demande que des nombres.
+
+- `ViewRequest.within` (`q`, `slice`) s'ajoute aux filtres de la vue ; rien n'est compté en dehors. Le tri du dashboard départage les égalités de celui du bloc, comme dans le navigateur.
+- `ViewResponse.aggregate` porte le calcul demandé sur tous les éléments : c'est le nombre d'une statistique. Une somme ou une moyenne lit une ligne par résultat.
+- `useServerView` donne au dashboard de quoi lire ses blocs (`pages.held`) : l'application n'a rien à câbler.
+- Les filtres suggérés dans un bloc viennent des éléments que ce bloc a reçus.
 
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 

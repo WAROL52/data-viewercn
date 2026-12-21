@@ -163,6 +163,8 @@ export interface ViewResult {
   total: number
   /** The numbers of the board's columns, when a server counted them. */
   columns?: ServerGroup[]
+  /** The calculation over every item, when a server made it over more than it sent. */
+  aggregate?: number | string | null
   /** The chart, when a server built it. */
   chart?: ChartModel
   /** The counts of the slice panel, when a server made them over more than it sent. */
@@ -209,6 +211,8 @@ export interface ViewRequest {
   /** The chart to build over every matching item, its names written for `locale`. */
   chart?: ChartConfig
   locale?: string
+  /** What the view is held within, as a dashboard holds its blocks: their filters add up. */
+  within?: Pick<ViewRequest, "q" | "slice">
 }
 /** A group counted over every item of it, whether or not its items have been sent. */
 export interface ServerGroup {
@@ -222,6 +226,8 @@ export interface ViewResponse {
   items: Item[]
   /** How many items match, over all pages. */
   total: number
+  /** The calculation the view asks for, over every item that matches. */
+  aggregate?: number | string | null
   /** Left out on the last page. */
   next?: string
   groups?: ServerGroup[]
@@ -249,13 +255,25 @@ export function toRequest(state: ViewState): ViewRequest {
   }
 }
 
+/** The request of a view held within another: the order of that one settles what its own leaves. */
+export function heldRequest(state: ViewState, outer: ViewState): ViewRequest {
+  const request = toRequest(state)
+  const { q, slice } = toRequest(outer)
+  const sorted = new Set(request.sort.map((rule) => rule.field))
+  return {
+    ...request,
+    sort: [...request.sort, ...outer.sort.filter((rule) => !sorted.has(rule.field))],
+    within: { q, ...(slice ? { slice } : {}) },
+  }
+}
+
 /**
  * The view of the pages a server has sent so far, with its numbers over every item. `items` are
  * all of the pages, `answer` what the last one said.
  */
 export function serverResult(
   items: Item[],
-  answer: Pick<ViewResponse, "total" | "groups" | "slices" | "columns" | "chart">,
+  answer: Pick<ViewResponse, "total" | "groups" | "slices" | "columns" | "chart" | "aggregate">,
   fields: Fields,
   group?: string,
 ): ViewResult {
@@ -276,6 +294,7 @@ export function serverResult(
     ...(answer.slices ? { slices: answer.slices } : {}),
     ...(answer.columns ? { columns: answer.columns } : {}),
     ...(answer.chart ? { chart: answer.chart } : {}),
+    ...(answer.aggregate === undefined ? {} : { aggregate: answer.aggregate }),
   }
 }
 

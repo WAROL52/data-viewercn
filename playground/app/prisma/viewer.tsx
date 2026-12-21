@@ -6,10 +6,11 @@ import { useState } from "react"
 import type { ViewRequest, ViewResponse } from "../../../src/model/engine.ts"
 import type { Fields, Item } from "../../../src/model/fields.ts"
 import { ItemDetail } from "../../../src/react/detail.tsx"
+import { Layouts } from "../../../src/react/layouts.tsx"
 import { Toolbar } from "../../../src/react/toolbar.tsx"
 import { useServerView } from "../../../src/react/use-server-view.ts"
+import { useStoredDashboard } from "../../../src/react/use-stored-dashboard.ts"
 import { useViewState } from "../../../src/react/use-view-state.ts"
-import { Sliced, ViewBody } from "../../../src/react/view-body.tsx"
 import { DataViewer } from "../../../src/react/viewer.tsx"
 
 async function load(request: ViewRequest, { signal }: { signal: AbortSignal }) {
@@ -31,6 +32,7 @@ function View({ fields }: { fields: Fields }) {
     navigate: (next, mode) => router[mode](next ? `${pathname}?${next}` : pathname),
   })
   const view = useServerView({ fields, state, load })
+  const [dashboard, setDashboard] = useStoredDashboard()
 
   async function save(item: Item, patch: Record<string, unknown>) {
     const response = await fetch(`/api/issues/${item.id}`, {
@@ -53,9 +55,7 @@ function View({ fields }: { fields: Fields }) {
       onItemChange={save}
     >
       <Toolbar />
-      <Sliced>
-        <ViewBody />
-      </Sliced>
+      <Layouts dashboard={dashboard} onDashboardChange={setDashboard} />
       <ItemDetail />
     </DataViewer>
   )

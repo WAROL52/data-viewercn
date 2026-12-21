@@ -7,7 +7,7 @@ import { afterAll, beforeAll, inject, test } from "vitest"
 import { z } from "zod"
 import { createClient } from "../../playground/prisma/client.ts"
 import { buildChartModel } from "../model/chart.ts"
-import { runView, toRequest } from "../model/engine.ts"
+import { aggregate as aggregateOf, heldRequest, runView, toRequest } from "../model/engine.ts"
 import type { Item } from "../model/fields.ts"
 import {
   CHART_TYPES,
@@ -581,6 +581,53 @@ test.each(CHARTS)("the chart %j is the one the browser draws", async (asked) => 
   assert.deepEqual(answer.items, [])
   // As it crosses the network.
   assert.deepEqual(JSON.parse(JSON.stringify(answer.chart)), JSON.parse(JSON.stringify(browser)))
+})
+
+const BLOCKS: [Partial<ViewState>, Partial<ViewState>][] = [
+  [{ q: "-title:audit*" }, {}],
+  [{ q: "status:todo OR priority:high" }, { q: "title:cart* OR title:login" }],
+  [{ q: "assignee:@me" }, { sort: [{ field: "title", dir: "desc" }] }],
+  [
+    { slice: "status", sliceValue: "todo" },
+    { slice: "priority", sliceValue: "high" },
+  ],
+  [{ sort: [{ field: "estimate", dir: "asc" }] }, { sort: [{ field: "status", dir: "desc" }] }],
+  [{ q: "labels:ui" }, { q: "ZOÉ" }],
+]
+
+test.each(BLOCKS)("a view held within %j shows what %j shows of it", async (outer, inner) => {
+  const [dashboard, block] = [state(outer), state(inner)]
+  const context = { today: TODAY, me: "Ana" }
+  const browser = runView(
+    runView(items, source.fields, dashboard, context).items,
+    source.fields,
+    block,
+    context,
+  )
+  const answer = await source.query({ ...heldRequest(block, dashboard), limit: 200 }, { me: "Ana" })
+  assert.deepEqual(
+    answer.items.map((i) => i.id),
+    browser.items.map((i) => i.id),
+  )
+  assert.equal(answer.total, browser.total)
+})
+
+test("the numbers carry the total the view asks for, over every item", async () => {
+  for (const aggregate of [
+    { op: "count" },
+    { op: "sum", field: "estimate" },
+    { op: "avg", field: "estimate" },
+    { op: "max", field: "secret" },
+  ] as const) {
+    const view = state({ q: "-status:done", aggregate })
+    const answer = await source.query({ ...toRequest(view), limit: 0 }, {})
+    const visible = runView(items, source.fields, view, { today: TODAY }).items
+    assert.equal(
+      answer.aggregate,
+      aggregate.op === "max" ? visible.length : aggregateOf(visible, aggregate, source.fields),
+      aggregate.op,
+    )
+  }
 })
 
 test("a chart is named in the reader's language, and refused when it is not one", async () => {

@@ -488,6 +488,19 @@ checks["server chart: the numbers are of every item, and none is sent"] = async 
   await becomes(pageStatus, null)
 }
 
+checks["server dashboard: each block is read on its own, over every item"] = async () => {
+  await open("/prisma?layout=dashboard")
+  js(`localStorage.removeItem("data-viewercn:dashboard")`)
+  await open("/prisma?layout=dashboard")
+  const stat = () => js(`document.querySelector(".dv-stat-value strong")?.textContent ?? null`)
+  const table = () => labels("[data-slot=dashboard-block] [data-slot=dv-pages] [role=status]")
+  await becomes(stat, "240")
+  await becomes(table, ["50 of 240 items loaded"])
+  // The dashboard's own filter holds every block.
+  await open("/prisma?layout=dashboard&q=status%3Adone")
+  await until(stat, (n) => Number(n) > 0 && Number(n) < 240)
+}
+
 for (const scheme of ["light", "dark"]) {
   checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {
     browser("set", "media", scheme)

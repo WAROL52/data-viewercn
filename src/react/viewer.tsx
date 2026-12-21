@@ -62,6 +62,11 @@ export interface Pages {
   retry: () => void
   /** The view is made of numbers alone: there are no items to load. */
   whole?: boolean
+  /** Reads a view held within this one, on its own: a block of a dashboard. */
+  held?: (
+    view: { state: ViewState; within: ViewState; numbers: boolean },
+    render: (view: { result: ViewResult; pages: Pages }) => ReactNode,
+  ) => ReactNode
   /** For a board, whose columns are read on their own: the pages of each, by value. */
   columns?: Record<string, ColumnPages> | undefined
 }

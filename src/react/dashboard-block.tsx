@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Toggle } from "@/components/ui/toggle"
 import { blockState, type DashBlock } from "../model/dashboard.ts"
-import { aggregate } from "../model/engine.ts"
-import { fieldLabel } from "../model/fields.ts"
+import { aggregate, type ViewResult } from "../model/engine.ts"
+import { fieldLabel, type Item } from "../model/fields.ts"
 import { AGG_OPS, type AggOp, type ViewState } from "../model/state.ts"
 import { viewParams } from "../model/store.ts"
 import { formatAggregate } from "../model/table.ts"
@@ -26,19 +26,22 @@ import { Choose } from "./menu-row.tsx"
 import { ViewOptions } from "./toolbar.tsx"
 import { Boxed } from "./use-fill-height.ts"
 import { Sliced, ViewBody } from "./view-body.tsx"
-import { DataViewer, useViewer } from "./viewer.tsx"
+import { DataViewer, type Pages, useViewer } from "./viewer.tsx"
 
 /** The one number of a stat block. */
 function Stat(): ReactNode {
-  const { fields, state, result, t, locale } = useViewer()
+  const { fields, state, result, pages, t, locale } = useViewer()
   const { op, field } = state.aggregate
+  // A server's numbers on their way: none is better than a wrong one.
+  if (pages?.loading && result.aggregate === undefined)
+    return <p className="dv-empty">{t("common.loading")}</p>
+  const value =
+    result.aggregate === undefined
+      ? aggregate(result.items, state.aggregate, fields)
+      : result.aggregate
   return (
     <p className="dv-stat-value">
-      <strong>
-        {op === "count"
-          ? result.items.length
-          : formatAggregate(aggregate(result.items, state.aggregate, fields), locale)}
-      </strong>
+      <strong>{op === "count" ? result.total : formatAggregate(value, locale)}</strong>
       <span>
         {field ? `${t(`agg.${op}`)}, ${fieldLabel(field, fields[field])}` : t(`agg.${op}`)}
       </span>
@@ -129,11 +132,13 @@ export function BlockView({ block, onViewChange, heading, actions }: BlockViewPr
         <p>{block.text}</p>
       </>
     )
-  return (
+  const viewer = (read: { items: Item[] } | { result: ViewResult; pages: Pages }): ReactNode => (
     <DataViewer
       aria-label={block.title}
       fields={fields}
-      items={parent.result.items}
+      {...("result" in read
+        ? { result: read.result, pages: read.pages, items: read.result.items }
+        : read)}
       value={value}
       onValueChange={change}
       locale={parent.locale}
@@ -185,4 +190,9 @@ export function BlockView({ block, onViewChange, heading, actions }: BlockViewPr
       <ItemDetail />
     </DataViewer>
   )
+  // Items a server holds: it reads the block's view of them. Else they are those of the dashboard.
+  const held = parent.pages?.held
+  return held
+    ? held({ state: value, within: parent.state, numbers: block.kind === "stat" }, viewer)
+    : viewer({ items: parent.result.items })
 }

@@ -6,9 +6,15 @@
  * on their own. The app provides the `QueryClientProvider`.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback, useMemo, useRef } from "react"
+import { createElement, type ReactNode, useCallback, useMemo, useRef } from "react"
 import { defaultColumnKey } from "../model/board.ts"
-import { serverResult, toRequest, type ViewRequest, type ViewResult } from "../model/engine.ts"
+import {
+  heldRequest,
+  serverResult,
+  toRequest,
+  type ViewRequest,
+  type ViewResult,
+} from "../model/engine.ts"
 import type { Fields, Item } from "../model/fields.ts"
 import { resolveChart, type ViewState } from "../model/state.ts"
 import { type LoadPage, pagesOptions, useColumnPages } from "./use-column-pages.ts"
@@ -25,28 +31,42 @@ export interface ServerViewOptions {
   locale?: string
   /** What tells this data from other data in the query cache: a project, a team. */
   queryKey?: readonly unknown[]
+  /** The view this one is held within, as a dashboard holds its blocks. */
+  within?: ViewState | undefined
+  /** Only the numbers are wanted: no item. */
+  numbers?: boolean | undefined
 }
 
-export function useServerView({
-  fields,
-  state,
-  load,
-  limit,
-  locale,
-  queryKey = [],
-}: ServerViewOptions) {
+/** A view held within another, read by a component of its own: each has its queries. */
+function Held({
+  render,
+  ...options
+}: ServerViewOptions & {
+  render: (view: ReturnType<typeof useServerView>) => ReactNode
+}): ReactNode {
+  return render(useServerView(options))
+}
+
+export function useServerView(options: ServerViewOptions) {
+  const { fields, state, load, limit, locale, queryKey = [], within, numbers } = options
   const client = useQueryClient()
   // What doesn't change the data, like the item that is open, is not in the request.
-  const request: ViewRequest = { ...toRequest(state), ...(limit ? { limit } : {}) }
+  const request: ViewRequest = {
+    ...(within ? heldRequest(state, within) : toRequest(state)),
+    ...(limit ? { limit } : {}),
+  }
   const columnsBy =
     state.layout === "board" ? (state.columns ?? defaultColumnKey(fields)) : undefined
   // A chart is built by the server over every item: none is sent.
   const chart = state.layout === "chart" ? resolveChart(state.chart, fields) : undefined
-  const overview: ViewRequest = columnsBy
-    ? { ...request, columnsBy, limit: 0 }
-    : chart
-      ? { ...request, chart, ...(locale ? { locale } : {}), limit: 0 }
-      : request
+  // A stat is one number, and a dashboard shows its items in blocks, each read on its own.
+  const whole = Boolean(chart) || Boolean(numbers) || state.layout === "dashboard"
+  const overview: ViewRequest = {
+    ...request,
+    ...(columnsBy ? { columnsBy } : {}),
+    ...(chart ? { chart, ...(locale ? { locale } : {}) } : {}),
+    ...(columnsBy || whole ? { limit: 0 } : {}),
+  }
   const key = ["data-viewercn", ...queryKey]
   const view = useInfiniteQuery(pagesOptions(key, overview, load))
   const { data, hasNextPage, isFetching, error, fetchNextPage } = view
@@ -102,7 +122,8 @@ export function useServerView({
     loading,
     loadMore,
     retry,
-    ...(chart ? { whole: true } : {}),
+    ...(whole ? { whole: true } : {}),
+    held: (view, render) => createElement(Held, { ...options, ...view, render }),
     ...(columnsBy
       ? {
           columns: Object.fromEntries(

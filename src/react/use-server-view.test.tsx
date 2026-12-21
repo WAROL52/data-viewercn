@@ -4,9 +4,11 @@ import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { expect, test, vi } from "vitest"
 import { buildChartModel } from "../model/chart.ts"
+import type { DashboardDef } from "../model/dashboard.ts"
 import { runView, toRequest, type ViewRequest, type ViewResponse } from "../model/engine.ts"
 import { field, type Item } from "../model/fields.ts"
 import { defaultState, type ViewState } from "../model/state.ts"
+import { DashboardView } from "./dashboard.tsx"
 import { PageStatus } from "./page-status.tsx"
 import { SlicePanel } from "./slice-panel.tsx"
 import { useServerView } from "./use-server-view.ts"
@@ -49,7 +51,7 @@ async function load(request: ViewRequest): Promise<ViewResponse> {
   if (gate && part === gate.column) await gate.open
   const state = {
     ...defaultState(),
-    q: request.q,
+    q: [request.within?.q, request.q].filter(Boolean).join(" "),
     ...(request.group ? { group: request.group } : {}),
   }
   const view = runView(items, fields, state)
@@ -81,6 +83,7 @@ async function load(request: ViewRequest): Promise<ViewResponse> {
     answer.chart = buildChartModel(view.items, fields, request.chart, {
       ...(request.locale ? { locale: request.locale } : {}),
     })
+  if (request.within) answer.aggregate = held.length
   if (request.sliceBy)
     answer.slices = [
       { value: "todo", count: 70 },
@@ -340,6 +343,54 @@ test("a chart is named in the language given, and waits for its own numbers", as
     </QueryClientProvider>,
   )
   await waitFor(() => expect(asked[0]?.locale).toBe("fr"))
+})
+
+test("each block of a dashboard is read on its own, within the dashboard's filter", async () => {
+  asked.length = 0
+  failing = false
+  const dashboard: DashboardDef = {
+    sections: [{ id: "s1", layout: "thirds", height: "m" }],
+    blocks: [
+      { id: "b1", kind: "stat", title: "Done", section: "s1", slot: 0, view: "q=status%3Adone" },
+      { id: "b2", kind: "table", title: "Rows", section: "s1", slot: 1 },
+      { id: "b3", kind: "text", title: "Note", section: "s1", slot: 2, text: "Hello" },
+    ],
+  }
+  function Board() {
+    const state: ViewState = { ...defaultState(), layout: "dashboard", q: "Issue" }
+    const view = useServerView({ fields, state, load })
+    return (
+      <DataViewer
+        aria-label="Issues"
+        fields={fields}
+        value={state}
+        onValueChange={() => {}}
+        result={view.result}
+        pages={view.pages}
+      >
+        <DashboardView value={dashboard} onValueChange={() => {}} />
+      </DataViewer>
+    )
+  }
+  const errors = vi.spyOn(console, "error")
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Board />
+    </QueryClientProvider>,
+  )
+  const stat = () => screen.getByRole("region", { name: "Done" })
+  await waitFor(() => expect(stat().textContent).toContain("20"), { timeout: 10_000 })
+  const table = screen.getByRole("region", { name: "Rows" })
+  await waitFor(() => expect(table.textContent).toContain("30 of 90 items loaded"))
+  // The dashboard itself asks for numbers alone.
+  expect(asked.find((r) => !r.within)).toMatchObject({ limit: 0, q: "Issue" })
+  expect(asked.find((r) => r.q === "status:done")).toMatchObject({
+    limit: 0,
+    within: { q: "Issue" },
+  })
+  // Nothing of a block's view lands on its element by mistake.
+  expect(errors.mock.calls.filter(([message]) => String(message).includes("for prop"))).toEqual([])
+  errors.mockRestore()
 })
 
 test("a column that fails is said", async () => {
