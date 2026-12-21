@@ -1,0 +1,260 @@
+"use client"
+
+/** Board layout (Q16): the `board` primitive rendered as lanes of columns of cards. */
+import { createParts } from "@ui-sdk/react/primitive"
+import { EllipsisIcon } from "lucide-react"
+import { type ReactNode, useMemo, useState } from "react"
+import { flushSync } from "react-dom"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { board } from "../core/board/board.ts"
+import {
+  boardListKey,
+  boardLists,
+  boardPatch,
+  buildBoard,
+  cardFieldKeys,
+  parseBoardListKey,
+} from "../model/board.ts"
+import { aggregate } from "../model/engine.ts"
+import { fieldLabel, type Item, itemTitle } from "../model/fields.ts"
+import { cellText, groupSpread, moveColumn, sharesOf } from "../model/table.ts"
+import { AddColumn, ColumnHead, LimitDialog } from "./board-column.tsx"
+import { MoreCards } from "./board-more.tsx"
+import { GroupLine } from "./group-line.tsx"
+import { RowMenu } from "./row-menu.tsx"
+import { useFillHeight } from "./use-fill-height.ts"
+import { useMenus } from "./use-menus.ts"
+import { useViewer } from "./viewer.tsx"
+
+const parts = createParts(board, { root: "div", column: "div", list: "div", card: "div" })
+
+export function BoardView(): ReactNode {
+  const { fields, state, result, t, locale, api, commit, editable, pages } = useViewer()
+  const model = useMemo(
+    () => buildBoard(result.items, fields, state, result),
+    [result, fields, state],
+  )
+  // The lanes folded away take no card moves.
+  const closed = useMemo(
+    () => new Set(model.laneKey ? (state.closed ?? []) : []),
+    [model, state.closed],
+  )
+  const lists = useMemo(
+    () => boardLists({ ...model, lanes: model.lanes.filter((l) => !closed.has(l.key)) }),
+    [model, closed],
+  )
+  const shownIds = useMemo(() => Object.values(lists).flat(), [lists])
+  const byId = useMemo(() => new Map(result.items.map((i) => [String(i.id), i])), [result.items])
+  const labels = useMemo(
+    () => Object.fromEntries([...byId].map(([id, item]) => [id, itemTitle(item, fields)])),
+    [byId, fields],
+  )
+  const listLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        model.lanes.flatMap((lane) =>
+          model.columns.map((column) => [
+            boardListKey(lane.key, column.key),
+            [lane.label, column.label || t("common.noValue")].filter(Boolean).join(" · "),
+          ]),
+        ),
+      ),
+    [model, t],
+  )
+  const noValue = t("common.noValue")
+  const menuOf = useMenus()
+  const [height, fill] = useFillHeight()
+  const [limiting, setLimiting] = useState<string | null>(null)
+  const columns = model.columns.map((column, index) => {
+    const cards = model.lanes.flatMap((lane) => lane.cells[index] as Item[])
+    const { op, field } = state.aggregate
+    // A server has counted the cards it has not sent.
+    const counted = result.columns?.find((c) => c.key === column.key)
+    const total =
+      op === "sum"
+        ? counted
+          ? counted.aggregate
+          : aggregate(cards, state.aggregate, fields)
+        : null
+    return {
+      column,
+      name: column.label || noValue,
+      count: result.columns ? (counted?.count ?? 0) : cards.length,
+      sum:
+        total === null
+          ? undefined
+          : `${fieldLabel(String(field), fields[String(field)])}: ${total}`,
+    }
+  })
+  const shownFields = cardFieldKeys(fields, state)
+  // More cards come at the end of the last lane open, under those there are.
+  const lastOpen = model.lanes.filter((lane) => !closed.has(lane.key)).at(-1)?.key
+  const keys = model.columns.map((c) => c.key)
+  const columnLabels = Object.fromEntries(
+    columns.map((head) => [head.column.key, t("board.column", { column: head.name })]),
+  )
+  /** Keeps the hidden columns where they are, and puts the shown ones in their new order. */
+  const orderColumns = (shown: string[]): void => {
+    let next = 0
+    void api.setColumnOrder(
+      model.options.map((c) => (keys.includes(c.key) ? (shown[next++] as string) : c.key)),
+    )
+  }
+  return (
+    <>
+      <parts.Root
+        lists={lists}
+        labels={labels}
+        listLabels={listLabels}
+        label={t("layout.board")}
+        columns={keys}
+        columnLabels={columnLabels}
+        onColumnsChange={orderColumns}
+        columnStep={flushSync}
+        readOnly={!editable}
+        onOpen={(id) => api.openItem(id)}
+        onMenu={(id, { event }) => void menuOf(id).open({ anchor: event.target as Element })}
+        onListsChange={(_next, details) => {
+          const { lane, column } = parseBoardListKey(details.to)
+          void commit(byId.get(details.key) as Item, boardPatch(model, column, lane))
+        }}
+        className="dv-board"
+        data-summed={state.aggregate.op === "sum" ? "" : undefined}
+        ref={fill}
+        style={{ "--dv-columns": model.columns.length, height } as object}
+      >
+        {({ order }) => (
+          <>
+            {/* The names stay at the top while the cards scroll. */}
+            <div className="dv-board-head">
+              {order.map((key, index) => {
+                const head = columns[keys.indexOf(key)] as (typeof columns)[number]
+                return (
+                  <ColumnHead
+                    key={key}
+                    head={parts.Column}
+                    {...head}
+                    first={index === 0}
+                    last={index === order.length - 1}
+                    onLimit={() => setLimiting(key)}
+                    onMove={(to) => orderColumns(moveColumn(order, key, to))}
+                  />
+                )
+              })}
+              <AddColumn
+                columns={model.options.map((c) => ({ key: c.key, name: c.label || noValue }))}
+              />
+            </div>
+            {model.lanes.map((lane) => {
+              const open = !closed.has(lane.key)
+              const items = lane.cells.flat()
+              const counted = result.groups?.find((g) => g.key === lane.key)
+              const color = model.laneKey
+                ? fields[model.laneKey]?.options?.find((o) => o.value === lane.key)?.color
+                : undefined
+              return (
+                <Collapsible
+                  key={lane.key}
+                  className="dv-lane"
+                  open={open}
+                  onOpenChange={(next) => {
+                    const others = [...closed].filter((k) => k !== lane.key)
+                    void api.setClosed(next ? others : [...others, lane.key])
+                  }}
+                >
+                  {model.laneKey ? (
+                    <h3 className="dv-lane-head">
+                      <CollapsibleTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            className="h-auto w-full justify-start rounded-none p-0 font-semibold whitespace-normal"
+                          />
+                        }
+                      >
+                        <GroupLine
+                          color={color}
+                          label={lane.label}
+                          count={counted?.count ?? items.length}
+                          aggregate={
+                            counted ? counted.aggregate : aggregate(items, state.aggregate, fields)
+                          }
+                          spread={
+                            counted?.spread
+                              ? sharesOf(fields, counted.spread)
+                              : groupSpread(items, fields, model.laneKey)
+                          }
+                        />
+                      </CollapsibleTrigger>
+                    </h3>
+                  ) : null}
+                  <CollapsibleContent className="dv-columns">
+                    {order.map((column) => {
+                      const index = keys.indexOf(column)
+                      const key = boardListKey(lane.key, column)
+                      return (
+                        <div key={key} className="dv-column">
+                          <parts.List value={key}>
+                            {(lane.cells[index] as Item[]).map((item) => {
+                              const id = String(item.id)
+                              return (
+                                <parts.Card key={id} value={id}>
+                                  <strong>{labels[id]}</strong>
+                                  <DropdownMenuTrigger
+                                    controller={menuOf(id)}
+                                    tabIndex={-1}
+                                    data-card-menu=""
+                                    aria-label={t("table.actions", { item: id })}
+                                    render={<Button variant="ghost" size="icon-xs" />}
+                                  >
+                                    <EllipsisIcon aria-hidden="true" />
+                                  </DropdownMenuTrigger>
+                                  <span className="dv-card-fields">
+                                    {shownFields.map((k) => {
+                                      const text = cellText(fields[k], item[k], locale)
+                                      const color = fields[k]?.options?.find(
+                                        (o) => o.value === item[k],
+                                      )?.color
+                                      return text ? (
+                                        <span
+                                          key={k}
+                                          data-type={fields[k]?.type}
+                                          style={
+                                            color ? ({ "--dv-color": color } as object) : undefined
+                                          }
+                                        >
+                                          {text}
+                                        </span>
+                                      ) : null
+                                    })}
+                                  </span>
+                                </parts.Card>
+                              )
+                            })}
+                          </parts.List>
+                          {pages?.columns?.[column]?.hasMore && lane.key === lastOpen ? (
+                            <MoreCards
+                              pages={pages.columns[column]}
+                              column={(columns[index] as (typeof columns)[number]).name}
+                            />
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </CollapsibleContent>
+                </Collapsible>
+              )
+            })}
+          </>
+        )}
+      </parts.Root>
+      {/* Outside the board, so the keys pressed in a menu don't move its cards. */}
+      {shownIds.map((id) => (
+        <RowMenu key={id} item={byId.get(id) as Item} controller={menuOf(id)} />
+      ))}
+      <LimitDialog column={limiting} onClose={() => setLimiting(null)} />
+    </>
+  )
+}

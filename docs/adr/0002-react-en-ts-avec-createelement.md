@@ -1,5 +1,7 @@
 # 0002 — Composants React écrits en `.ts` avec `createElement`
 
+> **Remplacé.** Remplacé par les ADR 0004 et 0006 : adaptateur React en `.tsx`, rendu des parties par `createParts`.
+
 ## Contexte
 
 Les tests s'exécutent avec `node --test` directement sur les fichiers `.ts` (ADR 0001). Node retire les types mais ne transforme pas le JSX. Les fichiers de la registry sont copiés tels quels chez l'utilisateur : ils doivent compiler dans son projet sans réglage spécial.

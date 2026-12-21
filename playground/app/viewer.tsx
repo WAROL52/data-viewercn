@@ -1,105 +1,92 @@
 "use client"
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
-import { type DashboardDef, defaultDashboard } from "../../src/core/dashboard.ts"
-import type { Fields, Item } from "../../src/core/fields.ts"
-import { parseState, serializeState, type ViewState } from "../../src/core/state.ts"
-import { createStorageViewStore } from "../../src/core/store.ts"
-import { createHistoryAdapter } from "../../src/core/url-adapter.ts"
-import { BoardView } from "../../src/react/board.ts"
-import { ChartView } from "../../src/react/chart.ts"
-import { DataViewer } from "../../src/react/core.ts"
-import { DashboardView } from "../../src/react/dashboard.ts"
-import { RoadmapView } from "../../src/react/roadmap.ts"
-import { TableView } from "../../src/react/table.ts"
-import { ViewTabs } from "../../src/react/tabs.ts"
+import { Copy, Trash2 } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useState } from "react"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import type { Calendar } from "../../src/model/calendar.ts"
+import type { Fields, Item } from "../../src/model/fields.ts"
+import { createStorageViewStore, type ViewStore } from "../../src/model/store.ts"
+import { ItemDetail } from "../../src/react/detail.tsx"
+import { Layouts } from "../../src/react/layouts.tsx"
+import { Toolbar } from "../../src/react/toolbar.tsx"
+import { useStoredDashboard } from "../../src/react/use-stored-dashboard.ts"
+import { useViewState } from "../../src/react/use-view-state.ts"
+import { CopyLink, DashboardMenu, ExportMenu, FullScreen } from "../../src/react/view-actions.tsx"
+import { ViewHeader } from "../../src/react/view-header.tsx"
+import { ViewTabs } from "../../src/react/view-tabs.tsx"
+import { DataViewer } from "../../src/react/viewer.tsx"
 
-const layouts = {
-  table: TableView,
-  board: BoardView,
-  roadmap: RoadmapView,
-  chart: ChartView,
-  dashboard: DashboardView,
-}
 const TODAY = "2026-03-10"
 
-/** `mode="ssr"` is read-only links and GET forms. `csr` and `hybrid` use the History API. */
+/**
+ * `ssr`: the server renders the page for the URL it got, then the page takes over.
+ * `csr`: nothing renders on the server. `hybrid`: like `ssr`, with edits kept in memory.
+ */
 export function Viewer(props: {
   mode: "ssr" | "csr" | "hybrid"
   fields: Fields
   data: Item[]
-  search: string
-  basePath: string
+  /** Days to mark, which the page then lets the reader edit. */
+  calendar?: Calendar
 }) {
-  if (props.mode === "ssr") {
-    return (
-      <DataViewer
-        fields={props.fields}
-        data={props.data}
-        state={parseState(new URLSearchParams(props.search), props.fields)}
-        basePath={props.basePath}
-        layouts={layouts}
-        today={TODAY}
-      />
-    )
-  }
-  return <Interactive {...props} mode={props.mode} />
-}
-
-function Interactive(props: {
-  mode: "ssr" | "csr" | "hybrid"
-  fields: Fields
-  data: Item[]
-  search: string
-  basePath: string
-}) {
-  const [mounted, setMounted] = useState(props.mode === "hybrid")
+  const [mounted, setMounted] = useState(props.mode !== "csr")
   useEffect(() => setMounted(true), [])
-  const adapter = useMemo(
-    () => (typeof window === "undefined" ? undefined : createHistoryAdapter(window)),
-    [],
-  )
-  const subscribe = useCallback(
-    (cb: () => void) => adapter?.subscribe(cb) ?? (() => undefined),
-    [adapter],
-  )
-  const search = useSyncExternalStore(
-    subscribe,
-    () => window.location.search,
-    () => props.search,
-  )
+  const router = useRouter()
+  const pathname = usePathname()
+  const search = useSearchParams().toString()
+  const [value, onValueChange] = useViewState(props.fields, {
+    search,
+    navigate: (next, mode) => router[mode](next ? `${pathname}?${next}` : pathname),
+  })
   const [items, setItems] = useState(props.data)
-  const [dashboard, setDashboard] = useState<DashboardDef>(defaultDashboard)
-  const store = useMemo(
-    () => (typeof window === "undefined" ? undefined : createStorageViewStore(window.localStorage)),
-    [],
-  )
-  const state = parseState(new URLSearchParams(search), props.fields)
+  const [calendar, setCalendar] = useState(props.calendar)
+  const [dashboard, setDashboard] = useStoredDashboard()
+  const [store, setStore] = useState<ViewStore>()
+  useEffect(() => setStore(createStorageViewStore(window.localStorage)), [])
   if (!mounted) return <p>Loading…</p>
-  const setState = (next: ViewState, mode?: "push" | "replace") =>
-    adapter?.write(serializeState(next), mode)
   return (
     <DataViewer
+      aria-label="Issues"
       fields={props.fields}
-      data={items}
-      state={state}
-      onStateChange={setState}
-      basePath={props.basePath}
-      layouts={layouts}
+      items={items}
+      value={value}
+      onValueChange={onValueChange}
       today={TODAY}
-      onItemChange={(item, patch) =>
-        setItems((all) => all.map((i) => (i.id === item.id ? { ...i, ...patch } : i)))
+      {...(calendar ? { calendar, onCalendarChange: setCalendar } : {})}
+      // The actions are the app's own: these two show where they go.
+      itemActions={(item) => (
+        <>
+          <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(String(item.title))}>
+            <Copy aria-hidden="true" />
+            Copy title
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => setItems((all) => all.filter((i) => i.id !== item.id))}
+          >
+            <Trash2 aria-hidden="true" />
+            Delete
+          </DropdownMenuItem>
+        </>
+      )}
+      onItemChange={
+        props.mode === "ssr"
+          ? undefined
+          : (item, patch) =>
+              setItems((all) => all.map((i) => (i.id === item.id ? { ...i, ...patch } : i)))
       }
-      dashboard={dashboard}
-      onDashboardChange={setDashboard}
-      actions={[
-        {
-          id: "copy",
-          label: "Copy id",
-          onSelect: (i) => void navigator.clipboard?.writeText(String(i.id)),
-        },
-      ]}
     >
+      {/* The app places the tools it wants here, its own among them. */}
+      <ViewHeader title="@demo's untitled project">
+        <CopyLink />
+        <ExportMenu name="issues" />
+        <FullScreen />
+        <DashboardMenu value={dashboard} onValueChange={setDashboard} />
+      </ViewHeader>
       {store ? <ViewTabs store={store} /> : null}
+      <Toolbar />
+      <Layouts dashboard={dashboard} onDashboardChange={setDashboard} />
+      <ItemDetail />
     </DataViewer>
   )
 }

@@ -1,5 +1,7 @@
 # 0001 — Mêmes outils qu'api-storecn et couverture à 100 %
 
+> **Remplacé.** Remplacé par l'ADR 0006 pour les outils de test et de couverture.
+
 ## Contexte
 
 data-viewercn est distribué comme code source via un registry shadcn, comme api-storecn (cité en modèle en Q11). Le code installé chez l'utilisateur n'a aucun garde-fou à l'exécution : seuls nos tests protègent le cœur (parseur de `q`, sérialisation d'URL, agrégats), dont les URL partagées dépendent (Q6, Q12, Q21).

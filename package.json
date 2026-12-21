@@ -6,30 +6,52 @@
   "license": "MIT",
   "description": "Vues de données (Table, Board, Roadmap, Chart, Dashboard) distribuées comme code source via un registry shadcn.",
   "scripts": {
-    "test": "node --test src/*/*.test.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.react.json --noEmit",
+    "test": "vitest run",
+    "generate": "pnpm --filter data-viewercn-playground exec prisma generate",
+    "typecheck": "pnpm run generate && tsc -p tsconfig.model.json && tsc -p tsconfig.json",
     "biome": "biome ci .",
-    "coverage": "node scripts/check-coverage.mjs",
-    "check": "pnpm run typecheck && pnpm run biome && pnpm run test && pnpm run coverage",
+    "coverage": "vitest run --coverage",
+    "check": "pnpm run typecheck && pnpm run biome && pnpm run coverage",
+    "registry": "node scripts/build-registry.mjs",
     "test:install": "node scripts/check-install.mjs",
     "playground": "pnpm run playground:dev",
     "playground:dev": "pnpm --filter data-viewercn-playground dev",
     "playground:test": "node scripts/playground-test.mjs",
+    "test:browser": "node scripts/browser-test.mjs",
     "playground:build": "pnpm --filter data-viewercn-playground build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tanstack/react-query": "5.108.9",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "24.3.0",
-    "typescript": "5.9.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
+    "@vitest/coverage-v8": "^5.1.2",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "jsdom": "^31.0.1",
-    "@types/jsdom": "^30.0.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "shadcn": "^4.24.1",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "5.9.2",
+    "vitest": "^5.1.2",
+    "zod": "4.6.7"
   },
   "engines": {
     "node": ">=22.18"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.21.0",
+  "dependencies": {
+    "echarts": "6.1.0"
+  }
 }

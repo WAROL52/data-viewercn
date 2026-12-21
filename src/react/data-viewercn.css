@@ -1,0 +1,1509 @@
+/* The look of data-viewercn's layouts (table, board, roadmap, chart, dashboard), drawn with the theme
+   of your shadcn project. The header, tabs and filter bar are shadcn components and need none of
+   this. Import it in the global stylesheet, after Tailwind. */
+@layer components {
+  /* One gap between the header, the tabs, the filter line and the layout. */
+  [data-slot="viewer"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  :where([data-slot="viewer"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    color: var(--foreground);
+  }
+
+  /* Full screen: the viewer covers the page, under its own menus and dialogs. */
+  [data-slot="viewer"][data-full] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    overflow: auto;
+    padding: 1rem;
+    background: var(--background);
+    justify-content: flex-start;
+  }
+
+  :where([data-slot="dv-dashboard-bar"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dv-empty {
+    color: var(--muted-foreground);
+  }
+
+  /* Table: one grid, so the columns of every row line up. A column is never narrower than what it
+     holds: on a narrow screen the table scrolls, and the first column, the titles, stays. */
+  [data-slot="table"] {
+    display: grid;
+    grid-template-columns: var(--dv-template);
+    grid-auto-rows: max-content;
+    align-content: start;
+    /* Until the table has measured the height left in the window. */
+    height: 70dvh;
+    overflow: auto;
+    /* A cell focused by keyboard is not left under the header row. */
+    --dv-head-height: 2.375rem;
+    scroll-padding-block-start: var(--dv-head-height);
+    /* Scrolling to a focused cell leaves room for the titles pinned in front of it. */
+    scroll-padding-inline-start: 40%;
+    scroll-padding-inline-end: 3.5rem;
+    container-type: inline-size;
+    border: 1px solid var(--border);
+  }
+
+  [data-slot="table"] [role="row"] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    border-bottom: 1px solid var(--border);
+  }
+
+  [data-slot="table"] [role="row"]:not(.dv-group) > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    min-width: min(9rem, 40cqi);
+    max-width: 40cqi;
+    overflow-wrap: anywhere;
+    background: var(--background);
+    border-inline-end: 1px solid var(--border);
+  }
+
+  /* The actions stay at the other end. */
+  [data-slot="table"] [role="row"]:not(.dv-group) > :last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-block: 2px;
+    background: var(--background);
+    border-inline-start: 1px solid var(--border);
+  }
+
+  /* Separators between columns, between rows, or both, as the view asks. */
+  [data-slot="table"]:is([data-lines="columns"], [data-lines="cells"])
+    [role="row"]:not(.dv-group)
+    > * {
+    border-inline-end: 1px solid var(--border);
+  }
+
+  [data-slot="table"][data-lines="columns"] [role="row"]:not(.dv-group, .dv-head) {
+    border-bottom-color: transparent;
+  }
+
+  /* The pinned actions already have their line on the other side. */
+  [data-slot="table"] [role="row"]:not(.dv-group) > :last-child {
+    border-inline-end: 0;
+  }
+
+  /* Both scrollbars, in the theme's colors. Firefox takes the standard properties; the others the
+     parts, which the standard properties would switch off. */
+  @supports not selector(::-webkit-scrollbar) {
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"] {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--muted-foreground) 70%, transparent)
+        var(--background);
+    }
+  }
+
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-track,
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-corner {
+    background: var(--background);
+  }
+
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-thumb {
+    min-height: 2rem;
+    min-width: 2rem;
+    background: color-mix(in oklab, var(--muted-foreground) 70%, var(--background));
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-thumb:hover,
+  :is(
+    [data-slot="table"],
+    [data-slot="board"],
+    [data-slot="roadmap"],
+    [data-slot="dv-slice-list"]
+  )::-webkit-scrollbar-thumb:active {
+    background-color: var(--muted-foreground);
+    border-width: 2px;
+  }
+
+  /* One line per row, so rows are even and quick to place. A long value is cut; opening the item
+     shows all of it. */
+  [data-slot="table-header"],
+  [data-slot="table-cell"] {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  [data-slot="table-cell"] button {
+    max-width: calc(100% + 1rem);
+  }
+
+  [data-slot="table-cell"] [data-type] {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+
+  /* The column names stay while the rows scroll. */
+  [data-slot="table"] .dv-head {
+    position: sticky;
+    inset-block-start: 0;
+    height: var(--dv-head-height);
+    box-sizing: border-box;
+    z-index: 3;
+    background: var(--background);
+  }
+
+  /* A finger needs more than a pointer does. */
+  @media (pointer: coarse) {
+    [data-slot="table-cell"] button {
+      min-height: 2.75rem;
+    }
+  }
+
+  [data-slot="table"] [role="row"]:last-child {
+    border-bottom: 0;
+  }
+
+  [data-slot="table-header"],
+  [data-slot="table-cell"],
+  [data-slot="table"] [role="columnheader"] {
+    padding: 6px 10px;
+  }
+
+  [data-slot="table-header"] {
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-slot="table-header"] {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  [data-slot="dv-column-state"] svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+
+  /* The name of a group stays under the column names while its rows scroll; the next group's
+     slides over it. */
+  [data-slot="table"] .dv-group {
+    position: sticky;
+    inset-block-start: var(--dv-head-height);
+    z-index: 2;
+    background: var(--muted);
+  }
+
+  /* Those left behind are under the current one, and a taller one must not show below it. */
+  [data-slot="table"] .dv-group[data-passed] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Under a group's name too. */
+  [data-slot="table"]:has(.dv-group) {
+    scroll-padding-block-start: calc(var(--dv-head-height) + 2.75rem);
+  }
+
+  /* A group header is one cell across the table; its line stays in sight while the table scrolls,
+     and wraps rather than leave the screen. */
+  [data-slot="table"] .dv-group [data-slot="table-group"] {
+    grid-column: 1 / -1;
+    position: static;
+    max-width: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  [data-slot="dv-group-line"] {
+    position: sticky;
+    inset-inline-start: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100cqi;
+    min-height: 2.5rem;
+    padding: 6px 10px;
+  }
+
+  [data-slot="dv-chevron"] {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="table-group"][aria-expanded="true"] [data-slot="dv-chevron"] {
+    transform: rotate(90deg);
+  }
+
+  [data-slot="table-group"][aria-expanded="false"] [data-slot="dv-chevron"]:dir(rtl) {
+    transform: scaleX(-1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="dv-chevron"] {
+      transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  [data-slot="dv-group-badge"],
+  [data-slot="dv-legend"] {
+    font-size: 0.75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="dv-group-badge"] {
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  [data-slot="dv-breakdown"],
+  [data-slot="dv-legend"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  [data-slot="dv-legend-field"] {
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="dv-spread"] {
+    display: flex;
+    gap: 2px;
+    width: 8rem;
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: 999px;
+  }
+
+  [data-slot="dv-spread"] > span {
+    min-width: 4px;
+    flex-basis: 0;
+    background: var(--dv-color, var(--muted-foreground));
+  }
+
+  /* On a narrow screen an open group keeps to one line: its rows say what it holds. The words stay
+     for screen readers. */
+  @container (max-width: 40rem) {
+    [data-slot="table-group"][aria-expanded="true"] [data-slot="dv-breakdown"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  [data-slot="table-group"]:focus-visible,
+  [data-slot="table-cell"]:focus-visible,
+  [data-slot="table-header"]:focus-visible,
+  [data-slot="board-card"]:focus-visible,
+  [data-slot="roadmap-bar"]:focus-visible,
+  [data-slot="chart-mark"]:focus-visible,
+  [data-slot="dashboard-handle"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  [data-slot="table-input"] {
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    background: var(--background);
+    border: 1px solid var(--input);
+  }
+
+  [data-slot="table-input"][aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+
+  [data-slot="table-error"],
+  .dv-field [role="alert"] {
+    display: block;
+    white-space: normal;
+    color: var(--destructive);
+  }
+
+  /* A select value wears its option's color as a dot: the text keeps the contrast of the page. */
+  [data-type="select"][style]::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--dv-color);
+  }
+
+  [data-empty] {
+    color: var(--muted-foreground);
+  }
+
+  /* Board: one box that scrolls both ways, the column names staying at its top. */
+  [data-slot="board"] {
+    --dv-head-height: 2.75rem;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    height: 70dvh;
+    overflow: auto;
+    scroll-padding-block-start: var(--dv-head-height);
+  }
+
+  /* A column's sum takes a second line under its name. */
+  [data-slot="board"][data-summed] {
+    --dv-head-height: 4rem;
+  }
+
+  .dv-board-head,
+  .dv-columns {
+    display: grid;
+    grid-template-columns: repeat(var(--dv-columns), minmax(16rem, 1fr));
+    gap: 12px;
+    min-width: calc(var(--dv-columns) * 16.75rem + 2.25rem);
+  }
+
+  /* The columns leave the room the add button takes above them, to line up with their names. */
+  .dv-columns {
+    padding-inline-end: calc(2.25rem + 12px);
+  }
+
+  .dv-board-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    grid-template-columns: repeat(var(--dv-columns), minmax(16rem, 1fr)) 2.25rem;
+    min-width: calc(var(--dv-columns) * 16.75rem + 2.25rem);
+    background: var(--background);
+  }
+
+  .dv-column-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+    height: var(--dv-head-height);
+    padding: 0 10px;
+    background: var(--muted);
+    border: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  /* The head carries its column: dragged, or with Space and the arrows. */
+  [data-slot="board-column"] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  [data-slot="board-column"][data-dragging] {
+    z-index: 1;
+    cursor: grabbing;
+    transform: translate(var(--drag-x, 0), 0);
+    opacity: 0.85;
+  }
+
+  [data-slot="board-column"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .dv-column-head h3 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dv-dot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--dv-color, var(--muted-foreground));
+    border-radius: 50%;
+  }
+
+  /* On its own line, so it never squeezes the name. */
+  .dv-sum {
+    flex-basis: 100%;
+    order: 1;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  /* Read, not seen: the badge's color says it to the eye. */
+  .dv-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A lane is headed as a group of the table: a band across the board, which stays under the
+     column names while its cards scroll, until the next lane's slides over it. */
+  .dv-lane-head {
+    position: sticky;
+    inset-block-start: var(--dv-head-height);
+    z-index: 1;
+    min-width: calc(var(--dv-columns) * 16.75rem + 2.25rem);
+    margin: 0 0 8px;
+    background: var(--muted);
+    border-block: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+
+  .dv-lane:has(.dv-lane-head) {
+    scroll-margin-block-start: var(--dv-head-height);
+  }
+
+  .dv-lane-head [aria-expanded="true"] [data-slot="dv-chevron"] {
+    transform: rotate(90deg);
+  }
+
+  .dv-lane-head [aria-expanded="false"] [data-slot="dv-chevron"]:dir(rtl) {
+    transform: scaleX(-1);
+  }
+
+  :is([data-slot="board"], [data-slot="roadmap"]):has(.dv-lane-head) {
+    scroll-padding-block-start: calc(var(--dv-head-height) + 2.75rem);
+  }
+
+  /* Without lanes the only lane fills the board. */
+  .dv-lane:only-of-type {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  .dv-lane:only-of-type > .dv-columns {
+    flex: 1;
+  }
+
+  .dv-column {
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    background: var(--muted);
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
+  [data-slot="board-list"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 3rem;
+  }
+
+  [data-slot="board-card"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 8px;
+    padding: 8px 10px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  [data-slot="board-card"]:hover {
+    border-color: var(--input);
+  }
+
+  [data-slot="board-card"] strong {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+  }
+
+  .dv-card-fields {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .dv-card-fields:empty {
+    display: none;
+  }
+
+  .dv-card-fields > span {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.75rem;
+  }
+
+  [data-slot="board-card"][aria-selected="true"] {
+    border-color: var(--ring);
+    outline: 2px dashed var(--ring);
+  }
+
+  [data-slot="board-card"][data-dragging] {
+    opacity: 0.5;
+  }
+
+  /* Roadmap: the titles stay at the start, the scale at the top, the timeline scrolls. */
+  .dv-roadmap {
+    display: grid;
+    gap: 6px;
+  }
+
+  .dv-roadmap-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+
+  [data-slot="roadmap"] {
+    --dv-head-height: 3.25rem;
+    --dv-row-height: 2.25rem;
+    container-type: inline-size;
+    height: 70dvh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    scroll-padding-block-start: var(--dv-head-height);
+    scroll-padding-inline-start: min(var(--dv-side), 55cqi);
+  }
+
+  /* With markers, the scale gets a band of its own under the dates, for their flags. */
+  [data-slot="roadmap"]:has(.dv-gantt-flags) {
+    --dv-flag-lane: 0.875rem;
+    --dv-head-height: 4.125rem;
+  }
+
+  .dv-gantt-head,
+  .dv-gantt-row {
+    display: grid;
+    grid-template-columns: min(var(--dv-side), 55cqi) var(--dv-width);
+    width: max-content;
+  }
+
+  .dv-gantt-head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: var(--dv-head-height);
+    border-bottom: 1px solid var(--border);
+    background: var(--background);
+  }
+
+  .dv-gantt-corner,
+  .dv-gantt-side {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    border-inline-end: 1px solid var(--border);
+    background: var(--background);
+  }
+
+  .dv-gantt-corner {
+    display: flex;
+    align-items: end;
+    padding: 6px 10px;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
+
+  .dv-gantt-scale {
+    position: relative;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dv-gantt-period {
+    position: absolute;
+    top: 4px;
+    height: 1.25rem;
+    border-inline-start: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  /* A month's name stays in sight while its days are. */
+  .dv-gantt-period span {
+    position: sticky;
+    inset-inline-start: calc(min(var(--dv-side), 55cqi) + 8px);
+    padding-inline-start: 8px;
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  .dv-gantt-tick {
+    position: absolute;
+    bottom: calc(4px + var(--dv-flag-lane, 0px));
+    padding-inline-start: 4px;
+    white-space: nowrap;
+  }
+
+  .dv-gantt-tick[data-today] {
+    min-width: 1.25rem;
+    padding-inline: 4px;
+    text-align: center;
+    color: var(--background);
+    background: var(--destructive);
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .dv-gantt-body {
+    position: relative;
+    width: max-content;
+    min-width: 100%;
+    min-height: calc(100% - var(--dv-head-height) - 1px);
+  }
+
+  .dv-gantt-lines {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: min(var(--dv-side), 55cqi);
+    width: var(--dv-width);
+    pointer-events: none;
+  }
+
+  /* Marked days: tinted, or hatched when no bar starts or ends there. */
+  .dv-gantt-day {
+    position: absolute;
+    inset-block: 0;
+  }
+
+  .dv-gantt-scale .dv-gantt-day {
+    top: auto;
+    height: calc(1.625rem + var(--dv-flag-lane, 0px));
+  }
+
+  .dv-gantt-day[data-day="holiday"],
+  .dv-gantt-swatch[data-day="holiday"] {
+    background: color-mix(in oklab, var(--destructive) 11%, transparent);
+  }
+
+  .dv-gantt-scale .dv-gantt-day[data-day="holiday"] {
+    border-bottom: 2px solid var(--destructive);
+  }
+
+  .dv-gantt-day[data-day="special"],
+  .dv-gantt-swatch[data-day="special"] {
+    background: color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+
+  .dv-gantt-scale .dv-gantt-day[data-day="special"] {
+    border-bottom: 2px dotted var(--primary);
+  }
+
+  .dv-gantt-swatch[data-day="holiday"] {
+    border: 1px solid var(--destructive);
+  }
+
+  .dv-gantt-swatch[data-day="special"] {
+    border: 1px solid var(--primary);
+  }
+
+  .dv-gantt-swatch[data-day="disabled"] {
+    border: 1px solid var(--muted-foreground);
+  }
+
+  .dv-gantt-day[data-day="disabled"],
+  .dv-gantt-swatch[data-day="disabled"] {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--muted-foreground) 35%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+  }
+
+  .dv-gantt-lines i:where(:not(.dv-gantt-day)) {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: color-mix(in oklab, var(--border) 70%, transparent);
+  }
+
+  .dv-gantt-lines .dv-gantt-marker {
+    width: 0;
+    background: none;
+    border-inline-start: 1px dashed color-mix(in oklab, var(--ring) 60%, transparent);
+  }
+
+  .dv-gantt-lines .dv-today {
+    width: 2px;
+    background: var(--destructive);
+  }
+
+  .dv-gantt-row {
+    position: relative;
+    height: var(--dv-row-height);
+  }
+
+  .dv-gantt-side {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding-inline: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dv-gantt-number {
+    flex: none;
+    min-width: 2.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dv-gantt-dates {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  [data-slot="roadmap-track"] {
+    height: var(--dv-row-height);
+  }
+
+  .dv-gantt-row:hover [data-slot="roadmap-track"] {
+    background: color-mix(in oklab, var(--muted) 45%, transparent);
+  }
+
+  [data-slot="roadmap-bar"] {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    /* Clipped, not hidden: the title can then stick to what shows of the timeline. */
+    overflow: clip;
+    padding-inline: 10px;
+    white-space: nowrap;
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--primary) 16%, var(--background));
+    border: 1px solid color-mix(in oklab, var(--primary) 55%, var(--background));
+    border-block-width: 1px;
+    border-radius: 6px;
+    /* The track sets it from the top at its own height: here it keeps one height, in the middle. */
+    bottom: 0;
+    max-height: calc(var(--dv-row-height) - 8px);
+    margin-block: auto;
+    font-size: 0.75rem;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  [data-slot="roadmap-bar"]:focus-visible {
+    outline-offset: 1px;
+    outline-color: var(--ring);
+  }
+
+  /* A bar's title stays in sight while its bar is. */
+  [data-slot="roadmap-bar"] > span:not([data-slot]) {
+    position: sticky;
+    inset-inline-start: calc(min(var(--dv-side), 55cqi) + 10px);
+  }
+
+  /* Titles shown whole go on several lines, and their row grows with them. */
+  [data-wrap] .dv-gantt-row {
+    height: auto;
+    min-height: var(--dv-row-height);
+  }
+
+  [data-wrap] .dv-gantt-row [data-slot="roadmap-track"] {
+    height: auto;
+  }
+
+  [data-wrap] .dv-gantt-side {
+    padding-block: 4px;
+  }
+
+  .dv-gantt-act {
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    width: 1.5rem;
+  }
+
+  /* The bar an arrow led to lights up, without moving. */
+  .dv-gantt-row[data-found] [data-slot="roadmap-bar"] {
+    animation: dv-found 2.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* So do its title and numbers: the row may have no bar to show. */
+  .dv-gantt-row[data-found] .dv-gantt-side {
+    animation: dv-found-side 2.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Held long enough to be there when a far scroll arrives. */
+  @keyframes dv-found-side {
+    0%,
+    60% {
+      background: color-mix(in oklab, var(--primary) 22%, var(--background));
+    }
+  }
+
+  @keyframes dv-found {
+    0%,
+    60% {
+      background: color-mix(in oklab, var(--primary) 55%, var(--background));
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 70%, transparent);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The buttons over the timeline and on the rows glide there instead of jumping. */
+    .dv-gantt-count {
+      transition:
+        scale 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-slot="roadmap"][data-glide] {
+      scroll-behavior: smooth;
+    }
+
+    .dv-gantt-act > * {
+      transition:
+        opacity 180ms ease-out,
+        scale 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @starting-style {
+      .dv-gantt-act > * {
+        opacity: 0;
+        scale: 0.7;
+      }
+    }
+  }
+
+  [data-slot="roadmap-handle"] {
+    position: absolute;
+    inset-block: 0;
+    width: 8px;
+    cursor: ew-resize;
+  }
+
+  [data-slot="roadmap-handle"][data-span-edge="start"] {
+    inset-inline-start: 0;
+  }
+
+  [data-slot="roadmap-handle"][data-span-edge="end"] {
+    inset-inline-end: 0;
+  }
+
+  [data-slot="dv-ghost"] {
+    position: absolute;
+    inset-block: 5px;
+    max-height: calc(var(--dv-row-height) - 10px);
+    margin-block: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    border: 1px dashed var(--muted-foreground);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+
+  [data-slot="dv-ghost"][hidden] {
+    display: none;
+  }
+
+  [data-slot="dv-ghost"] svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  [data-slot="dv-ghost"][data-closed] {
+    border-color: var(--destructive);
+  }
+
+  [data-slot="dv-ghost"][data-closed] svg {
+    display: none;
+  }
+
+  [data-slot="dv-ghost"] span {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    z-index: 3;
+    padding: 2px 8px;
+    background: var(--foreground);
+    color: var(--background);
+    border-radius: 6px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  /* The flags sit on the lower edge of the scale, over the timeline and under the titles. */
+  .dv-gantt-axis {
+    position: relative;
+    display: grid;
+  }
+
+  .dv-gantt-flags {
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    height: 0;
+  }
+
+  /* A marker's flag: how many items its day marks, in a disc that grows when pointed. */
+  .dv-gantt-flag {
+    position: absolute;
+    bottom: 0;
+    /* The diamond stays inside the scale, so the titles cover the flags that scrolled under them. */
+    align-items: flex-end;
+    padding-block-end: 2px;
+    min-width: 0;
+    margin-inline-start: -7px;
+    padding-inline: 0;
+    cursor: pointer;
+  }
+
+  .dv-gantt-count {
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 0.65625rem;
+    height: 0.65625rem;
+    padding-inline: 1.5px;
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border-radius: 999px;
+    font-size: 0.46875rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .dv-gantt-flag:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    z-index: 1;
+  }
+
+  .dv-gantt-flag:is(:hover, :focus-visible, [aria-expanded="true"]) .dv-gantt-count {
+    /* Pointed, its number reads at ease. */
+    scale: 1.7;
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4px color-mix(in oklab, var(--ring) 55%, transparent);
+  }
+
+  /* The line of the pointed marker stands out all the way down. */
+  .dv-gantt-lines .dv-gantt-marker[data-hot] {
+    z-index: 1;
+    margin-inline-start: -1px;
+    border-inline-start: 2px solid var(--ring);
+  }
+
+  /* On a narrow screen the titles keep the room of the numbers and dates. */
+  @container (width < 36rem) {
+    .dv-gantt-number,
+    .dv-gantt-dates {
+      display: none;
+    }
+
+    .dv-gantt-side {
+      gap: 2px;
+      padding-inline: 4px;
+    }
+  }
+
+  /* A group's band runs across the titles and the timeline. */
+  [data-slot="roadmap"] .dv-lane-head {
+    z-index: 3;
+    min-width: calc(min(var(--dv-side), 55cqi) + var(--dv-width));
+    margin: 0;
+  }
+
+  /* Chart */
+  .dv-chart {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .dv-chart-main {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .dv-chart-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .dv-chart-plot {
+    border-radius: var(--radius, 0.5rem);
+  }
+
+  .dv-chart-plot:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .dv-chart-box {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .dv-chart-box > * {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
+
+  /* The marks are heard and reached by keyboard; the drawing shows them. */
+  .dv-chart-marks {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dv-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .dv-stat {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+  }
+
+  .dv-stat dt {
+    color: var(--muted-foreground);
+  }
+
+  .dv-stat dd {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+
+  .dv-data {
+    border-collapse: collapse;
+  }
+
+  .dv-data th,
+  .dv-data td {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    text-align: start;
+  }
+
+  /* Dashboard: a page of sections, each on a grid of six columns by two rows. */
+  .dv-dashboard {
+    display: grid;
+    gap: 12px;
+  }
+
+  [data-slot="dashboard"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  [data-slot="dashboard-section"] {
+    --dv-half: 14rem;
+    display: grid;
+    gap: 6px;
+  }
+
+  [data-slot="dashboard-section"][data-height="s"] {
+    --dv-half: 9rem;
+  }
+
+  [data-slot="dashboard-section"][data-height="l"] {
+    --dv-half: 20rem;
+  }
+
+  [data-slot="dashboard-section"][data-dragging] {
+    position: relative;
+    z-index: 1;
+    translate: var(--drag-x, 0) var(--drag-y, 0);
+    background: var(--background);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+
+  [data-slot="dv-section-bar"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="dv-section-bar"] > span {
+    margin-inline-end: auto;
+  }
+
+  [data-slot="dashboard-handle"] {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: var(--radius, 6px);
+    background: transparent;
+    color: inherit;
+    cursor: grab;
+  }
+
+  [data-slot="dashboard-handle"][aria-pressed="true"] {
+    background: var(--muted);
+    cursor: grabbing;
+  }
+
+  [data-slot="dv-dashboard-grid"] {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    /* Half the height is three rows and the two gaps between them. */
+    grid-template-rows: repeat(6, calc((var(--dv-half) - 24px) / 3));
+    gap: 12px;
+  }
+
+  [data-slot="dv-dashboard-cell"] {
+    grid-column: var(--dv-col);
+    grid-row: var(--dv-row);
+    display: grid;
+    min-width: 0;
+  }
+
+  .dv-thumb > span {
+    grid-column: var(--dv-col);
+    grid-row: var(--dv-row);
+  }
+
+  [data-slot="dv-dashboard-cell"] > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  /* The "+" of an empty place sits in its middle. */
+  [data-slot="dv-dashboard-cell"] > button {
+    place-self: center;
+  }
+
+  [data-slot="dashboard-place"] {
+    display: grid;
+    border-radius: var(--radius, 6px);
+  }
+
+  [data-slot="dashboard"][data-editing] [data-slot="dashboard-place"] {
+    outline: 1px dashed var(--input);
+    outline-offset: -1px;
+  }
+
+  [data-slot="dashboard"][data-editing] [data-slot="dashboard-place"][data-target] {
+    outline: 2px solid var(--ring);
+    background: color-mix(in srgb, var(--ring) 12%, transparent);
+  }
+
+  /* A block is a box of a set height: its view scrolls inside it. Every box down to it takes its
+     height from the one above, never from what it holds. */
+  [data-slot="dv-dashboard-cell"],
+  [data-slot="dashboard-place"] {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  [data-slot="dashboard-block"],
+  [data-slot="dashboard-block"] > [data-slot="viewer"] {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  [data-slot="dashboard-block"] {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 6px);
+    background: var(--background);
+  }
+
+  [data-slot="dashboard-block"] > [data-slot="viewer"] {
+    flex: 1;
+  }
+
+  [data-slot="dashboard-block"] header {
+    flex: none;
+  }
+
+  [data-slot="dashboard-block"][data-moving] {
+    outline: 2px dashed var(--ring);
+  }
+
+  [data-slot="dashboard-block"][data-dragging] {
+    opacity: 0.4;
+  }
+
+  [data-slot="dashboard-block"] header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px 4px 14px;
+  }
+
+  [data-slot="dashboard-block"] h3,
+  [data-slot="dashboard-block"] header > input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: inherit;
+  }
+
+  [data-slot="dashboard-block"] header h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-block-filter"] {
+    flex: none;
+    padding: 0 8px 4px;
+  }
+
+  /* Slices and view fill the block side by side, each with a scroll of its own. */
+  [data-slot="dashboard-block"] [data-slot="dv-sliced"] {
+    height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-sliced"] > * {
+    align-self: stretch;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* Narrow, the slices are above the view. */
+  @media (max-width: 40rem) {
+    [data-slot="dashboard-block"] [data-slot="dv-sliced"] {
+      grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+
+  [data-slot="dashboard-block"] p {
+    margin: 0;
+    padding: 4px 14px;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-block-body"] {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="table"],
+  [data-slot="dashboard-block"] [data-slot="board"] {
+    height: 100%;
+  }
+
+  /* The roadmap takes what its bar leaves. */
+  [data-slot="dashboard-block"] .dv-roadmap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="roadmap"] {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  [data-slot="dashboard-block"] [data-slot="dv-block-body"]:has(.dv-chart) {
+    padding: 0 12px 8px;
+  }
+
+  [data-slot="dashboard-grip"] {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline-start: -8px;
+    border: 0;
+    border-radius: var(--radius, 6px);
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: grab;
+  }
+
+  [data-slot="dashboard-grip"][aria-pressed="true"] {
+    background: var(--muted);
+    cursor: grabbing;
+  }
+
+  [data-slot="dashboard-grip"]:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+
+  [data-slot="dv-dashboard-adder"] {
+    display: flex;
+    justify-content: center;
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+  }
+
+  /* The layouts to choose from, side by side as windows are snapped. */
+  .dv-layouts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .dv-thumb {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    gap: 3px;
+    width: 100%;
+    height: 3rem;
+  }
+
+  .dv-thumb > span {
+    border: 1.5px solid var(--muted-foreground);
+    border-radius: 3px;
+    background: var(--muted);
+  }
+
+  .dv-layouts [data-current] .dv-thumb > span {
+    border-color: var(--ring);
+    background: color-mix(in srgb, var(--ring) 30%, transparent);
+  }
+
+  .dv-stat-value strong {
+    display: block;
+    font-size: 2rem;
+    line-height: 1.2;
+  }
+
+  .dv-mini-table {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dv-mini-table li {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 8px;
+    padding-block: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  @media (max-width: 40rem) {
+    /* One under the other: the columns have no room. */
+    [data-slot="dv-dashboard-grid"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-auto-rows: calc(var(--dv-half) * 1.5);
+    }
+
+    [data-slot="dv-dashboard-cell"] {
+      grid-area: auto;
+    }
+  }
+
+  /* Item detail */
+  [data-slot="drawer-content"] [data-slot="dv-detail-nav"] {
+    display: flex;
+    gap: 8px;
+  }
+
+  .dv-field {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 8px;
+  }
+
+  .dv-field dt {
+    color: var(--muted-foreground);
+  }
+
+  .dv-field dd {
+    margin: 0;
+  }
+}

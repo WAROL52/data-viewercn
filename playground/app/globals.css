@@ -1,289 +1,108 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../../src/react/data-viewercn.css";
+
+/* The playground has no theme switch: dark follows the system. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* The files the shadcn CLI would put in the app, which live next to the playground here. */
+@source "../../components";
+@source "../../src/react";
+
+/* GitHub's colors. Control edges are a step darker than GitHub's, to reach 3:1. */
 :root {
   color-scheme: light dark;
-  --chart-1: #2563eb;
-  --chart-2: #16a34a;
-  --chart-3: #f59e0b;
-  --chart-4: #db2777;
-  --chart-5: #7c3aed;
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #1f2328;
+  --card: #ffffff;
+  --card-foreground: #1f2328;
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+  --primary: #0969da;
+  --primary-foreground: #ffffff;
+  --secondary: #eff2f5;
+  --secondary-foreground: #25292e;
+  --muted: #f6f8fa;
+  --muted-foreground: #59636e;
+  --accent: #eff2f5;
+  --accent-foreground: #1f2328;
+  --destructive: #cf222e;
+  --border: #d1d9e0;
+  --input: #818b98;
+  --ring: #0969da;
 }
-body {
-  font:
-    14px / 1.5 system-ui,
-    sans-serif;
-  margin: 0;
-  padding: 16px 24px;
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0d1117;
+    --foreground: #f0f6fc;
+    --card: #0d1117;
+    --card-foreground: #f0f6fc;
+    --popover: #151b23;
+    --popover-foreground: #f0f6fc;
+    --primary: #4493f8;
+    --primary-foreground: #0d1117;
+    --secondary: #212830;
+    --secondary-foreground: #f0f6fc;
+    --muted: #151b23;
+    --muted-foreground: #9198a1;
+    --accent: #262c36;
+    --accent-foreground: #f0f6fc;
+    --destructive: #f85149;
+    --border: #3d444d;
+    --input: #656c76;
+    --ring: #4493f8;
+  }
 }
-nav.top a {
-  margin-right: 12px;
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
 }
-.dv-toolbar {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.dv-layouts a,
-.dv-roadmap-bar nav a {
-  padding: 2px 10px;
-  border-radius: 6px;
-  text-decoration: none;
-  border: 1px solid transparent;
-}
-.dv-layouts a[aria-current],
-.dv-roadmap-bar nav a[aria-current] {
-  border-color: currentColor;
-  font-weight: 600;
-}
-.dv-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: end;
-}
-.dv-search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  flex: 1 1 100%;
-}
-.dv-search input {
-  min-width: 320px;
-}
-.dv-chip {
-  background: #8884;
-  border-radius: 999px;
-  padding: 0 8px;
-}
-.dv-chip a {
-  margin-left: 4px;
-  text-decoration: none;
-  visibility: hidden;
-}
-.dv-chip:hover a {
-  visibility: visible;
-}
-.dv-field {
-  display: grid;
-  font-size: 12px;
-}
-.dv-body {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-.dv-body > :last-child {
-  flex: 1;
-  min-width: 0;
-}
-.dv-slice ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.dv-count {
-  margin-left: 8px;
-  opacity: 0.6;
-}
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-th,
-td {
-  text-align: left;
-  padding: 4px 8px;
-  border-bottom: 1px solid #8883;
-}
-tr.dv-group th {
-  background: #8882;
-}
-.dv-cell[data-type="select"] {
-  border-left: 3px solid var(--dv-color, #8886);
-  padding-left: 6px;
-}
-.dv-empty {
-  opacity: 0.5;
-}
-.dv-edit {
-  all: unset;
-  cursor: text;
-}
-.dv-menu {
-  position: relative;
-  display: inline-block;
-}
-.dv-menu ul {
-  position: absolute;
-  right: 0;
-  z-index: 2;
-  list-style: none;
-  margin: 0;
-  padding: 4px;
-  background: Canvas;
-  border: 1px solid #8886;
-  border-radius: 6px;
-}
-.dv-board-head,
-.dv-lane-cells {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(180px, 1fr);
-  gap: 8px;
-}
-.dv-cell-drop {
-  background: #8881;
-  border-radius: 8px;
-  padding: 6px;
-  min-height: 60px;
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-.dv-card {
-  background: Canvas;
-  border: 1px solid #8884;
-  border-radius: 6px;
-  padding: 6px 8px;
-}
-.dv-track {
-  position: relative;
-  margin-top: 8px;
-}
-.dv-ticks {
-  position: relative;
-  height: 22px;
-  border-bottom: 1px solid #8884;
-  font-size: 11px;
-}
-.dv-tick {
-  position: absolute;
-  transform: translateX(-50%);
-}
-.dv-today {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: #dc2626;
-}
-.dv-bars {
-  position: relative;
-  height: 30px;
-}
-.dv-bar {
-  position: absolute;
-  top: 3px;
-  height: 24px;
-  background: var(--chart-1);
-  color: white;
-  border-radius: 6px;
-  padding: 0 6px;
-  overflow: hidden;
-  white-space: nowrap;
-  touch-action: none;
-}
-.dv-bar a {
-  color: inherit;
-  text-decoration: none;
-}
-.dv-handle {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: ew-resize;
-}
-.dv-handle-start {
-  left: 0;
-}
-.dv-handle-end {
-  right: 0;
-}
-.dv-chart-svg {
-  width: 100%;
-  max-width: 640px;
-}
-.dv-stats {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.dv-stat {
-  border: 1px solid #8884;
-  border-radius: 8px;
-  padding: 6px 12px;
-}
-.dv-stat dt {
-  font-size: 11px;
-  opacity: 0.7;
-}
-.dv-stat dd {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
-.dv-legend {
-  display: flex;
-  gap: 12px;
-  list-style: none;
-  padding: 0;
-}
-.dv-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  margin-right: 4px;
-}
-.dv-chart-config {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  border: 1px solid #8884;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-.dv-grid {
-  gap: 12px;
-}
-.dv-section {
-  border: 1px solid #8884;
-  border-radius: 8px;
-  padding: 8px 12px;
-  overflow: auto;
-}
-.dv-section > header {
-  display: flex;
-  justify-content: space-between;
-}
-.dv-stat-card strong {
-  font-size: 32px;
-  display: block;
-}
-.dv-detail {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  width: 380px;
-  background: Canvas;
-  border: 1px solid #8886;
-  padding: 12px;
-  overflow: auto;
-  z-index: 5;
-}
-.dv-detail[data-side="right"] {
-  right: 0;
-}
-.dv-detail[data-side="left"] {
-  left: 0;
-}
-.dv-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.dv-tab {
-  border: 1px solid #8884;
-  border-radius: 6px;
-  padding: 0 6px;
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background px-4 py-3 text-sm text-foreground;
+    font-family: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  }
+
+  nav.top {
+    @apply mb-3;
+  }
+
+  main h1 {
+    @apply mb-2 text-xs text-muted-foreground;
+  }
+
+  nav.top a {
+    @apply me-3 text-muted-foreground;
+  }
 }

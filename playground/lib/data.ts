@@ -1,6 +1,6 @@
 // Demo data shared by the SSR and CSR pages. Imports use the repo's src/ directly:
 // in a real project these files are the ones the shadcn CLI copied under ~/data-viewercn/.
-import { defineFields, field, type Item } from "../../src/core/fields.ts"
+import { defineFields, field, type Item } from "../../src/model/fields.ts"
 
 export const fields = defineFields({
   title: field.text({ label: "Title" }),

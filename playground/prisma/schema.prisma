@@ -1,0 +1,42 @@
+// The data of the /prisma page: the demo's issues in SQLite (docs/prisma-adapter-design.md).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Issue {
+  id       Int       @id
+  title    String
+  status   String
+  priority String?
+  estimate Float?
+  due      DateTime?
+  startAt  DateTime?
+  endAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  planned  String?
+  urgent   Boolean  @default(false)
+  assignee User?     @relation(fields: [assigneeId], references: [id])
+  assigneeId Int?
+  labels   Label[]
+}
+
+model User {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  issues Issue[]
+}
+
+model Label {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  issues Issue[]
+}

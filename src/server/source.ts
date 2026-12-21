@@ -1,0 +1,572 @@
+/**
+ * The data source of a view over a Prisma model (docs/prisma-adapter-design.md): a page of the
+ * items and the numbers of the whole set. Prisma is not imported: the model is given.
+ */
+import { z } from "zod"
+import { buildChartModel } from "../model/chart.ts"
+import {
+  aggregate,
+  orderedKeys,
+  type ServerGroup,
+  sortItems,
+  type ViewResponse,
+} from "../model/engine.ts"
+import {
+  type FieldDef,
+  type Item,
+  type SelectOption,
+  titleField,
+  valueKey,
+} from "../model/fields.ts"
+import { matchQuery, parseQuery, type Query } from "../model/query.ts"
+import { summarizeRoadmap } from "../model/roadmap.ts"
+import { AGG_OPS, type Aggregate, type SortRule } from "../model/state.ts"
+import { chartFields, chartSchema, localeSchema } from "./chart.ts"
+import { type Column, type ColumnMap, type Described, describe } from "./columns.ts"
+import {
+  ALL,
+  and,
+  emptyWhere,
+  type FilterOptions,
+  NONE,
+  narrowWhere,
+  needsExact,
+  type OrderBy,
+  or,
+  orderByOf,
+  place,
+  queryWhere,
+  valueWhere,
+  type Where,
+} from "./where.ts"
+
+/** A Prisma model, as `prisma.issue`: what the source reads with. */
+export interface PrismaModel {
+  // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
+  findMany(args: any): PromiseLike<unknown[]>
+  // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
+  count(args: any): PromiseLike<number>
+}
+
+export interface PrismaSourceOptions<Context> {
+  model: PrismaModel
+  /** What may leave: a field it doesn't name is not read, filtered or sorted on. */
+  schema: z.ZodObject
+  /**
+   * The rows this reader may see, added to everything the source reads. To show all of them, say
+   * so: `() => ({})`.
+   */
+  scope: (context: Context) => Where | Promise<Where>
+  columns?: ColumnMap
+  /** What a schema can't say of a field: its label, the colors of its options. */
+  fields?: Record<string, Partial<FieldDef>>
+  /** Who `@me` is in a filter. */
+  me?: (context: Context) => string | undefined
+  /** The day `@today` is, `YYYY-MM-DD`; the server's by default. */
+  today?: () => string
+  /** `"insensitive"` on PostgreSQL. SQLite leaves the case of ASCII letters aside by itself. */
+  mode?: "insensitive"
+  /** The most items a page holds. */
+  maxLimit?: number
+  /** The most groups or board columns: each one is counted by itself. */
+  maxGroups?: number
+}
+
+/** A request that is not one, from a browser that can send anything. */
+export class RequestError extends Error {}
+
+const LIMIT = 50
+/** How many runs of rows a page can be cut in, for the orders a database can't make. */
+const SEGMENTS = 200
+/** How many conditions and values a filter holds: each one is work, and a parameter of a query. */
+const TERMS = 100
+/** Past this many, a database can't take them all in one query: they are matched here. */
+const SQL_TERMS = 10
+/** How many ids one query is given: SQLite takes 998 values. */
+const IDS = 900
+const GROUPS = 200
+
+const requestSchema = z.object({
+  q: z.string().max(2000).default(""),
+  sort: z
+    .array(z.object({ field: z.string(), dir: z.enum(["asc", "desc"]) }))
+    .max(10)
+    .default([]),
+  group: z.string().optional(),
+  slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+  sliceBy: z.string().optional(),
+  aggregate: z
+    .object({ op: z.enum(AGG_OPS), field: z.string().optional() })
+    .default({ op: "count" }),
+  cursor: z.string().max(2000).optional(),
+  limit: z.number().int().min(0).optional(),
+  only: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+  columnsBy: z.string().optional(),
+  itemsOnly: z.boolean().optional(),
+  chart: chartSchema.optional(),
+  locale: localeSchema.optional(),
+  within: z
+    .object({
+      q: z.string().max(2000).default(""),
+      slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+    })
+    .optional(),
+  roadmap: z
+    .object({
+      start: z.string().optional(),
+      end: z.string().optional(),
+      markers: z.array(z.string()).max(10),
+    })
+    .optional(),
+})
+
+/** Where a page starts: in which segment, how far in it, and the item before it. */
+const tokenSchema = z.object({
+  s: z.number().int().min(0).max(SEGMENTS),
+  n: z.number().int().min(0).max(1_000_000_000),
+  a: z.union([z.string(), z.number()]).optional(),
+})
+type Token = z.infer<typeof tokenSchema>
+
+const encode = (token: Token): string => btoa(encodeURIComponent(JSON.stringify(token)))
+function decode(cursor: string | undefined, id: "number" | "string"): Token {
+  if (cursor === undefined) return { s: 0, n: 0 }
+  try {
+    const token = tokenSchema.parse(JSON.parse(decodeURIComponent(atob(cursor))))
+    if (token.a === undefined || typeof token.a === id) return token
+  } catch {}
+  throw new RequestError("data-viewercn: the cursor is not one this source gave")
+}
+
+type Row = Record<string, unknown>
+
+const isChoice = (column: Column): boolean =>
+  !column.many && (column.def.type === "select" || column.def.type === "boolean")
+
+const optionsOf = (column: Column): string[] =>
+  column.def.type === "boolean"
+    ? ["false", "true"]
+    : // A choice has its options: they are what makes it one.
+      (column.def.options as SelectOption[]).map((o) => o.value)
+
+/** Rows whose value is none of the options of the field, and not empty. */
+const otherWhere = (described: Described, column: Column): Where =>
+  column.def.type === "boolean"
+    ? NONE
+    : and(
+        [...optionsOf(column), ""].map((value) => ({
+          NOT: valueWhere(described, column.key, value),
+        })),
+      )
+
+export function createPrismaSource<Context = void>(options: PrismaSourceOptions<Context>) {
+  const { model, schema, scope } = options
+  const described = describe(schema, options.columns, options.fields)
+  const { fields, columns } = described
+  // A page is one run at most: one row more is read to know whether another follows.
+  const maxLimit = Math.min(options.maxLimit ?? 200, IDS - 1)
+  const maxGroups = options.maxGroups ?? GROUPS
+
+  /** What to read of a row to know these fields. */
+  function select(wanted: Column[]): Row {
+    const read: Row = { id: true }
+    for (const column of wanted) {
+      if (!column.relation) {
+        read[column.name] = true
+        continue
+      }
+      const relation = (read[column.relation] ?? { select: {} }) as { select: Row; orderBy?: Row }
+      // A list has no order of its own: sorted, the same values are always written alike.
+      if (column.many) relation.orderBy = { [column.name]: "asc" }
+      relation.select[column.name] = true
+      read[column.relation] = relation
+    }
+    return read
+  }
+
+  /** A row as an item, its values as the database holds them. */
+  function raw(row: Row, wanted: Column[]): Item {
+    const item: Item = { id: row.id }
+    for (const column of wanted) {
+      const holder = column.relation ? row[column.relation] : row
+      item[column.key] = column.many
+        ? (holder as Row[]).map((one) => one[column.name])
+        : ((holder as Row | null)?.[column.name] ?? null)
+    }
+    return item
+  }
+
+  /** Dates as the view writes them. */
+  function shown(item: Item): Item {
+    for (const [key, value] of Object.entries(item))
+      if (value instanceof Date) item[key] = value.toISOString().slice(0, 10)
+    return item
+  }
+
+  /**
+   * Every row of a clause, by id, a run at a time: the rows of a relation are asked for with the
+   * ids of those read, and SQLite takes 998 values in a query.
+   */
+  async function read(where: Where, wanted: Column[]): Promise<Item[]> {
+    if (where === NONE) return []
+    const rows: Row[] = []
+    let last: unknown
+    do {
+      const run = (await model.findMany({
+        where: last === undefined ? where : and([where, { id: { gt: last } }]),
+        select: select(wanted),
+        orderBy: [{ id: "asc" }],
+        take: IDS,
+      })) as Row[]
+      rows.push(...run)
+      last = run.length < IDS ? undefined : run.at(-1)?.id
+    } while (last !== undefined)
+    return rows.map((row) => shown(raw(row, wanted)))
+  }
+
+  /**
+   * The rows a request reads from: those of a clause, and among them those matched here. They are
+   * not given back to the database as a list of ids: SQLite takes 998 values in a query.
+   */
+  function reader(kept: Set<unknown> | undefined) {
+    const held = async (where: Where, wanted: Column[]): Promise<Item[]> => {
+      const items = await read(where, wanted)
+      return kept ? items.filter((item) => kept.has(item.id)) : items
+    }
+    const count = async (where: Where): Promise<number> => {
+      if (where === NONE) return 0
+      return kept ? (await held(where, [])).length : await model.count({ where })
+    }
+    return { kept, read: held, count }
+  }
+  type Reader = ReturnType<typeof reader>
+
+  /**
+   * The conditions of a filter the database can't say, and a filter too long for it, are matched
+   * as the browser matches them: the rows are read here. Where each group of the filter is
+   * narrowed, `LIKE` leaves some of them in the database.
+   */
+  function narrowed(query: Query, filter: FilterOptions): Where {
+    return or(
+      query.groups.map((group) =>
+        and(
+          group.map((cond) =>
+            !cond.negate && needsExact(cond, fields, filter)
+              ? narrowWhere(cond, described, filter)
+              : ALL,
+          ),
+        ),
+      ),
+    )
+  }
+
+  /** Whether rows hold a text left empty, which a database puts before the others. */
+  const blank = async (data: Reader, where: Where, column: Column): Promise<boolean> =>
+    (column.def.type === "text" || (column.def.type === "date" && !column.datetime)) &&
+    (await data.count(and([where, place(column, { equals: "" })]))) > 0
+
+  /**
+   * The runs of rows to read one after the other, for what a database orders otherwise than the
+   * view: choices in the order of their options, and the items with no related value last.
+   * Nothing when runs can't make the order: it is then made here.
+   */
+  async function segmentsOf(
+    data: Reader,
+    where: Where,
+    rules: SortRule[],
+  ): Promise<Where[] | undefined> {
+    let segments: Where[] = [ALL]
+    // Once the database orders a column, no run can be cut: it would come before that column.
+    let ordered = false
+    for (const [index, { field, dir }] of rules.entries()) {
+      const column = columns.get(field) as Column
+      let parts: Where[] = []
+      if (isChoice(column)) {
+        if (ordered) return undefined
+        const known = [
+          ...optionsOf(column).map((value) => valueWhere(described, field, value)),
+          otherWhere(described, column),
+        ]
+        parts = [...(dir === "desc" ? known.reverse() : known), emptyWhere(column)]
+      } else {
+        // A database orders times within a day: the view goes on with what follows.
+        if (column.datetime && index < rules.length - 1) return undefined
+        if (await blank(data, where, column)) return undefined
+        if (column.relation && column.nullable) {
+          if (ordered) return undefined
+          const empty = emptyWhere(column)
+          parts = [{ NOT: empty }, empty]
+        }
+        ordered = true
+      }
+      if (parts.length === 0) continue
+      if (segments.length * parts.length > SEGMENTS) return undefined
+      segments = segments.flatMap((segment) => parts.map((part) => and([segment, part])))
+    }
+    return segments.filter((segment) => segment !== NONE)
+  }
+
+  /**
+   * A page of an order a database can't make: what is sorted on is read of every row, and ordered
+   * as the browser does.
+   */
+  async function sortedPage(
+    data: Reader,
+    where: Where,
+    rules: SortRule[],
+    start: Token,
+    limit: number,
+  ): Promise<{ rows: Row[]; next?: Token }> {
+    const sorted = rules.map((rule) => columns.get(rule.field) as Column)
+    const ids = sortItems(await data.read(where, sorted), fields, rules).map((item) => item.id)
+    // After the item the page follows; where it was, when it has left the filter.
+    const at = start.a === undefined ? -1 : ids.indexOf(start.a)
+    const from = at >= 0 ? at + 1 : start.a === undefined ? start.n : Math.max(start.n - 1, 0)
+    const wanted = ids.slice(from, from + limit)
+    const found = (await model.findMany({
+      where: { id: { in: wanted } },
+      select: select([...columns.values()]),
+    })) as Row[]
+    const byId = new Map(found.map((row) => [row.id, row]))
+    const rows = wanted.map((id) => byId.get(id) as Row)
+    const to = from + rows.length
+    return to < ids.length
+      ? { rows, next: { s: 0, n: to, a: wanted.at(-1) as string | number } }
+      : { rows }
+  }
+
+  async function page(
+    data: Reader,
+    where: Where,
+    segments: Where[],
+    orderBy: OrderBy[],
+    start: Token,
+    limit: number,
+  ): Promise<{ rows: Row[]; next?: Token }> {
+    // Prisma's cursor loses rows when the order goes through a relation.
+    const cursorable = orderBy.every((rule) =>
+      Object.keys(rule).every((key) => ![...columns.values()].some((c) => c.relation === key)),
+    )
+    const wanted = select([...columns.values()])
+    const rows: Row[] = []
+    let { s, n, a } = start
+    for (; s < segments.length; s++, n = 0, a = undefined) {
+      const within = and([where, segments[s] as Where])
+      if (within === NONE) continue
+      const need = limit - rows.length
+      let from: Row = n ? { skip: n } : {}
+      if (n && cursorable && a !== undefined) {
+        // The item the page follows may have left the filter: its place is then counted.
+        from = (await data.count(and([within, { id: a }])))
+          ? { cursor: { id: a }, skip: 1 }
+          : { skip: n - 1 }
+      }
+      const read = (await model.findMany({
+        where: within,
+        select: wanted,
+        orderBy,
+        take: need + 1,
+        ...from,
+      })) as Row[]
+      if (read.length > need) {
+        rows.push(...read.slice(0, need))
+        const last = need ? (read[need - 1]?.id as string | number) : a
+        return { rows, next: { s, n: n + need, ...(last === undefined ? {} : { a: last }) } }
+      }
+      rows.push(...read)
+    }
+    return { rows }
+  }
+
+  /** How many rows hold each value of a field. */
+  async function tally(data: Reader, where: Where, column: Column): Promise<Map<string, number>> {
+    const counts = new Map<string, number>()
+    const add = (value: string, more: number): void => {
+      if (more) counts.set(value, (counts.get(value) ?? 0) + more)
+    }
+    const readInto = async (within: Where): Promise<void> => {
+      for (const item of await data.read(within, [column])) {
+        const value = item[column.key]
+        for (const one of column.many ? (value as unknown[]) : [value])
+          add(valueKey(column.def, one), 1)
+        if (column.many && (value as unknown[]).length === 0) add("", 1)
+      }
+    }
+    // Counting each option would read the rows as many times, when they are matched here.
+    if (!isChoice(column) || data.kept) {
+      await readInto(where)
+      return counts
+    }
+    for (const value of [...optionsOf(column), ""])
+      add(value, await data.count(and([where, valueWhere(described, column.key, value)])))
+    await readInto(and([where, otherWhere(described, column)]))
+    return counts
+  }
+
+  async function groupsOf(
+    data: Reader,
+    where: Where,
+    column: Column,
+    wanted: Aggregate,
+    { spreads }: { spreads: boolean },
+  ): Promise<ServerGroup[]> {
+    const counts = await tally(data, where, column)
+    // The items of a group also spread over the first other choice, as its heading shows.
+    const other = spreads
+      ? Object.keys(fields).find((k) => k !== column.key && fields[k]?.type === "select")
+      : undefined
+    const spread = other === undefined ? undefined : columns.get(other)
+    const summed = wanted.op === "count" ? undefined : columns.get(wanted.field as string)
+    const groups: ServerGroup[] = []
+    if (counts.size > maxGroups)
+      throw new RequestError(
+        `data-viewercn: "${column.key}" makes more than ${maxGroups} groups: filter first, or group by another field`,
+      )
+    for (const key of orderedKeys(fields, column.key, counts.keys())) {
+      const within = and([where, valueWhere(described, column.key, key)])
+      const amount = counts.get(key) as number
+      const shares = spread ? await tally(data, within, spread) : undefined
+      groups.push({
+        key,
+        count: amount,
+        aggregate: summed ? aggregate(await data.read(within, [summed]), wanted, fields) : amount,
+        ...(spread && shares
+          ? {
+              spread: {
+                field: spread.key,
+                counts: orderedKeys(fields, spread.key, shares.keys()).map((value) => ({
+                  value,
+                  count: shares.get(value) as number,
+                })),
+              },
+            }
+          : {}),
+      })
+    }
+    return groups
+  }
+
+  /** `request` is what the browser sent: a `ViewRequest`, which is checked here. */
+  async function query(request: unknown, context: Context): Promise<ViewResponse> {
+    const parsed = requestSchema.safeParse(request)
+    if (!parsed.success) throw new RequestError(`data-viewercn: ${z.prettifyError(parsed.error)}`)
+    const asked = parsed.data
+    const filter: FilterOptions = {
+      today: options.today?.() ?? new Date().toISOString().slice(0, 10),
+      ...(options.me?.(context) === undefined ? {} : { me: options.me?.(context) as string }),
+      ...(options.mode ? { mode: options.mode } : {}),
+    }
+    const within = await scope(context)
+    const allowed = Object.keys(within).length ? within : ALL
+    // Parsed here: what the browser says its filter means is not to be trusted.
+    const holding = (wanted: typeof asked.slice): Where =>
+      wanted ? valueWhere(described, wanted.field, wanted.value) : ALL
+    // The ids matched here, when the database can't answer a filter; what was read for it.
+    let kept: Set<unknown> | undefined
+    const reads = new Map<string, Item[]>()
+    const matching = async (q: string): Promise<Where> => {
+      const parsedQuery = parseQuery(q)
+      const conds = parsedQuery.groups.flat()
+      const terms = conds.reduce(
+        (sum, cond) => sum + (cond.type === "field" ? Math.max(cond.values.length, 1) : 1),
+        0,
+      )
+      if (terms > TERMS)
+        throw new RequestError(`data-viewercn: a filter holds at most ${TERMS} terms`)
+      if (terms <= SQL_TERMS && !conds.some((cond) => needsExact(cond, fields, filter)))
+        return queryWhere(parsedQuery, described, filter)
+      const where = and([allowed, narrowed(parsedQuery, filter)])
+      const key = JSON.stringify(where)
+      const items = reads.get(key) ?? (await read(where, [...columns.values()]))
+      reads.set(key, items)
+      const found = items.filter((item) => matchQuery(parsedQuery, item, fields, filter))
+      const before = kept
+      kept = new Set(found.map((item) => item.id).filter((id) => before?.has(id) ?? true))
+      return ALL
+    }
+    // What holds the view, as a dashboard holds its blocks: nothing is counted outside of it.
+    const outer = asked.within
+    const bounds = outer ? and([await matching(outer.q), holding(outer.slice)]) : ALL
+    const filtered = and([allowed, bounds, await matching(asked.q)])
+    const sliced = and([filtered, holding(asked.slice)])
+    const listed = and([sliced, holding(asked.only)])
+    const data = reader(kept)
+
+    const groupColumn = asked.group ? columns.get(asked.group) : undefined
+    const grouped = groupColumn && !groupColumn.many ? groupColumn : undefined
+    // Items come group by group, then in the order asked.
+    const rules: SortRule[] = [
+      ...(grouped ? [{ field: grouped.key, dir: "asc" as const }] : []),
+      ...asked.sort.filter((rule) => rule.field !== grouped?.key),
+    ].filter((rule) => columns.get(rule.field)?.many === false)
+    const limit = Math.min(asked.limit ?? LIMIT, maxLimit)
+    const start = decode(asked.cursor, described.id)
+    const paged = async (): Promise<{ rows: Row[]; next?: Token }> => {
+      if (!limit) return { rows: [] }
+      // What is matched here is paged here too.
+      const segments = data.kept ? undefined : await segmentsOf(data, listed, rules)
+      return segments
+        ? await page(data, listed, segments, orderByOf(rules, described), start, limit)
+        : await sortedPage(data, listed, rules, start, limit)
+    }
+    const { rows, next } = await paged()
+
+    const all = [...columns.values()]
+    const items = rows.map((row) => shown(schema.parse(raw(row, all)) as Item))
+    const answer: ViewResponse = {
+      items,
+      total: await data.count(listed),
+      ...(next ? { next: encode(next) } : {}),
+    }
+    if (asked.itemsOnly) return answer
+
+    const summed = asked.aggregate.field ? columns.get(asked.aggregate.field) : undefined
+    const totals: Aggregate = summed ? asked.aggregate : { op: "count" }
+    answer.aggregate = summed
+      ? aggregate(await data.read(listed, [summed]), totals, fields)
+      : answer.total
+    if (grouped) answer.groups = await groupsOf(data, sliced, grouped, totals, { spreads: true })
+    const across = asked.columnsBy ? columns.get(asked.columnsBy) : undefined
+    if (across && !across.many)
+      answer.columns = await groupsOf(data, sliced, across, totals, { spreads: false })
+    /** Every item, with these fields and those of the sort, in the order of the view. */
+    const whole = async (named: (string | undefined)[]): Promise<Item[]> => {
+      const wanted = [...new Set([...named, ...asked.sort.map((rule) => rule.field)])]
+      const drawn = wanted.flatMap((key) => columns.get(key as string) ?? [])
+      return sortItems(await data.read(sliced, drawn), fields, asked.sort)
+    }
+    if (asked.roadmap) {
+      const dated = (key: string | undefined): boolean => fields[key as string]?.type === "date"
+      const { start, end, markers } = asked.roadmap
+      const dates = {
+        ...(dated(start) ? { start: start as string } : {}),
+        ...(dated(end) ? { end: end as string } : {}),
+        markers: markers.filter(dated),
+      }
+      // A marked item names itself and its group: its row may not be there yet.
+      const items = await whole([
+        dates.start,
+        dates.end,
+        ...dates.markers,
+        titleField(fields),
+        grouped?.key,
+      ])
+      answer.roadmap = summarizeRoadmap(items, fields, dates)
+    }
+    if (asked.chart) {
+      // The items are ordered as the view has them: some drawings keep that order.
+      answer.chart = buildChartModel(await whole(chartFields(asked.chart)), fields, asked.chart, {
+        today: filter.today,
+        ...(asked.locale ? { locale: asked.locale } : {}),
+      })
+    }
+    const sliceColumn = asked.sliceBy ? columns.get(asked.sliceBy) : undefined
+    if (sliceColumn) {
+      const slices = await tally(data, filtered, sliceColumn)
+      answer.slices = [...slices].map(([value, amount]) => ({ value, count: amount }))
+    }
+    return answer
+  }
+
+  return { fields, query }
+}

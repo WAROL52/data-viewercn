@@ -4,170 +4,584 @@
   "homepage": "https://github.com/WAROL52/data-viewercn",
   "items": [
     {
-      "name": "data-viewercn",
+      "name": "data-viewercn-model",
+      "description": "Pure data layer: fields, q language, versioned URL state, engine, view models, view store, i18n. No dependency.",
       "type": "registry:file",
-      "description": "Core of the data views: fields, q language, view state and URL, engine, chart/board/roadmap/dashboard models, view store, i18n. No framework, no DOM.",
       "files": [
         {
-          "path": "src/core/fields.ts",
+          "path": "src/model/board.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/fields.ts"
+          "target": "~/data-viewercn/model/board.ts"
         },
         {
-          "path": "src/core/query.ts",
+          "path": "src/model/calendar.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/query.ts"
+          "target": "~/data-viewercn/model/calendar.ts"
         },
         {
-          "path": "src/core/state.ts",
+          "path": "src/model/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/state.ts"
+          "target": "~/data-viewercn/model/chart.ts"
         },
         {
-          "path": "src/core/engine.ts",
+          "path": "src/model/dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/engine.ts"
+          "target": "~/data-viewercn/model/dashboard.ts"
         },
         {
-          "path": "src/core/chart.ts",
+          "path": "src/model/engine.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/chart.ts"
+          "target": "~/data-viewercn/model/engine.ts"
         },
         {
-          "path": "src/core/board.ts",
+          "path": "src/model/export.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/board.ts"
+          "target": "~/data-viewercn/model/export.ts"
         },
         {
-          "path": "src/core/roadmap.ts",
+          "path": "src/model/fields.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/roadmap.ts"
+          "target": "~/data-viewercn/model/fields.ts"
         },
         {
-          "path": "src/core/dashboard.ts",
+          "path": "src/model/i18n.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/dashboard.ts"
+          "target": "~/data-viewercn/model/i18n.ts"
         },
         {
-          "path": "src/core/store.ts",
+          "path": "src/model/index.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/store.ts"
+          "target": "~/data-viewercn/model/index.ts"
         },
         {
-          "path": "src/core/i18n.ts",
+          "path": "src/model/query.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/i18n.ts"
+          "target": "~/data-viewercn/model/query.ts"
         },
         {
-          "path": "src/core/validate.ts",
+          "path": "src/model/roadmap.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/validate.ts"
+          "target": "~/data-viewercn/model/roadmap.ts"
         },
         {
-          "path": "src/core/url-adapter.ts",
+          "path": "src/model/state.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/url-adapter.ts"
+          "target": "~/data-viewercn/model/state.ts"
         },
         {
-          "path": "src/core/index.ts",
+          "path": "src/model/store.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/core/index.ts"
+          "target": "~/data-viewercn/model/store.ts"
+        },
+        {
+          "path": "src/model/suggest.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/suggest.ts"
+        },
+        {
+          "path": "src/model/table.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/table.ts"
+        },
+        {
+          "path": "src/model/url-adapter.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/url-adapter.ts"
+        },
+        {
+          "path": "src/model/validate.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/model/validate.ts"
         }
       ]
     },
     {
       "name": "data-viewercn-react",
+      "description": "The viewer root, the URL state hook, view header, saved view tabs, filter bar and item detail, with shadcn components on ui-sdk.",
+      "dependencies": [
+        "@ui-sdk/core@0.1.0-beta.26",
+        "@ui-sdk/react@0.1.0-beta.26",
+        "class-variance-authority",
+        "cn",
+        "lucide-react",
+        "react",
+        "react-dom"
+      ],
+      "devDependencies": ["@types/react", "@types/react-dom"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-model",
+        "button",
+        "dropdown-menu",
+        "input",
+        "tabs",
+        "badge",
+        "input-group",
+        "button-group",
+        "sheet",
+        "alert-dialog"
+      ],
       "type": "registry:file",
-      "description": "React adapter: DataViewer, toolbar, slice panel, item detail, actions menu, inline editing.",
-      "dependencies": ["react"],
-      "devDependencies": ["@types/react"],
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn"],
       "files": [
         {
-          "path": "src/react/core.ts",
+          "path": "src/core/viewer/viewer.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/core.ts"
+          "target": "~/data-viewercn/core/viewer/viewer.ts"
+        },
+        {
+          "path": "src/core/view-tabs/view-tabs.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/core/view-tabs/view-tabs.ts"
+        },
+        {
+          "path": "src/react/viewer.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/viewer.tsx"
+        },
+        {
+          "path": "src/react/use-view-state.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-view-state.ts"
+        },
+        {
+          "path": "src/react/view-header.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-header.tsx"
+        },
+        {
+          "path": "src/react/view-tabs.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-tabs.tsx"
+        },
+        {
+          "path": "src/react/filter-box.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/filter-box.tsx"
+        },
+        {
+          "path": "src/react/toolbar.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/toolbar.tsx"
+        },
+        {
+          "path": "src/react/detail.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/detail.tsx"
+        },
+        {
+          "path": "src/react/page-status.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/page-status.tsx"
+        },
+        {
+          "path": "src/react/confirm.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/confirm.tsx"
+        },
+        {
+          "path": "src/react/download.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/download.ts"
+        },
+        {
+          "path": "src/react/row-menu.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/row-menu.tsx"
+        },
+        {
+          "path": "src/react/group-line.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/group-line.tsx"
+        },
+        {
+          "path": "src/react/roadmap-menus.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap-menus.tsx"
+        },
+        {
+          "path": "src/react/menu-row.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/menu-row.tsx"
+        },
+        {
+          "path": "src/react/use-menus.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-menus.ts"
+        },
+        {
+          "path": "src/react/use-fill-height.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-fill-height.ts"
+        },
+        {
+          "path": "src/react/use-when-seen.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-when-seen.ts"
+        },
+        {
+          "path": "src/react/layout-icons.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/layout-icons.ts"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-styles",
+      "description": "The look of the layouts, in your shadcn theme's colors. Import it in the global stylesheet.",
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/data-viewercn.css",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/data-viewercn.css"
         }
       ]
     },
     {
       "name": "data-viewercn-table",
+      "description": "Table layout: a ui-sdk grid with sortable headers, column menus, groups and cells edited in place.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "dropdown-menu"
+      ],
       "type": "registry:file",
-      "description": "Table layout: sortable headers, groups with aggregates, inline editing.",
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react/table.ts",
+          "path": "src/core/table/table.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/table.ts"
+          "target": "~/data-viewercn/core/table/table.ts"
+        },
+        {
+          "path": "src/react/table.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/table.tsx"
+        },
+        {
+          "path": "src/react/column-menu.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/column-menu.tsx"
+        },
+        {
+          "path": "src/react/use-table-rows.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-table-rows.ts"
         }
       ]
     },
     {
       "name": "data-viewercn-board",
+      "description": "Board layout: lanes of columns of cards moved between lists.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "collapsible",
+        "dropdown-menu",
+        "badge",
+        "dialog",
+        "input"
+      ],
       "type": "registry:file",
-      "description": "Board layout: columns, swimlanes, drag and drop.",
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react/board.ts",
+          "path": "src/core/board/board.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/board.ts"
+          "target": "~/data-viewercn/core/board/board.ts"
+        },
+        {
+          "path": "src/react/board.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/board.tsx"
+        },
+        {
+          "path": "src/react/board-column.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/board-column.tsx"
+        },
+        {
+          "path": "src/react/board-more.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/board-more.tsx"
         }
       ]
     },
     {
       "name": "data-viewercn-roadmap",
+      "description": "Roadmap layout: bars on a time scale, moved and resized.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "collapsible",
+        "dropdown-menu",
+        "dialog",
+        "input",
+        "toggle-group",
+        "popover"
+      ],
       "type": "registry:file",
-      "description": "Roadmap layout: time scale, drag and resize bars.",
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react/roadmap.ts",
+          "path": "src/core/roadmap/roadmap.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/roadmap.ts"
+          "target": "~/data-viewercn/core/roadmap/roadmap.ts"
+        },
+        {
+          "path": "src/react/roadmap.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap.tsx"
+        },
+        {
+          "path": "src/react/calendar-editor.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/calendar-editor.tsx"
+        },
+        {
+          "path": "src/react/roadmap-scroll.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap-scroll.ts"
+        },
+        {
+          "path": "src/react/roadmap-markers.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/roadmap-markers.tsx"
         }
       ]
     },
     {
       "name": "data-viewercn-chart",
+      "description": "Chart layout: ECharts bar, line, area and pie charts, configured beside them.",
+      "dependencies": [
+        "@ui-sdk/core@0.1.0-beta.26",
+        "@ui-sdk/react@0.1.0-beta.26",
+        "echarts@6.1.0",
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "dropdown-menu"
+      ],
       "type": "registry:file",
-      "description": "Chart layout: SVG renderer for the chart model and the Configure chart panel.",
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react/chart.ts",
+          "path": "src/core/chart/chart.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/chart.ts"
+          "target": "~/data-viewercn/core/chart/chart.ts"
+        },
+        {
+          "path": "src/react/chart.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart.tsx"
+        },
+        {
+          "path": "src/react/chart-echarts.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-echarts.tsx"
+        },
+        {
+          "path": "src/react/chart-engine.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-engine.ts"
+        },
+        {
+          "path": "src/react/chart-shapes.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-shapes.ts"
+        },
+        {
+          "path": "src/react/chart-variants.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-variants.ts"
+        },
+        {
+          "path": "src/react/chart-styles.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-styles.ts"
+        },
+        {
+          "path": "src/react/chart-layout.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-layout.ts"
+        },
+        {
+          "path": "src/react/chart-export.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-export.ts"
+        },
+        {
+          "path": "src/react/chart-option.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-option.ts"
+        },
+        {
+          "path": "src/react/chart-menu.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/chart-menu.tsx"
         }
       ]
     },
     {
       "name": "data-viewercn-dashboard",
-      "type": "registry:file",
-      "description": "Dashboard layout: rows with their own columns, merged cells, editing in place.",
+      "description": "Dashboard layout: sections of places, each holding a view of its own.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
       "registryDependencies": [
         "WAROL52/data-viewercn/data-viewercn-react",
-        "WAROL52/data-viewercn/data-viewercn-chart"
+        "WAROL52/data-viewercn/data-viewercn-table",
+        "WAROL52/data-viewercn/data-viewercn-board",
+        "WAROL52/data-viewercn/data-viewercn-roadmap",
+        "WAROL52/data-viewercn/data-viewercn-chart",
+        "WAROL52/data-viewercn/data-viewercn-slice-panel",
+        "button",
+        "dropdown-menu",
+        "input",
+        "toggle"
       ],
+      "type": "registry:file",
       "files": [
         {
-          "path": "src/react/dashboard.ts",
+          "path": "src/core/dashboard/dashboard.ts",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/dashboard.ts"
+          "target": "~/data-viewercn/core/dashboard/dashboard.ts"
+        },
+        {
+          "path": "src/react/dashboard.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/dashboard.tsx"
+        },
+        {
+          "path": "src/react/dashboard-block.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/dashboard-block.tsx"
+        },
+        {
+          "path": "src/react/view-body.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/view-body.tsx"
+        },
+        {
+          "path": "src/react/use-stored-dashboard.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-stored-dashboard.ts"
         }
       ]
     },
     {
-      "name": "data-viewercn-tabs",
+      "name": "data-viewercn-actions",
+      "description": "Buttons for the view header: copy the link, export CSV or JSON, full screen, and reset, export or import the dashboard.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "WAROL52/data-viewercn/data-viewercn-styles",
+        "button",
+        "dropdown-menu"
+      ],
       "type": "registry:file",
-      "description": "Saved-view tabs backed by a ViewStore.",
-      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
       "files": [
         {
-          "path": "src/react/tabs.ts",
+          "path": "src/react/view-actions.tsx",
           "type": "registry:file",
-          "target": "~/data-viewercn/react/tabs.ts"
+          "target": "~/data-viewercn/react/view-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-query",
+      "description": "For items a server sends a page at a time: useServerView, over TanStack Query, gives the viewer its result.",
+      "dependencies": [
+        "@ui-sdk/core@0.1.0-beta.26",
+        "@ui-sdk/react@0.1.0-beta.26",
+        "@tanstack/react-query",
+        "react"
+      ],
+      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-react"],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/use-server-view.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-server-view.ts"
+        },
+        {
+          "path": "src/react/use-column-pages.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-column-pages.ts"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-prisma",
+      "description": "Server side: the source of a view over a Prisma model. A zod schema says what may leave; filter, sort, pages and counts are made by the database.",
+      "dependencies": ["zod"],
+      "registryDependencies": ["WAROL52/data-viewercn/data-viewercn-model"],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/server/chart.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/chart.ts"
+        },
+        {
+          "path": "src/server/columns.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/columns.ts"
+        },
+        {
+          "path": "src/server/source.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/source.ts"
+        },
+        {
+          "path": "src/server/where.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/server/where.ts"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn-slice-panel",
+      "description": "The side panel of \"Slice by\": the values of a field with their counts.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.26", "@ui-sdk/react@0.1.0-beta.26", "lucide-react"],
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-react",
+        "button",
+        "dropdown-menu",
+        "toggle-group"
+      ],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/slice-panel.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/slice-panel.tsx"
+        }
+      ]
+    },
+    {
+      "name": "data-viewercn",
+      "description": "Everything: the five layouts and the component that picks one from the URL.",
+      "registryDependencies": [
+        "WAROL52/data-viewercn/data-viewercn-styles",
+        "WAROL52/data-viewercn/data-viewercn-table",
+        "WAROL52/data-viewercn/data-viewercn-board",
+        "WAROL52/data-viewercn/data-viewercn-roadmap",
+        "WAROL52/data-viewercn/data-viewercn-chart",
+        "WAROL52/data-viewercn/data-viewercn-dashboard",
+        "WAROL52/data-viewercn/data-viewercn-slice-panel",
+        "WAROL52/data-viewercn/data-viewercn-actions"
+      ],
+      "type": "registry:file",
+      "files": [
+        {
+          "path": "src/react/layouts.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/layouts.tsx"
+        },
+        {
+          "path": "src/react/index.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/index.ts"
         }
       ]
     }

@@ -1,7 +1,16 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
   "javascript": {
     "formatter": {
       "quoteStyle": "double",
@@ -10,6 +19,87 @@
       "arrowParentheses": "always"
     }
   },
-  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
-  "files": { "includes": ["**", "!docs/data-viewercn-visual.html"] }
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!docs/data-viewercn-visual.html",
+      "!coverage",
+      "!playground/generated",
+      "!components",
+      "!.claude",
+      "!skills-lock.json"
+    ]
+  },
+  "overrides": [
+    {
+      "includes": ["src/model/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "The model layer has no dependencies (ADR 0005).",
+                  "react-dom": "The model layer has no dependencies (ADR 0005).",
+                  "@ui-sdk/core": "The model layer has no dependencies (ADR 0005).",
+                  "@ui-sdk/react": "The model layer has no dependencies (ADR 0005)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "The server layer has no framework (ADR 0011).",
+                  "react-dom": "The server layer has no framework (ADR 0011).",
+                  "@ui-sdk/core": "The server layer has no interface (ADR 0011).",
+                  "@ui-sdk/react": "The server layer has no interface (ADR 0011)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "The core layer has no framework (ADR 0005).",
+                  "react-dom": "The core layer has no framework (ADR 0005).",
+                  "@ui-sdk/react": "The core layer has no framework (ADR 0005)."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }
