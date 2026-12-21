@@ -1,0 +1,74 @@
+# data-viewercn
+
+[![CI](https://github.com/WAROL52/data-viewercn/actions/workflows/ci.yml/badge.svg)](https://github.com/WAROL52/data-viewercn/actions/workflows/ci.yml)
+
+Des vues de données dans l'esprit de GitHub Projects (Table, Board, Roadmap, Chart, Dashboard), distribuées comme code source par un registry shadcn : le code est copié dans votre projet, et il est à vous.
+
+- Les cinq layouts, les onglets de vues et le filtre (`status:done -assignee:@me`).
+- Tout l'état d'une vue est dans l'URL : une vue se partage par son lien.
+- Tout se fait au clavier et peut être piloté par un agent (primitives UI SDK).
+- Les données sont traitées dans le navigateur, ou par le serveur avec l'adaptateur Prisma.
+
+Le projet est jeune (version 0) : les API peuvent encore changer.
+
+## Installer
+
+Il faut un projet React avec shadcn en base UI SDK et l'alias `@/`.
+
+```sh
+# tout
+pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn
+
+# ou un seul layout
+pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-table
+```
+
+Le code arrive dans `data-viewercn/` à la racine du projet. Importez `data-viewercn/react/data-viewercn.css` dans la feuille de style globale. La liste des items est dans [`registry.json`](registry.json).
+
+## Utiliser
+
+```tsx
+const [value, onValueChange] = useViewState(fields, { search, navigate })
+
+<DataViewer aria-label="Issues" fields={fields} items={items} value={value} onValueChange={onValueChange}>
+  <Toolbar />
+  <Layouts />
+  <ItemDetail />
+</DataViewer>
+```
+
+`search` et `navigate` viennent de votre routeur. Des exemples complets sont dans [`playground/app`](playground/app).
+
+## Côté serveur, avec Prisma
+
+Les items `data-viewercn-prisma` et `data-viewercn-query` déplacent filtre, tri, pagination et comptes sur le serveur. Un schéma zod dit ce qui peut sortir, `scope` dit quelles lignes chacun voit.
+
+```ts
+const source = createPrismaSource({
+  model: db.issue,
+  schema: z.object({ id: z.number(), title: z.string(), assignee: z.string().nullable() }),
+  columns: { assignee: "assignee.name" },
+  scope: ({ userId }) => ({ project: { members: { some: { id: userId } } } }),
+})
+const page = await source.query(await request.json(), { userId })
+```
+
+Détails et limites : [`docs/prisma-adapter-design.md`](docs/prisma-adapter-design.md). Testé avec Prisma 7 et SQLite.
+
+## Développer
+
+Node 22.18 ou plus, et pnpm.
+
+```sh
+pnpm install
+pnpm run playground      # http://localhost:47231
+pnpm run check           # types, biome, tests et couverture
+pnpm run test:browser    # vrai navigateur, avec agent-browser (npm i -g agent-browser)
+pnpm run test:install    # installe chaque item du registry dans un projet vide
+```
+
+Règles du dépôt : [`CLAUDE.md`](CLAUDE.md). Vocabulaire : [`GLOSSARY.md`](GLOSSARY.md). Décisions : [`docs/adr`](docs/adr) et [`docs/data-viewercn-design.md`](docs/data-viewercn-design.md).
+
+## Licence
+
+[MIT](LICENSE)
