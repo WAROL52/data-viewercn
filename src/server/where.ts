@@ -34,11 +34,6 @@ export interface FilterOptions extends MatchContext {
   today: string
   /** For a database that needs to be told to leave the case aside, like PostgreSQL. */
   mode?: "insensitive"
-  /**
-   * The clause of a condition that `LIKE` can't say: the source reads the rows and matches them as
-   * the browser does.
-   */
-  exact?: ((cond: Cond) => Where | undefined) | undefined
 }
 
 /** `%` and `_` are wildcards to `LIKE` and Prisma does not escape them; `*` is one of the view's. */
@@ -236,10 +231,8 @@ function fieldWhere(
     const positive = empty === NONE ? ALL : { NOT: empty }
     return cond.negate ? empty : positive
   }
-  const exact = options.exact?.(cond)
   let positive: Where
-  if (exact) positive = exact
-  else if (column.def.type === "select" || column.def.type === "boolean")
+  if (column.def.type === "select" || column.def.type === "boolean")
     positive = onChoice(column, cond, options)
   else if (cond.op === "eq")
     positive = or(cond.values.map((value) => onValue(column, "eq", value, options)))
@@ -260,8 +253,6 @@ function textWhere(
 ): Where {
   const flags = options.mode ? { mode: options.mode } : {}
   const columns = [...described.columns.values()].filter((c) => c.def.type === "text")
-  const exact = options.exact?.(cond)
-  if (exact) return cond.negate ? not(undefined, exact) : exact
   const clauses = [
     { startsWith: cond.text, ...flags },
     ...BEFORE.map((before) => ({ contains: before + cond.text, ...flags })),

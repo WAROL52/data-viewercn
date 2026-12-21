@@ -175,6 +175,8 @@ const QUERIES = [
   "estimate:2..5",
   "-estimate:5",
   "estimate:x",
+  "-estimate:x",
+  "-due:nope",
   "no:estimate",
   "due:2026-03-10",
   "due:>2026-03-01",
@@ -928,6 +930,17 @@ test("a search of few words is the database's, within another too", async () => 
   assert.equal(answer.total, items.length)
 })
 
+test("a page is never more than one query takes", async () => {
+  const wide = createPrismaSource({
+    model: db.issue,
+    schema,
+    scope: () => ({}),
+    columns: { assignee: "assignee.name", labels: "labels.name" },
+    maxLimit: 5000,
+  })
+  assert.equal((await wide.query({ limit: 5000 })).items.length, items.length)
+})
+
 test("conditions matched here share what they read", async () => {
   let reads = 0
   const counted = createPrismaSource({
@@ -943,7 +956,8 @@ test("conditions matched here share what they read", async () => {
     columns: { assignee: "assignee.name", labels: "labels.name" },
   })
   await counted.query({ q: "a% b% c%", within: { q: "d% e%" }, limit: 0 })
-  assert.equal(reads, 1)
+  // Once for each filter, not once for each of its conditions; then the rows that are counted.
+  assert.equal(reads, 3)
 })
 
 test("a field of too many values is not grouped by", async () => {
@@ -1011,4 +1025,82 @@ test("the clauses of a filter and a sort, for what the playground's data doesn't
     ),
     [{ points: "desc" }, { id: "asc" }],
   )
+})
+
+// SQLite takes 998 values in a query: no list of the items found can be given back to it.
+test.each([
+  ["", "everything"],
+  ["-zz%", "a wildcard of LIKE"],
+  ["-été", "an accent"],
+  [Array.from({ length: 11 }, (_, i) => `-zz${i}`).join(" "), "many words"],
+  ["-zz% -status:done OR bulk%", "a filter of several groups"],
+])("more than a thousand items answer to %j (%s)", { timeout: 60_000 }, async (q) => {
+  const bulk: Item[] = Array.from({ length: 1100 }, (_, i) => ({
+    id: 1000 + i,
+    title: `Bulk ${String(i).padStart(4, "0")} 50% done`,
+    status: ["todo", "doing", "done"][i % 3] as string,
+    priority: null,
+    estimate: i % 5,
+    due: null,
+    planned: null,
+    urgent: false,
+    assignee: null,
+    labels: [],
+  }))
+  await db.issue.createMany({
+    data: bulk.map(({ assignee, labels, ...item }) => item as never),
+  })
+  try {
+    const every = [...items, ...bulk]
+    const view = state({
+      q,
+      group: "status",
+      slice: "urgent",
+      sliceValue: "false",
+      sort: [{ field: "title", dir: "desc" }],
+      aggregate: { op: "sum", field: "estimate" },
+    })
+    const browser = runView(every, source.fields, view, { today: TODAY })
+    const answer = await source.query({ ...toRequest(view), limit: 200, columnsBy: "priority" }, {})
+    const ids = (browser.groups ?? []).flatMap((g) => g.items.map((i) => i.id))
+    assert.equal(answer.total, ids.length)
+    assert.deepEqual(
+      answer.items.map((i) => i.id),
+      ids.slice(0, 200),
+    )
+    assert.deepEqual(
+      answer.groups?.map((g) => [g.key, g.count, g.aggregate]),
+      browser.groups?.map((g) => [g.key, g.items.length, g.aggregate]),
+    )
+    const after = await source.query({ ...toRequest(view), limit: 200, cursor: answer.next }, {})
+    assert.deepEqual(
+      after.items.map((i) => i.id),
+      ids.slice(200, 400),
+    )
+    assert.ok(answer.slices?.length)
+    assert.ok(answer.columns?.length)
+    // A chart and a roadmap read every row at once.
+    const config = resolveChart({ type: "column", x: "assignee" }, source.fields)
+    const drawn = await source.query(
+      {
+        ...toRequest(state({ q })),
+        limit: 0,
+        chart: config,
+        roadmap: { start: "due", markers: [] },
+      },
+      {},
+    )
+    assert.equal(
+      drawn.chart?.categories.length,
+      buildChartModel(
+        runView(every, source.fields, state({ q }), { today: TODAY }).items,
+        source.fields,
+        config,
+        { today: TODAY },
+      ).categories.length,
+    )
+    assert.ok(drawn.roadmap)
+  } finally {
+    await db.issue.deleteMany({ where: { id: { gte: 1000 } } })
+  }
 })

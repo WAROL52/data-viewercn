@@ -137,6 +137,7 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 - **Le schéma choisit, il ne réécrit pas.** Les groupes, comptes, graphiques et filtres lisent la base : une transformation n'agirait que sur les éléments envoyés. Un champ avec `transform`, `preprocess`, `overwrite` (`trim`, `toLowerCase`…), `catch` ou `coerce` est refusé à la création de la source. Pour masquer une valeur, exposer une autre colonne.
 - **`*` sans retour en arrière.** Les jokers sont comparés sans expression régulière, dans le navigateur comme sur le serveur : le temps suit la longueur du texte.
 - **Travail borné.** Un filtre porte au plus 100 conditions et valeurs ; au-delà de 10, il est comparé en mémoire (SQLite ne prend pas la requête). Un regroupement ou des colonnes de board de plus de 200 valeurs sont refusés (`maxGroups`).
+- **SQLite prend 998 valeurs par requête.** Aucune liste d'`id` trouvés n'est redonnée à la base, et les lignes sont lues par paquets de 900 ; une page est plafonnée à 899.
 - Une requête refusée lève `RequestError` (réponse 400 dans l'exemple) : curseur étranger, limites dépassées.
 
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
@@ -150,7 +151,7 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 
 ## Risques
 
-- **Limite connue sur SQLite** : une condition comparée en mémoire devient une liste d'`id`, et Prisma refuse plus de 998 paramètres. Au-delà de quelques centaines de résultats ainsi comparés (`%`, `_`, accent, casse stricte, plus de 10 conditions), la requête échoue.
+- Un filtre comparé en mémoire (`%`, `_`, accent, casse stricte, plus de 10 conditions) lit les lignes à chaque requête : la page, les comptes et les groupes sont alors faits sur le serveur. À éviter au-delà de quelques dizaines de milliers de lignes sur SQLite ; PostgreSQL avec `mode: "insensitive"` laisse la base répondre.
 - Plusieurs requêtes par réponse pour le résumé ; les comptes d'un champ qui n'est pas un choix, et les comptes par date, lisent une ligne par résultat.
 - Une réponse groupée compte chaque groupe : un champ à très nombreuses valeurs coûte autant de requêtes.
 - La parité client / serveur du langage `q` repose sur une même liste de requêtes jouée par les deux (`src/server/source.test.ts`) : une syntaxe nouvelle doit y être ajoutée.
