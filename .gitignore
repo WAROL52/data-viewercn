@@ -2,6 +2,9 @@ node_modules/
 *.tsbuildinfo
 playground/.next/
 playground/next-env.d.ts
+site/.next/
+site/out/
+site/next-env.d.ts
 coverage
 playground/generated/
 playground/prisma/*.db

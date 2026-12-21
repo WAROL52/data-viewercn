@@ -297,6 +297,8 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 
 ## Mise en œuvre (v0.0.0)
 
+- **Site** : `site/` est la documentation et la démo, exportée en fichiers statiques pour GitHub Pages (`.github/workflows/pages.yml`, publié depuis `develop`). La démo est le viewer du playground, côté client ; la partie serveur n'y est que documentée.
+
 - **Couches (ADR 0005)** : `src/model/` (données pures), `src/core/<composant>/` (primitives UI SDK : `viewer`, `table`, `board`, `roadmap`, `chart`, `dashboard`, `view-tabs`) et `src/react/` (adaptateur `.tsx`, `@ui-sdk/react`).
 - **Interaction (ADR 0004, 0007)** : tout passe par des primitives UI SDK ; l'état de la vue est l'option contrôlée `value` de la primitive `viewer`, écrite dans l'URL par `useViewState`. Les agents pilotent l'interface par `createAgent` (`snapshot`, `act`).
 - **Registry (Q11)** : 11 items, générés par `pnpm run registry` (`scripts/build-registry.mjs`) : `data-viewercn-model`, `data-viewercn-styles` (ADR 0008), `data-viewercn-react` (viewer, `useViewState`, en-tête, onglets de vues, filtre et menu « View », détail ; dépend aussi de `lucide-react`), `-table`, `-board`, `-roadmap`, `-chart`, `-dashboard` (dépend de `-chart`) et `data-viewercn` (les layouts, dépend de tous). Chaque brique copie sa primitive et son composant, et demande au CLI les composants shadcn qu'ils importent (base `ui-sdk`, ADR 0009). `pnpm run test:install` les installe dans un projet vide avec le CLI shadcn et compile.

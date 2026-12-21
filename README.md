@@ -9,6 +9,8 @@ Des vues de données dans l'esprit de GitHub Projects (Table, Board, Roadmap, Ch
 - Tout se fait au clavier et peut être piloté par un agent (primitives UI SDK).
 - Les données sont traitées dans le navigateur, ou par le serveur avec l'adaptateur Prisma.
 
+**[Documentation et démo en ligne](https://warol52.github.io/data-viewercn/)**
+
 Le projet est jeune (version 0) : les API peuvent encore changer.
 
 ## Installer
@@ -62,6 +64,7 @@ Node 22.18 ou plus, et pnpm.
 ```sh
 pnpm install
 pnpm run playground      # http://localhost:47231
+pnpm run site            # le site de documentation, http://localhost:47235
 pnpm run check           # types, biome, tests et couverture
 pnpm run test:browser    # vrai navigateur, avec agent-browser (npm i -g agent-browser)
 pnpm run test:install    # installe chaque item du registry dans un projet vide
