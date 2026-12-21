@@ -308,6 +308,11 @@
           "path": "src/react/board-more.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/board-more.tsx"
+        },
+        {
+          "path": "src/react/board-reveal.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/board-reveal.tsx"
         }
       ]
     },

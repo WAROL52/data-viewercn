@@ -121,6 +121,7 @@ const items = [
   layout("board", "Board layout: lanes of columns of cards moved between lists.", [
     react("board-column.tsx"),
     react("board-more.tsx"),
+    react("board-reveal.tsx"),
   ]),
   layout("roadmap", "Roadmap layout: bars on a time scale, moved and resized.", [
     react("calendar-editor.tsx"),
