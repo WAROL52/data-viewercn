@@ -176,7 +176,9 @@ export function resolveRelativeDate(value: string, today: string): string {
   if (m[3] === "m") d.setUTCMonth(d.getUTCMonth() + n)
   else if (m[3] === "y") d.setUTCFullYear(d.getUTCFullYear() + n)
   else d.setUTCDate(d.getUTCDate() + n * (m[3] === "w" ? 7 : 1))
-  return d.toISOString().slice(0, 10)
+  // Past the years a day can be written with, it is left as it was: no day matches it.
+  const year = d.getUTCFullYear()
+  return year >= 0 && year <= 9999 ? d.toISOString().slice(0, 10) : value
 }
 
 const lower = (s: string): string => s.toLowerCase()
@@ -191,10 +193,28 @@ export function resolveField(name: string, fields: Fields): string | undefined {
   )?.[0]
 }
 
-const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+/**
+ * `*` is matched here rather than by a regular expression: one that backtracks takes seconds on a
+ * repetitive text, and a server runs it on what a browser wrote.
+ */
+const folded = (s: string): string => s.toLowerCase().replaceAll("ς", "σ")
+
 /** The whole of `text`, where `*` in `pattern` stands for anything. */
-const like = (text: string, pattern: string): boolean =>
-  new RegExp(`^${pattern.split("*").map(escaped).join(".*")}$`, "i").test(text)
+function like(text: string, pattern: string): boolean {
+  const whole = folded(text)
+  const [first = "", ...rest] = folded(pattern).split("*")
+  if (rest.length === 0) return whole === first
+  const last = rest.pop() as string
+  if (!whole.startsWith(first)) return false
+  // Each part as early as it comes: what follows then has the most room.
+  let at = first.length
+  for (const part of rest) {
+    const found = whole.indexOf(part, at)
+    if (found < 0) return false
+    at = found + part.length
+  }
+  return whole.length - last.length >= at && whole.endsWith(last)
+}
 
 /** `@current`, `@next+2`: the option of an iteration field, counted from the one holding today. */
 function iteration(def: FieldDef, value: string, today: string): string | undefined {
@@ -287,12 +307,37 @@ function matchField(
   return values.some((cell) => compare(c, def, cell, ctx))
 }
 
+const IN_A_WORD = /[\p{L}\p{N}]$/u
+
+/**
+ * Whether `parts` are found in `text`, the first one starting a word, with no space in what lies
+ * between two of them. Every place a part can end is followed at once, so nothing is tried twice.
+ */
+function startsAWord(text: string, [first = "", ...rest]: string[]): boolean {
+  let ends = new Set<number>()
+  for (let at = 0; at <= text.length; at++)
+    if (!IN_A_WORD.test(text.slice(Math.max(0, at - 2), at)) && text.startsWith(first, at))
+      ends.add(at + first.length)
+  for (const part of rest) {
+    const next = new Set<number>()
+    let open = false
+    for (let at = 0; at <= text.length; at++) {
+      open ||= ends.has(at)
+      if (open && text.startsWith(part, at)) next.add(at + part.length)
+      if (/\s/.test(text.charAt(at))) open = false
+    }
+    ends = next
+  }
+  return ends.size > 0
+}
+
 /** General text: the start of a word of a title or of any other text field. */
 function matchText(text: string, item: Item, fields: Fields): boolean {
-  const pattern = text.split("*").map(escaped).join("\\S*")
-  const needle = new RegExp(`(?<![\\p{L}\\p{N}])${pattern}`, "iu")
+  // Stars side by side, or at the end, ask for nothing more.
+  const [first = "", ...rest] = folded(text).split("*")
+  const parts = [first, ...rest.filter(Boolean)]
   return Object.entries(fields).some(
-    ([key, def]) => def.type === "text" && needle.test(valueKey(def, item[key])),
+    ([key, def]) => def.type === "text" && startsAWord(folded(valueKey(def, item[key])), parts),
   )
 }
 

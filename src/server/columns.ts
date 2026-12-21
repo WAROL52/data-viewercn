@@ -29,8 +29,31 @@ export interface Column {
 
 export interface Described {
   fields: Fields
+  /** What the `id` of an item is. */
+  id: "number" | "string"
   /** By field key. `id` is always read and is not one of them unless the schema names it a field. */
   columns: Map<string, Column>
+}
+
+interface Def {
+  type: string
+  coerce?: boolean
+  checks?: { _zod: { def: { check: string } } }[]
+  innerType?: z.core.$ZodType
+  element?: z.core.$ZodType
+  options?: z.core.$ZodType[]
+}
+
+/**
+ * Whether a schema gives another value than the one it reads. Groups, counts, charts and filters
+ * are made from the database: a rewriting would hide a value in the items only.
+ */
+function rewrites(schema: z.core.$ZodType): boolean {
+  const def = schema._zod.def as unknown as Def
+  if (["pipe", "transform", "catch"].includes(def.type) || def.coerce) return true
+  if (def.checks?.some((check) => check._zod.def.check === "overwrite")) return true
+  const inner = [def.innerType, def.element, ...(def.options ?? [])]
+  return inner.some((one) => one !== undefined && rewrites(one))
 }
 
 interface Node extends JsonSchemaProperty {
@@ -61,6 +84,13 @@ export function describe(
   columns: ColumnMap = {},
   overrides: Record<string, Partial<FieldDef>> = {},
 ): Described {
+  for (const [key, property] of Object.entries(schema.shape))
+    if (rewrites(property as z.core.$ZodType))
+      throw new Error(
+        `data-viewercn: field "${key}" changes its value: the schema chooses what leaves, it does not rewrite it`,
+      )
+  if (rewrites(schema.clone({ ...schema.def, shape: {} })))
+    throw new Error("data-viewercn: the schema changes its values: it can only choose what leaves")
   const json = z.toJSONSchema(schema, {
     io: "output",
     unrepresentable: "any",
@@ -99,5 +129,6 @@ export function describe(
       def: fields[key] as FieldDef,
     })
   }
-  return { fields, columns: found }
+  const id = json.properties.id.type === "string" ? "string" : "number"
+  return { fields, id, columns: found }
 }

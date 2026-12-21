@@ -96,7 +96,7 @@ export function narrowWhere(cond: Cond, described: Described, options: FilterOpt
 const BEFORE = [" ", "-", "(", "[", "/", ".", ",", ":", '"', "'"]
 
 /** The condition on a column, placed where the column is. */
-const place = (column: Column, clause: unknown): Where => {
+export const place = (column: Column, clause: unknown): Where => {
   const inner = { [column.name]: clause }
   if (!column.relation) return inner
   return { [column.relation]: column.many ? { some: inner } : { is: inner } }
@@ -126,12 +126,9 @@ function not(column: Column | undefined, positive: Where): Where {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const PARTIAL = /^\d{4}(-\d{2})?$/
-const dayAfter = (day: string): string => {
-  const date = new Date(`${day}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
-}
 const instant = (day: string): Date => new Date(`${day.padEnd(10, "-01")}T00:00:00Z`)
+
+const LAST_INSTANT = Date.parse("9999-12-31T23:59:59.999Z")
 
 type Compare = "eq" | "gt" | "gte" | "lt" | "lte"
 
@@ -150,7 +147,8 @@ function onDate(column: Column, op: Compare, value: string): Where {
   const from = instant(value)
   if (!DAY.test(value))
     return place(column, op === "gt" || op === "gte" ? { gte: from } : { lt: from })
-  const next = instant(dayAfter(value))
+  // Nothing is written past the last day of the year 9999.
+  const next = new Date(Math.min(from.getTime() + 86_400_000, LAST_INSTANT))
   const range = {
     eq: { gte: from, lt: next },
     gt: { gte: next },
@@ -178,6 +176,13 @@ function onText(column: Column, value: string, mode: FilterOptions["mode"]): Whe
   ])
 }
 
+/** What compares to an infinite number, or to none. */
+function onUnwritten(column: Column, op: Compare, number: number): Where {
+  const all = number > 0 ? op === "lt" || op === "lte" : op === "gt" || op === "gte"
+  if (!all) return NONE
+  return column.nullable ? { NOT: emptyWhere(column) } : ALL
+}
+
 function onValue(column: Column, op: Compare, written: string, options: FilterOptions): Where {
   const type = column.def.type
   const value = meant(written, options)
@@ -190,7 +195,8 @@ function onValue(column: Column, op: Compare, written: string, options: FilterOp
   }
   if (type === "number") {
     const number = Number(value)
-    if (Number.isNaN(number)) return NONE
+    // A database has no infinity to compare with.
+    if (!Number.isFinite(number)) return onUnwritten(column, op, number)
     return place(column, op === "eq" ? { equals: number } : { [op]: number })
   }
   if (op === "eq") return onText(column, value, options.mode)
@@ -256,12 +262,22 @@ function textWhere(
   const columns = [...described.columns.values()].filter((c) => c.def.type === "text")
   const exact = options.exact?.(cond)
   if (exact) return cond.negate ? not(undefined, exact) : exact
+  const clauses = [
+    { startsWith: cond.text, ...flags },
+    ...BEFORE.map((before) => ({ contains: before + cond.text, ...flags })),
+  ]
   const matches = columns.map((column) => ({
     column,
-    where: or([
-      place(column, { startsWith: cond.text, ...flags }),
-      ...BEFORE.map((before) => place(column, { contains: before + cond.text, ...flags })),
-    ]),
+    // One look into a relation for all of them: a database takes only so many.
+    where: column.relation
+      ? {
+          [column.relation]: {
+            [column.many ? "some" : "is"]: {
+              OR: clauses.map((clause) => ({ [column.name]: clause })),
+            },
+          },
+        }
+      : or(clauses.map((clause) => ({ [column.name]: clause }))),
   }))
   return cond.negate
     ? and(matches.map(({ column, where }) => not(column, where)))
@@ -291,7 +307,7 @@ export function valueWhere(described: Described, key: string, value: string): Wh
   const type = column.def.type
   if (type === "boolean") return place(column, { equals: value === "true" })
   if (type === "number")
-    return Number.isNaN(Number(value)) ? NONE : place(column, { equals: Number(value) })
+    return Number.isFinite(Number(value)) ? place(column, { equals: Number(value) }) : NONE
   if (type !== "date") return place(column, { equals: value })
   const unit = unitOfBucket(value)
   if (unit === "day") return onDate(column, "eq", value)

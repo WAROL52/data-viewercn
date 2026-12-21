@@ -16,6 +16,7 @@ import {
   type ViewResponse,
 } from "../model/engine.ts"
 import type { Item } from "../model/fields.ts"
+import { parseQuery } from "../model/query.ts"
 import { buildRoadmap, roadmapDates } from "../model/roadmap.ts"
 import {
   CHART_TYPES,
@@ -24,7 +25,9 @@ import {
   resolveChart,
   type ViewState,
 } from "../model/state.ts"
+import { describe } from "./columns.ts"
 import { createPrismaSource, RequestError } from "./source.ts"
+import { orderByOf, queryWhere } from "./where.ts"
 
 const db = createClient(inject("databaseUrl"))
 const TODAY = "2026-03-10"
@@ -720,4 +723,292 @@ test("a schema the view can't show is refused, and says why", () => {
   assert.throws(make({ id: z.number(), meta: z.object({ a: z.string() }) }), /can't be shown/)
   assert.throws(make({ id: z.number(), tags: z.array(z.string()) }), /needs a column of a relation/)
   assert.throws(make({ id: z.number(), who: z.string() }, { who: "a.b.c" }), /one relation at most/)
+})
+
+/** Changes rows for one test, then puts them back. */
+async function having(changes: [number, Record<string, unknown>][], run: () => Promise<void>) {
+  const kept = items.map((i) => ({ ...i }))
+  const write = async (id: number, data: Record<string, unknown>) => {
+    await db.issue.update({ where: { id }, data })
+  }
+  try {
+    for (const [id, data] of changes) {
+      await write(id, data)
+      const due = data.due as Date | undefined
+      Object.assign(items[id - 1] as Item, data, due ? { due: due.toISOString().slice(0, 10) } : {})
+    }
+    await run()
+  } finally {
+    for (const [id, data] of changes) {
+      const before = kept[id - 1] as Record<string, unknown>
+      await write(
+        id,
+        Object.fromEntries(
+          Object.keys(data).map((key) => [
+            key,
+            key === "due" && before.due ? new Date(before.due as string) : before[key],
+          ]),
+        ),
+      )
+      items[id - 1] = kept[id - 1] as Item
+    }
+  }
+}
+
+// Orders a database can't make by itself: the server reads the rows and orders them as the browser.
+const MIXED: Partial<ViewState>[] = [
+  {
+    sort: [
+      { field: "assignee", dir: "asc" },
+      { field: "status", dir: "asc" },
+    ],
+  },
+  {
+    sort: [
+      { field: "estimate", dir: "asc" },
+      { field: "status", dir: "desc" },
+    ],
+  },
+  {
+    sort: [
+      { field: "title", dir: "asc" },
+      { field: "assignee", dir: "asc" },
+    ],
+  },
+  {
+    sort: [
+      { field: "estimate", dir: "asc" },
+      { field: "assignee", dir: "desc" },
+    ],
+  },
+  { group: "assignee", sort: [{ field: "priority", dir: "asc" }] },
+  { group: "estimate", sort: [{ field: "urgent", dir: "desc" }] },
+]
+
+test.each(MIXED)("order %j is the browser's though the database can't make it", async (more) => {
+  const view = state(more)
+  assert.deepEqual(
+    (await all(view)).map((i) => i.id),
+    expected(view),
+  )
+})
+
+test("dates and times are ordered by their day, then by what follows", () => {
+  const day = (time: string) => ({ due: new Date(`2026-03-01T${time}:00Z`) })
+  return having(
+    [
+      [1, day("18:00")],
+      [2, day("09:00")],
+      [3, day("12:00")],
+    ],
+    async () => {
+      for (const view of [
+        state({
+          sort: [
+            { field: "due", dir: "asc" },
+            { field: "title", dir: "asc" },
+          ],
+        }),
+        state({ group: "due", sort: [{ field: "title", dir: "desc" }] }),
+      ])
+        assert.deepEqual(
+          (await all(view)).map((i) => i.id),
+          expected(view),
+        )
+    },
+  )
+})
+
+test("an empty text comes last, whichever way", () =>
+  having(
+    [
+      [2, { title: "" }],
+      [7, { title: "" }],
+    ],
+    async () => {
+      for (const dir of ["asc", "desc"] as const) {
+        const view = state({ sort: [{ field: "title", dir }] })
+        assert.deepEqual(
+          (await all(view)).map((i) => i.id),
+          expected(view),
+        )
+      }
+    },
+  ))
+
+test("a page follows its item when the order is made here", async () => {
+  const view = state({
+    sort: [
+      { field: "estimate", dir: "asc" },
+      { field: "status", dir: "asc" },
+    ],
+  })
+  const ids = expected(view)
+  const asked = { ...toRequest(view), limit: 3 }
+  const first = await source.query(asked, {})
+  // The item the page follows leaves the filter: its place is then counted.
+  const gone = first.items[2]?.id as number
+  const q = `-title:"${items[gone - 1]?.title}"`
+  const after = await source.query({ ...asked, q, cursor: first.next }, {})
+  assert.deepEqual(
+    after.items.map((i) => i.id),
+    ids.filter((id) => id !== gone).slice(2, 5),
+  )
+})
+
+// What the schema names leaves as it is: groups and filters read the database, not a rewriting.
+test.each([
+  ["a transform", z.string().transform(() => "***")],
+  ["a preprocess", z.preprocess((v) => v, z.string())],
+  ["an overwrite", z.string().trim()],
+  ["a catch", z.string().catch("***")],
+  ["a coercion", z.coerce.string()],
+  [
+    "a transform behind an option",
+    z
+      .string()
+      .transform(() => "***")
+      .nullable(),
+  ],
+  ["a transform in a list", z.array(z.string().toLowerCase())],
+])("a schema with %s is refused", (_, title) => {
+  assert.throws(
+    () =>
+      createPrismaSource({
+        model: db.issue,
+        schema: z.object({ id: z.number(), title }),
+        scope: () => ({}),
+      }),
+    /field "title" changes its value/,
+  )
+})
+
+test("a schema that rewrites the whole item is refused", () => {
+  assert.throws(
+    () =>
+      createPrismaSource({
+        model: db.issue,
+        schema: z.object({ id: z.number(), title: z.string() }).overwrite((item) => item),
+        scope: () => ({}),
+      }),
+    /the schema changes its values/,
+  )
+})
+
+const refused = (request: Record<string, unknown>, message: RegExp) =>
+  assert.rejects(
+    source.query(request, {}),
+    (error) => error instanceof RequestError && message.test(error.message),
+  )
+
+test("a filter has a most number of conditions and values", async () => {
+  const many = Array.from({ length: 101 }, (_, i) => `w${i}`)
+  await refused({ q: many.join(" ") }, /at most 100 terms/)
+  await refused({ q: `title:${many.join(",")}` }, /at most 100 terms/)
+  await refused({ within: { q: many.join(" ") } }, /at most 100 terms/)
+  await source.query({ q: many.slice(2).join(" ") }, {})
+})
+
+test.each([11, 100])("a search of %i words keeps what the browser keeps", async (words) => {
+  for (const q of [
+    Array.from({ length: words }, () => "log").join(" "),
+    Array.from({ length: words }, (_, i) => `-zz${i}`).join(" "),
+  ]) {
+    const view = state({ q })
+    assert.deepEqual(
+      (await all(view)).map((i) => i.id),
+      expected(view),
+    )
+  }
+})
+
+test("a search of few words is the database's, within another too", async () => {
+  const q = Array.from({ length: 10 }, (_, i) => `-zz${i}`).join(" ")
+  const answer = await source.query({ q, within: { q } }, {})
+  assert.equal(answer.total, items.length)
+})
+
+test("conditions matched here share what they read", async () => {
+  let reads = 0
+  const counted = createPrismaSource({
+    model: {
+      count: (args) => db.issue.count(args),
+      findMany: (args) => {
+        reads++
+        return db.issue.findMany(args)
+      },
+    },
+    schema,
+    scope: () => ({}),
+    columns: { assignee: "assignee.name", labels: "labels.name" },
+  })
+  await counted.query({ q: "a% b% c%", within: { q: "d% e%" }, limit: 0 })
+  assert.equal(reads, 1)
+})
+
+test("a field of too many values is not grouped by", async () => {
+  const few = createPrismaSource({
+    model: db.issue,
+    schema,
+    scope: () => ({}),
+    columns: { assignee: "assignee.name", labels: "labels.name" },
+    maxGroups: 5,
+  })
+  for (const request of [{ group: "title" }, { columnsBy: "title" }])
+    await assert.rejects(
+      few.query(request),
+      (error) => error instanceof RequestError && /more than 5 groups/.test(error.message),
+    )
+  assert.equal((await few.query({ group: "status" })).groups?.length, 3)
+})
+
+test.each(["a", 1.5])("a cursor naming %j as an id is refused", async (a) => {
+  const cursor = btoa(encodeURIComponent(JSON.stringify({ s: 0, n: 1, a })))
+  if (a === 1.5) await source.query({ cursor }, {})
+  else await refused({ cursor }, /the cursor is not one/)
+})
+
+test("a cursor further than any row is refused", () =>
+  refused(
+    { cursor: btoa(encodeURIComponent(JSON.stringify({ s: 0, n: 1e300 }))) },
+    /the cursor is not one/,
+  ))
+
+test.each([
+  "due:>@today+99999999y",
+  "due:9999-12-31",
+  "due:<=9999-12-31",
+  "planned:@today-99999999",
+  "estimate:<Infinity",
+  "estimate:1e999",
+  "estimate:>-Infinity",
+  "estimate:>Infinity",
+])("filter %j answers, as the browser does", async (q) => {
+  const view = state({ q })
+  assert.deepEqual(
+    (await all(view)).map((i) => i.id),
+    expected(view),
+  )
+})
+
+test("the clauses of a filter and a sort, for what the playground's data doesn't hold", () => {
+  const described = describe(
+    z.object({ id: z.string(), points: z.number(), tags: z.array(z.string()) }),
+    { tags: "labels.name" },
+  )
+  assert.equal(described.id, "string")
+  // A number that is always there is under infinity.
+  assert.deepEqual(queryWhere(parseQuery("points:<Infinity"), described, { today: TODAY }), {})
+  // A list is not sorted on, nor a field that is not exposed.
+  assert.deepEqual(
+    orderByOf(
+      [
+        { field: "tags", dir: "asc" },
+        { field: "secret", dir: "asc" },
+        { field: "points", dir: "desc" },
+      ],
+      described,
+    ),
+    [{ points: "desc" }, { id: "asc" }],
+  )
 })

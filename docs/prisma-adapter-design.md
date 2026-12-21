@@ -81,7 +81,7 @@ Le `where` rendu par `scope` est combiné en ET avec le filtre du client, sur la
 
 - **Recherche libre** : au plus près du comportement client (début de mot dans les champs texte, sans casse) : début du texte, ou mot précédé d'une espace ou d'un signe courant. Les écarts sont documentés ; un projet peut remplacer la clause par la sienne (FTS5 par exemple).
 - **Pagination** : jeton opaque (`next`), appuyé sur le curseur de Prisma avec `id` comme dernier critère de tri. On ne saute pas à une page donnée. Le jeton porte aussi un décalage : il remplace le curseur quand le tri passe par une relation (où le curseur perd des lignes) et quand l'élément repère a quitté le filtre.
-- **Ordre** : celui du navigateur. Les choix (`select`, booléens) suivent l'ordre de leurs options et les valeurs vides viennent en dernier, ce que la base ne sait pas faire : la source lit alors des segments l'un après l'autre (au plus 200 ; au-delà, la base ordonne le reste).
+- **Ordre** : celui du navigateur. Les choix (`select`, booléens) suivent l'ordre de leurs options et les valeurs vides viennent en dernier, ce que la base ne sait pas faire : la source lit alors des segments l'un après l'autre (au plus 200). Quand des segments ne suffisent pas (un choix après une colonne ordinaire, un second tri sur une relation facultative, un texte laissé vide, une date avec heure suivie d'un autre tri, plus de 200 segments), la source lit les colonnes triées de tous les résultats et ordonne comme le navigateur. Seul écart : un tri sur une date avec heure placé en dernier suit l'heure à l'intérieur d'un jour.
 - **Relations** : vers un seul (responsable, projet), filtre, recherche, tri et comptes ; vers plusieurs (étiquettes), filtre, recherche et affichage, sans tri (les capacités le désactivent).
 - **Comptes et agrégats** : sans SQL brut. `groupBy` quand c'est possible, sinon un comptage par valeur connue ; pour les dates, la seule colonne est lue puis regroupée en mémoire.
 - **Emplacement** : deux items de registry, `data-viewercn-prisma` (serveur) et `data-viewercn-query` (hook), et une page `/prisma` du playground sur SQLite, remplie avec les données de démonstration.
@@ -130,6 +130,15 @@ Les barres arrivent par pages, au fil du défilement vertical ; l'axe des dates,
 - Un marqueur qui vise une ligne pas encore chargée lit les pages jusqu'à elle.
 - Coût : le résumé est relu à chaque page, et il porte un élément par marque : avec un champ marqueur renseigné partout, sa taille suit celle du résultat.
 
+## Sûreté des requêtes
+
+Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
+
+- **Le schéma choisit, il ne réécrit pas.** Les groupes, comptes, graphiques et filtres lisent la base : une transformation n'agirait que sur les éléments envoyés. Un champ avec `transform`, `preprocess`, `overwrite` (`trim`, `toLowerCase`…), `catch` ou `coerce` est refusé à la création de la source. Pour masquer une valeur, exposer une autre colonne.
+- **`*` sans retour en arrière.** Les jokers sont comparés sans expression régulière, dans le navigateur comme sur le serveur : le temps suit la longueur du texte.
+- **Travail borné.** Un filtre porte au plus 100 conditions et valeurs ; au-delà de 10, il est comparé en mémoire (SQLite ne prend pas la requête). Un regroupement ou des colonnes de board de plus de 200 valeurs sont refusés (`maxGroups`).
+- Une requête refusée lève `RequestError` (réponse 400 dans l'exemple) : curseur étranger, limites dépassées.
+
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
 - Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.
@@ -141,6 +150,7 @@ Les barres arrivent par pages, au fil du défilement vertical ; l'axe des dates,
 
 ## Risques
 
+- **Limite connue sur SQLite** : une condition comparée en mémoire devient une liste d'`id`, et Prisma refuse plus de 998 paramètres. Au-delà de quelques centaines de résultats ainsi comparés (`%`, `_`, accent, casse stricte, plus de 10 conditions), la requête échoue.
 - Plusieurs requêtes par réponse pour le résumé ; les comptes d'un champ qui n'est pas un choix, et les comptes par date, lisent une ligne par résultat.
 - Une réponse groupée compte chaque groupe : un champ à très nombreuses valeurs coûte autant de requêtes.
 - La parité client / serveur du langage `q` repose sur une même liste de requêtes jouée par les deux (`src/server/source.test.ts`) : une syntaxe nouvelle doit y être ajoutée.

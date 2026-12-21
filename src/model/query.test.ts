@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "vitest"
+import { expect, test } from "vitest"
 import { field } from "./fields.ts"
 import {
   matchQuery,
@@ -178,4 +178,40 @@ test("matchQuery handles OR, exclusion, text and presence", () => {
 test("matchQuery defaults today to the current day", () => {
   const today = new Date().toISOString().slice(0, 10)
   assert.equal(matchQuery(parseQuery("due:@today"), { due: today }, fields), true)
+})
+
+const fieldsOf = { title: field.text({ label: "Title" }) }
+const holds = (q: string, title: string): boolean =>
+  matchQuery(parseQuery(q), { id: 1, title }, fieldsOf)
+
+test.each([
+  ["title:a*a", "a", false],
+  ["title:a*a", "aa", true],
+  ["title:a**c", "abc", true],
+  ["title:*b*", "abc", true],
+  ["title:*", "", false],
+  ["title:a*c*", "abdc", true],
+  ["title:a*x*c", "abc", false],
+  ["lo*n", "login page", true],
+  ["lo*page", "login page", false],
+  ["*gin", "login", true],
+  ["log*", "catalog", false],
+  ['"go to*ge"', "go to page", false],
+  ['"go to *ge"', "go to page", true],
+  ['"a b*c"', "a bx a bc", true],
+  ["été*s", "Les Étés", true],
+])("%s on %j is %s", (q, title, held) => {
+  expect(holds(q, title)).toBe(held)
+})
+
+// A regular expression with several wildcards takes seconds on a repetitive text.
+test("many wildcards are matched at once", { timeout: 2000 }, () => {
+  const long = "e".repeat(20_000)
+  expect(holds("title:*e*e*e*e*e*e*~", long)).toBe(false)
+  expect(holds("e*e*e*e*e*e*~", long)).toBe(false)
+})
+
+test("a date too far to be written is left as it is", () => {
+  assert.equal(resolveRelativeDate("@today+99999999y", "2026-03-10"), "@today+99999999y")
+  assert.equal(resolveRelativeDate("@today-3000y", "2026-03-10"), "@today-3000y")
 })

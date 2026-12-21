@@ -33,6 +33,7 @@ import {
   needsExact,
   type OrderBy,
   orderByOf,
+  place,
   queryWhere,
   valueWhere,
   type Where,
@@ -66,6 +67,8 @@ export interface PrismaSourceOptions<Context> {
   mode?: "insensitive"
   /** The most items a page holds. */
   maxLimit?: number
+  /** The most groups or board columns: each one is counted by itself. */
+  maxGroups?: number
 }
 
 /** A request that is not one, from a browser that can send anything. */
@@ -74,6 +77,11 @@ export class RequestError extends Error {}
 const LIMIT = 50
 /** How many runs of rows a page can be cut in, for the orders a database can't make. */
 const SEGMENTS = 200
+/** How many conditions and values a filter holds: each one is work, and a parameter of a query. */
+const TERMS = 100
+/** Past this many, a database can't take them all in one query: they are matched here. */
+const SQL_TERMS = 10
+const GROUPS = 200
 
 const requestSchema = z.object({
   q: z.string().max(2000).default(""),
@@ -111,20 +119,20 @@ const requestSchema = z.object({
 
 /** Where a page starts: in which segment, how far in it, and the item before it. */
 const tokenSchema = z.object({
-  s: z.number().int().min(0),
-  n: z.number().int().min(0),
+  s: z.number().int().min(0).max(SEGMENTS),
+  n: z.number().int().min(0).max(1_000_000_000),
   a: z.union([z.string(), z.number()]).optional(),
 })
 type Token = z.infer<typeof tokenSchema>
 
 const encode = (token: Token): string => btoa(encodeURIComponent(JSON.stringify(token)))
-function decode(cursor: string | undefined): Token {
+function decode(cursor: string | undefined, id: "number" | "string"): Token {
   if (cursor === undefined) return { s: 0, n: 0 }
   try {
-    return tokenSchema.parse(JSON.parse(decodeURIComponent(atob(cursor))))
-  } catch {
-    throw new RequestError("data-viewercn: the cursor is not one this source gave")
-  }
+    const token = tokenSchema.parse(JSON.parse(decodeURIComponent(atob(cursor))))
+    if (token.a === undefined || typeof token.a === id) return token
+  } catch {}
+  throw new RequestError("data-viewercn: the cursor is not one this source gave")
 }
 
 type Row = Record<string, unknown>
@@ -153,6 +161,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
   const described = describe(schema, options.columns, options.fields)
   const { fields, columns } = described
   const maxLimit = options.maxLimit ?? 200
+  const maxGroups = options.maxGroups ?? GROUPS
 
   /** What to read of a row to know these fields. */
   function select(wanted: Column[]): Row {
@@ -199,16 +208,26 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
   const count = async (where: Where): Promise<number> =>
     where === NONE ? 0 : await model.count({ where })
 
-  /** The conditions the database can't say, each answered by the ids the browser's matching keeps. */
+  /**
+   * The conditions the database can't say, each answered by the ids the browser's matching keeps.
+   * `reads` holds what was read already: conditions narrowed alike share it.
+   */
   async function exactly(
     conds: Cond[],
     within: Where,
     filter: FilterOptions,
+    reads: Map<string, Item[]>,
   ): Promise<Map<Cond, Where>> {
     const found = new Map<Cond, Where>()
     const texts = [...columns.values()].filter((c) => c.def.type === "text")
-    for (const cond of conds.filter((c) => needsExact(c, fields, filter))) {
-      const items = await read(and([within, narrowWhere(cond, described, filter)]), texts)
+    const exact = conds.filter((c) => needsExact(c, fields, filter))
+    for (const cond of exact) {
+      // Several of them read the visible rows once, rather than each its own part of them.
+      const narrowed =
+        exact.length > 1 ? within : and([within, narrowWhere(cond, described, filter)])
+      const key = JSON.stringify(narrowed)
+      const items = reads.get(key) ?? (await read(narrowed, texts))
+      reads.set(key, items)
       const query = { groups: [[{ ...cond, negate: false }]] }
       const ids = items.filter((item) => matchQuery(query, item, fields, filter)).map((i) => i.id)
       found.set(cond, ids.length ? { id: { in: ids } } : NONE)
@@ -216,32 +235,74 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     return found
   }
 
+  /** Whether rows hold a text left empty, which a database puts before the others. */
+  const blank = async (where: Where, column: Column): Promise<boolean> =>
+    (column.def.type === "text" || (column.def.type === "date" && !column.datetime)) &&
+    (await count(and([where, place(column, { equals: "" })]))) > 0
+
   /**
    * The runs of rows to read one after the other, for what a database orders otherwise than the
    * view: choices in the order of their options, and the items with no related value last.
+   * Nothing when runs can't make the order: it is then made here.
    */
-  function segmentsOf(rules: SortRule[]): Where[] {
+  async function segmentsOf(where: Where, rules: SortRule[]): Promise<Where[] | undefined> {
     let segments: Where[] = [ALL]
-    for (const { field, dir } of rules) {
-      const column = columns.get(field)
-      if (!column || column.many) continue
-      let parts: Where[]
+    // Once the database orders a column, no run can be cut: it would come before that column.
+    let ordered = false
+    for (const [index, { field, dir }] of rules.entries()) {
+      const column = columns.get(field) as Column
+      let parts: Where[] = []
       if (isChoice(column)) {
+        if (ordered) return undefined
         const known = [
           ...optionsOf(column).map((value) => valueWhere(described, field, value)),
           otherWhere(described, column),
         ]
         parts = [...(dir === "desc" ? known.reverse() : known), emptyWhere(column)]
-      } else if (column.relation && column.nullable) {
-        const empty = emptyWhere(column)
-        parts = [{ NOT: empty }, empty]
+      } else {
+        // A database orders times within a day: the view goes on with what follows.
+        if (column.datetime && index < rules.length - 1) return undefined
+        if (await blank(where, column)) return undefined
+        if (column.relation && column.nullable) {
+          if (ordered) return undefined
+          const empty = emptyWhere(column)
+          parts = [{ NOT: empty }, empty]
+        }
+        ordered = true
       }
-      // The database orders this one, and so what comes after it.
-      else break
-      if (segments.length * parts.length > SEGMENTS) break
+      if (parts.length === 0) continue
+      if (segments.length * parts.length > SEGMENTS) return undefined
       segments = segments.flatMap((segment) => parts.map((part) => and([segment, part])))
     }
     return segments.filter((segment) => segment !== NONE)
+  }
+
+  /**
+   * A page of an order a database can't make: what is sorted on is read of every row, and ordered
+   * as the browser does.
+   */
+  async function sortedPage(
+    where: Where,
+    rules: SortRule[],
+    start: Token,
+    limit: number,
+  ): Promise<{ rows: Row[]; next?: Token }> {
+    const sorted = rules.map((rule) => columns.get(rule.field) as Column)
+    const ids = sortItems(await read(where, sorted), fields, rules).map((item) => item.id)
+    // After the item the page follows; where it was, when it has left the filter.
+    const at = start.a === undefined ? -1 : ids.indexOf(start.a)
+    const from = at >= 0 ? at + 1 : start.a === undefined ? start.n : Math.max(start.n - 1, 0)
+    const wanted = ids.slice(from, from + limit)
+    const found = (await model.findMany({
+      where: { id: { in: wanted } },
+      select: select([...columns.values()]),
+    })) as Row[]
+    const byId = new Map(found.map((row) => [row.id, row]))
+    const rows = wanted.map((id) => byId.get(id) as Row)
+    const to = from + rows.length
+    return to < ids.length
+      ? { rows, next: { s: 0, n: to, a: wanted.at(-1) as string | number } }
+      : { rows }
   }
 
   async function page(
@@ -324,6 +385,10 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const spread = other === undefined ? undefined : columns.get(other)
     const summed = wanted.op === "count" ? undefined : columns.get(wanted.field as string)
     const groups: ServerGroup[] = []
+    if (counts.size > maxGroups)
+      throw new RequestError(
+        `data-viewercn: "${column.key}" makes more than ${maxGroups} groups: filter first, or group by another field`,
+      )
     for (const key of orderedKeys(fields, column.key, counts.keys())) {
       const within = and([where, valueWhere(described, column.key, key)])
       const amount = counts.get(key) as number
@@ -363,9 +428,23 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     // Parsed here: what the browser says its filter means is not to be trusted.
     const holding = (wanted: typeof asked.slice): Where =>
       wanted ? valueWhere(described, wanted.field, wanted.value) : ALL
+    const reads = new Map<string, Item[]>()
+    let every: Item[] | undefined
     const matching = async (q: string): Promise<Where> => {
       const parsedQuery = parseQuery(q)
-      const exact = await exactly(parsedQuery.groups.flat(), allowed, filter)
+      const conds = parsedQuery.groups.flat()
+      const terms = conds.reduce(
+        (sum, cond) => sum + (cond.type === "field" ? Math.max(cond.values.length, 1) : 1),
+        0,
+      )
+      if (terms > TERMS)
+        throw new RequestError(`data-viewercn: a filter holds at most ${TERMS} terms`)
+      if (terms > SQL_TERMS) {
+        every ??= await read(allowed, [...columns.values()])
+        const ids = every.filter((i) => matchQuery(parsedQuery, i, fields, filter)).map((i) => i.id)
+        return ids.length ? { id: { in: ids } } : NONE
+      }
+      const exact = await exactly(conds, allowed, filter, reads)
       return queryWhere(parsedQuery, described, { ...filter, exact: (cond) => exact.get(cond) })
     }
     // What holds the view, as a dashboard holds its blocks: nothing is counted outside of it.
@@ -381,12 +460,17 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const rules: SortRule[] = [
       ...(grouped ? [{ field: grouped.key, dir: "asc" as const }] : []),
       ...asked.sort.filter((rule) => rule.field !== grouped?.key),
-    ]
+    ].filter((rule) => columns.get(rule.field)?.many === false)
     const limit = Math.min(asked.limit ?? LIMIT, maxLimit)
-    const start = decode(asked.cursor)
-    const { rows, next } = limit
-      ? await page(listed, segmentsOf(rules), orderByOf(rules, described), start, limit)
-      : { rows: [] as Row[], next: undefined }
+    const start = decode(asked.cursor, described.id)
+    const paged = async (): Promise<{ rows: Row[]; next?: Token }> => {
+      if (!limit) return { rows: [] }
+      const segments = await segmentsOf(listed, rules)
+      return segments
+        ? await page(listed, segments, orderByOf(rules, described), start, limit)
+        : await sortedPage(listed, rules, start, limit)
+    }
+    const { rows, next } = await paged()
 
     const all = [...columns.values()]
     const items = rows.map((row) => shown(schema.parse(raw(row, all)) as Item))
