@@ -27,6 +27,13 @@ export default function Page() {
         le trouve dans les deux cas. Il est à vous, et se modifie. La liste complète est dans{" "}
         <Link href="/items/">les items</Link>.
       </p>
+      <h2>Le lint</h2>
+      <p>
+        Le code copié est à vous, mais il n'a pas été écrit pour la configuration ESLint de votre
+        modèle. Pour qu'elle ne le signale pas, ignorez-le :
+      </p>
+      <Code>{'globalIgnores(["dist", "src/data-viewercn"])'}</Code>
+
       <h2>Les styles</h2>
       <p>Importez la feuille de style dans la feuille globale, après Tailwind :</p>
       <p>
