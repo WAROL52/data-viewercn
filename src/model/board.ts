@@ -38,13 +38,22 @@ export function defaultColumnKey(fields: Fields): string | undefined {
   return Object.keys(fields).find((k) => fields[k]?.type === "select")
 }
 
-export function buildBoard(items: Item[], fields: Fields, state: ViewState): Board {
+export function buildBoard(
+  items: Item[],
+  fields: Fields,
+  state: ViewState,
+  /** What a server counted over items it has not all sent: they make lanes and columns too. */
+  counted: { groups?: { key: string }[] | null; columns?: { key: string }[] | undefined } = {},
+): Board {
   const columnKey = state.columns ?? defaultColumnKey(fields)
   const laneKey = state.group
   const colValue = (i: Item): string => (columnKey ? valueKey(fields[columnKey], i[columnKey]) : "")
   const laneValue = (i: Item): string => (laneKey ? valueKey(fields[laneKey], i[laneKey]) : "")
 
-  const seenColumns = new Set(items.map(colValue))
+  const seenColumns = new Set([
+    ...items.map(colValue),
+    ...(counted.columns ?? []).map((c) => c.key),
+  ])
   const optionValues = (columnKey ? (fields[columnKey]?.options ?? []) : []).map((o) => o.value)
   const columnKeys = columnKey
     ? orderedKeys(fields, columnKey, [...optionValues, ...seenColumns])
@@ -68,7 +77,8 @@ export function buildBoard(items: Item[], fields: Fields, state: ViewState): Boa
   options.sort((a, b) => place(a) - place(b))
   const columns = options.filter((c) => !state.hidden?.includes(c.key))
 
-  const laneKeys = laneKey ? orderedKeys(fields, laneKey, items.map(laneValue)) : [""]
+  const held = [...items.map(laneValue), ...(counted.groups ?? []).map((g) => g.key)]
+  const laneKeys = laneKey ? orderedKeys(fields, laneKey, held) : [""]
   const lanes = laneKeys.map((key) => ({
     key,
     label: key === "" ? "" : optionLabel(fields[laneKey as string], key),

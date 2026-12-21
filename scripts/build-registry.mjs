@@ -118,6 +118,7 @@ const items = [
   ),
   layout("board", "Board layout: lanes of columns of cards moved between lists.", [
     react("board-column.tsx"),
+    react("board-more.tsx"),
   ]),
   layout("roadmap", "Roadmap layout: bars on a time scale, moved and resized.", [
     react("calendar-editor.tsx"),
@@ -159,7 +160,7 @@ const items = [
       "For items a server sends a page at a time: useServerView, over TanStack Query, gives the viewer its result.",
     dependencies: [sdkCore, sdkReact, "@tanstack/react-query", "react"],
     registryDependencies: [`${prefix}data-viewercn-react`],
-    files: [react("use-server-view.ts")],
+    files: [react("use-server-view.ts"), react("use-column-pages.ts")],
   },
   {
     name: "data-viewercn-prisma",

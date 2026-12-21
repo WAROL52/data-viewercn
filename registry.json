@@ -293,6 +293,11 @@
           "path": "src/react/board-column.tsx",
           "type": "registry:file",
           "target": "~/data-viewercn/react/board-column.tsx"
+        },
+        {
+          "path": "src/react/board-more.tsx",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/board-more.tsx"
         }
       ]
     },
@@ -492,6 +497,11 @@
           "path": "src/react/use-server-view.ts",
           "type": "registry:file",
           "target": "~/data-viewercn/react/use-server-view.ts"
+        },
+        {
+          "path": "src/react/use-column-pages.ts",
+          "type": "registry:file",
+          "target": "~/data-viewercn/react/use-column-pages.ts"
         }
       ]
     },

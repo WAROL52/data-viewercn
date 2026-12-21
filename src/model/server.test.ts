@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
+import { buildBoard } from "./board.ts"
 import { serverResult, slicesOf } from "./engine.ts"
 import { field, valueKey } from "./fields.ts"
 import { defaultState } from "./state.ts"
@@ -63,6 +64,34 @@ test("the pages sent make the view, with the server's numbers", () => {
 test("the values of a list are written apart", () => {
   assert.equal(valueKey(field.text(), ["ui", "data"]), "ui, data")
   assert.equal(valueKey(field.text(), []), "")
+})
+
+test("a board has the lanes and columns a server counted, cards sent or not", () => {
+  const state = {
+    ...defaultState(),
+    layout: "board" as const,
+    columns: "status",
+    group: "priority",
+  }
+  const result = serverResult(
+    [],
+    {
+      total: 3,
+      groups: [{ key: "p1", count: 3, aggregate: 3 }],
+      columns: [{ key: "waiting", count: 3, aggregate: 3 }],
+    },
+    fields,
+    "priority",
+  )
+  const board = buildBoard(result.items, fields, state, result)
+  assert.deepEqual(
+    board.columns.map((c) => c.key),
+    ["todo", "done", "waiting"],
+  )
+  assert.deepEqual(
+    board.lanes.map((l) => l.key),
+    ["p1"],
+  )
 })
 
 test("without groups or slices, the items are the view", () => {

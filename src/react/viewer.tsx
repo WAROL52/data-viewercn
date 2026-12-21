@@ -60,6 +60,14 @@ export interface Pages {
   /** Why the last request failed. */
   error?: Error | undefined
   retry: () => void
+  /** For a board, whose columns are read on their own: the pages of each, by value. */
+  columns?: Record<string, ColumnPages> | undefined
+}
+
+export interface ColumnPages {
+  hasMore: boolean
+  loading: boolean
+  loadMore: () => void
 }
 
 export type OpenViewAction = "rename" | "duplicate" | "save" | "save-as" | "discard" | "delete"

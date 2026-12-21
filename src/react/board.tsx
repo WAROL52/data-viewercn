@@ -19,8 +19,9 @@ import {
 } from "../model/board.ts"
 import { aggregate } from "../model/engine.ts"
 import { fieldLabel, type Item, itemTitle } from "../model/fields.ts"
-import { cellText, groupSpread, moveColumn } from "../model/table.ts"
+import { cellText, groupSpread, moveColumn, sharesOf } from "../model/table.ts"
 import { AddColumn, ColumnHead, LimitDialog } from "./board-column.tsx"
+import { MoreCards } from "./board-more.tsx"
 import { GroupLine } from "./group-line.tsx"
 import { RowMenu } from "./row-menu.tsx"
 import { useFillHeight } from "./use-fill-height.ts"
@@ -30,10 +31,10 @@ import { useViewer } from "./viewer.tsx"
 const parts = createParts(board, { root: "div", column: "div", list: "div", card: "div" })
 
 export function BoardView(): ReactNode {
-  const { fields, state, result, t, locale, api, commit, editable } = useViewer()
+  const { fields, state, result, t, locale, api, commit, editable, pages } = useViewer()
   const model = useMemo(
-    () => buildBoard(result.items, fields, state),
-    [result.items, fields, state],
+    () => buildBoard(result.items, fields, state, result),
+    [result, fields, state],
   )
   // The lanes folded away take no card moves.
   const closed = useMemo(
@@ -69,11 +70,18 @@ export function BoardView(): ReactNode {
   const columns = model.columns.map((column, index) => {
     const cards = model.lanes.flatMap((lane) => lane.cells[index] as Item[])
     const { op, field } = state.aggregate
-    const total = op === "sum" ? aggregate(cards, state.aggregate, fields) : null
+    // A server has counted the cards it has not sent.
+    const counted = result.columns?.find((c) => c.key === column.key)
+    const total =
+      op === "sum"
+        ? counted
+          ? counted.aggregate
+          : aggregate(cards, state.aggregate, fields)
+        : null
     return {
       column,
       name: column.label || noValue,
-      count: cards.length,
+      count: result.columns ? (counted?.count ?? 0) : cards.length,
       sum:
         total === null
           ? undefined
@@ -81,6 +89,8 @@ export function BoardView(): ReactNode {
     }
   })
   const shownFields = cardFieldKeys(fields, state)
+  // More cards come at the end of the last lane open, under those there are.
+  const lastOpen = model.lanes.filter((lane) => !closed.has(lane.key)).at(-1)?.key
   const keys = model.columns.map((c) => c.key)
   const columnLabels = Object.fromEntries(
     columns.map((head) => [head.column.key, t("board.column", { column: head.name })]),
@@ -140,6 +150,7 @@ export function BoardView(): ReactNode {
             {model.lanes.map((lane) => {
               const open = !closed.has(lane.key)
               const items = lane.cells.flat()
+              const counted = result.groups?.find((g) => g.key === lane.key)
               const color = model.laneKey
                 ? fields[model.laneKey]?.options?.find((o) => o.value === lane.key)?.color
                 : undefined
@@ -166,9 +177,15 @@ export function BoardView(): ReactNode {
                         <GroupLine
                           color={color}
                           label={lane.label}
-                          count={items.length}
-                          aggregate={aggregate(items, state.aggregate, fields)}
-                          spread={groupSpread(items, fields, model.laneKey)}
+                          count={counted?.count ?? items.length}
+                          aggregate={
+                            counted ? counted.aggregate : aggregate(items, state.aggregate, fields)
+                          }
+                          spread={
+                            counted?.spread
+                              ? sharesOf(fields, counted.spread)
+                              : groupSpread(items, fields, model.laneKey)
+                          }
                         />
                       </CollapsibleTrigger>
                     </h3>
@@ -217,6 +234,12 @@ export function BoardView(): ReactNode {
                               )
                             })}
                           </parts.List>
+                          {pages?.columns?.[column]?.hasMore && lane.key === lastOpen ? (
+                            <MoreCards
+                              pages={pages.columns[column]}
+                              column={(columns[index] as (typeof columns)[number]).name}
+                            />
+                          ) : null}
                         </div>
                       )
                     })}

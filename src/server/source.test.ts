@@ -369,6 +369,46 @@ test("a slice of nothing the source knows is empty", async () => {
   }
 })
 
+test("a board asks for its numbers, then for each column on its own", async () => {
+  const view = state({
+    layout: "board",
+    group: "priority",
+    aggregate: { op: "sum", field: "estimate" },
+  })
+  const numbers = await source.query({ ...toRequest(view), limit: 0, columnsBy: "status" }, {})
+  assert.deepEqual(numbers.items, [])
+  assert.equal(numbers.next, undefined)
+  assert.equal(numbers.total, 12)
+  const browser = runView(
+    items,
+    source.fields,
+    state({ group: "status", aggregate: view.aggregate }),
+    {
+      today: TODAY,
+    },
+  )
+  assert.deepEqual(
+    numbers.columns,
+    browser.groups?.map((g) => ({ key: g.key, count: g.items.length, aggregate: g.aggregate })),
+  )
+
+  const column = { ...toRequest(view), only: { field: "status", value: "todo" }, itemsOnly: true }
+  const first = await source.query({ ...column, limit: 4 }, {})
+  const rest = await source.query({ ...column, cursor: first.next }, {})
+  assert.equal(first.total, 5)
+  assert.equal(first.groups, undefined)
+  // Lane by lane, as the board shows them.
+  assert.deepEqual(
+    [...first.items, ...rest.items].map((i) => i.id),
+    expected(state({ group: "priority", q: "status:todo" })),
+  )
+})
+
+test("a list is no column", async () => {
+  const answer = await source.query({ columnsBy: "labels", limit: 0 }, {})
+  assert.equal(answer.columns, undefined)
+})
+
 test("the scope holds for the items, the counts and the slices", async () => {
   const view = state({ group: "status", slice: "priority", q: "-0%" })
   const answer = await source.query(toRequest(view), { most: 3 })

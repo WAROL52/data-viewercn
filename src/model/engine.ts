@@ -159,6 +159,8 @@ export interface ViewResult {
   /** Items after the filter only, which is what the slice counts are made from. */
   filtered: Item[]
   total: number
+  /** The numbers of the board's columns, when a server counted them. */
+  columns?: ServerGroup[]
   /** The counts of the slice panel, when a server made them over more than it sent. */
   slices?: { value: string; count: number }[]
 }
@@ -192,8 +194,14 @@ export interface ViewRequest {
   aggregate: Aggregate
   /** Where the next page starts: the `next` of the previous answer, sent back as it is. */
   cursor?: string
-  /** How many items a page holds. */
+  /** How many items a page holds; none when only the numbers are wanted. */
   limit?: number
+  /** Only the items holding this value: a column of a board, read on its own. */
+  only?: { field: string; value: string }
+  /** The field of the columns of a board, to be counted. */
+  columnsBy?: string
+  /** No numbers, when another request has them. */
+  itemsOnly?: boolean
 }
 /** A group counted over every item of it, whether or not its items have been sent. */
 export interface ServerGroup {
@@ -210,6 +218,8 @@ export interface ViewResponse {
   /** Left out on the last page. */
   next?: string
   groups?: ServerGroup[]
+  /** The columns of the `columnsBy` field that hold items. */
+  columns?: ServerGroup[]
   /** How many items hold each value of the `sliceBy` field, the slice itself aside. */
   slices?: { value: string; count: number }[]
 }
@@ -237,7 +247,7 @@ export function toRequest(state: ViewState): ViewRequest {
  */
 export function serverResult(
   items: Item[],
-  answer: Pick<ViewResponse, "total" | "groups" | "slices">,
+  answer: Pick<ViewResponse, "total" | "groups" | "slices" | "columns">,
   fields: Fields,
   group?: string,
 ): ViewResult {
@@ -256,6 +266,7 @@ export function serverResult(
         ...(spread ? { spread } : {}),
       })) ?? null,
     ...(answer.slices ? { slices: answer.slices } : {}),
+    ...(answer.columns ? { columns: answer.columns } : {}),
   }
 }
 

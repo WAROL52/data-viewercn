@@ -441,6 +441,39 @@ checks["server pages: more come with the scroll, and the numbers are of every it
   assert.equal(total, 22)
 }
 
+checks["server board: each column is read on its own, and a moved card keeps the focus"] =
+  async () => {
+    await open("/prisma?layout=board")
+    const counts = () => labels(".dv-column-head [data-slot=badge]").map(Number)
+    const cards = () =>
+      js(
+        `[...document.querySelectorAll(".dv-column")].map((c) => c.querySelectorAll("strong").length)`,
+      )
+    // A page each: none is asked for before the cards it follows are there.
+    await becomes(pageStatus, "229 of 240 items loaded")
+    const before = counts()
+    assert.equal(
+      before.reduce((a, b) => a + b),
+      240,
+    )
+    // The ends of the columns are reached: the rest comes.
+    js(`void (document.querySelector(".dv-board").scrollTop = 1e6)`)
+    await becomes(cards, before)
+    js(`void (document.querySelector(".dv-board").scrollTop = 0)`)
+    js(`void document.querySelector(".dv-column strong").parentElement.focus()`)
+    const title = () => js(`document.activeElement.querySelector("strong")?.textContent ?? null`)
+    const moved = title()
+    // There, then back: the database is left as it was found.
+    for (const [arrow, expected] of [
+      ["ArrowRight", [before[0] - 1, before[1] + 1, ...before.slice(2)]],
+      ["ArrowLeft", before],
+    ]) {
+      press("Space", arrow, "Space")
+      await becomes(counts, expected)
+      await becomes(title, moved)
+    }
+  }
+
 for (const scheme of ["light", "dark"]) {
   checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {
     browser("set", "media", scheme)

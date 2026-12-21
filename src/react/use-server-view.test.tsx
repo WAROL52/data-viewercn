@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { runView, toRequest, type ViewRequest, type ViewResponse } from "../model/engine.ts"
 import { field, type Item } from "../model/fields.ts"
 import { defaultState, type ViewState } from "../model/state.ts"
@@ -24,41 +24,63 @@ const items: Item[] = Array.from({ length: 90 }, (_, i) => ({
 
 const asked: ViewRequest[] = []
 let failing = false
+let brokenColumns = false
+/** Holds back the answer for this column until it is opened. */
+let gate: { column: string; open: Promise<void> } | undefined
+
+/** The ends of the columns watched, and what says one is in view. */
+const watched: (() => void)[] = []
+class Watcher {
+  constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    watched.push(() => this.seen([{ isIntersecting: true }]))
+    this.seen([{ isIntersecting: false }])
+  }
+  disconnect() {}
+}
+vi.stubGlobal("IntersectionObserver", Watcher)
 
 /** A server made of the browser's engine: pages of items, numbers over all of them. */
 async function load(request: ViewRequest): Promise<ViewResponse> {
   asked.push(request)
-  if (failing) throw new Error("down")
+  if (failing || (brokenColumns && request.only)) throw new Error("down")
+  if (gate && request.only?.value === gate.column) await gate.open
   const state = {
     ...defaultState(),
     q: request.q,
     ...(request.group ? { group: request.group } : {}),
   }
-  const all = runView(items, fields, state)
+  const view = runView(items, fields, state)
+  const sorted = view.groups ? view.groups.flatMap((g) => g.items) : view.items
+  const only = request.only
+  const held = only ? sorted.filter((i) => i[only.field] === only.value) : sorted
   const from = Number(request.cursor ?? 0)
   const to = from + (request.limit ?? 30)
-  return {
-    items: all.items.slice(from, to),
-    total: all.total,
-    ...(to < all.total ? { next: String(to) } : {}),
-    ...(all.groups
-      ? {
-          groups: all.groups.map((g) => ({
-            key: g.key,
-            count: g.items.length,
-            aggregate: g.items.length,
-          })),
-        }
-      : {}),
-    ...(request.sliceBy
-      ? {
-          slices: [
-            { value: "todo", count: 70 },
-            { value: "done", count: 20 },
-          ],
-        }
-      : {}),
+  const answer: ViewResponse = {
+    items: held.slice(from, to),
+    total: held.length,
+    ...(request.limit !== 0 && to < held.length ? { next: String(to) } : {}),
   }
+  if (request.itemsOnly) return answer
+  const counts = (key: string) =>
+    (runView(sorted, fields, { ...defaultState(), group: key }).groups ?? []).map((g) => ({
+      key: g.key,
+      count: g.items.length,
+      aggregate: g.items.length,
+    }))
+  // As a server does for a list, which it can't group by.
+  if (request.group && request.group !== "title")
+    answer.groups = counts(request.group).map((group) => ({
+      ...group,
+      spread: { field: "status", counts: [{ value: group.key, count: group.count }] },
+    }))
+  if (request.columnsBy) answer.columns = counts(request.columnsBy)
+  if (request.sliceBy)
+    answer.slices = [
+      { value: "todo", count: 70 },
+      { value: "done", count: 20 },
+    ]
+  return answer
 }
 
 function Served({ initial }: { initial: ViewState }) {
@@ -88,6 +110,8 @@ function Served({ initial }: { initial: ViewState }) {
 function serve(more: Partial<ViewState> = {}) {
   asked.length = 0
   failing = false
+  brokenColumns = false
+  watched.length = 0
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -114,16 +138,129 @@ test("pages are asked for as the table needs them, up to the last", async () => 
   expect(screen.queryByRole("button", { name: "Load more" }) === null).toBe(true)
 })
 
-test("a board has a button for the next page", async () => {
+const counts = () =>
+  [...document.querySelectorAll(".dv-column-head [data-slot=badge]")].map((b) => b.textContent)
+const cards = () =>
+  [...document.querySelectorAll(".dv-column")].map(
+    (column) => column.querySelectorAll("strong").length,
+  )
+
+test("a board reads each column on its own, and counts all of their cards", async () => {
   const user = userEvent.setup()
-  serve({ layout: "board", columns: "status" })
+  serve({ layout: "board" })
+  await shows("50 of 90 items loaded")
+  expect(counts()).toEqual(["70", "20"])
+  expect(cards()).toEqual([30, 20])
+  expect(asked[0]).toMatchObject({ columnsBy: "status", limit: 0 })
+  expect(asked.slice(1).map((r) => [r.only?.value, r.itemsOnly])).toEqual([
+    ["todo", true],
+    ["done", true],
+  ])
+  // Only the column with more has an end to reach, or to press.
+  expect(screen.queryByRole("button", { name: "Load more in done" }) === null).toBe(true)
+  await user.click(screen.getByRole("button", { name: "Load more in To do" }))
+  await shows("80 of 90 items loaded")
+  // Scrolled into view, the end asks by itself.
+  act(() => watched.at(-1)?.())
+  await shows("90 of 90 items loaded")
+  expect(cards()).toEqual([70, 20])
+  expect(screen.queryByRole("button", { name: /Load more/ }) === null).toBe(true)
+})
+
+test("a hidden column is not read, and lanes count what is not there yet", async () => {
+  serve({ layout: "board", hidden: ["done"], group: "status" })
   await shows("30 of 90 items loaded")
-  await user.click(screen.getByRole("button", { name: "Load more" }))
-  await shows("60 of 90 items loaded")
+  expect(asked.filter((r) => r.only).map((r) => r.only?.value)).toEqual(["todo"])
+  expect([...document.querySelectorAll(".dv-lane-head")].map((h) => h.textContent)).toEqual([
+    expect.stringContaining("70"),
+    expect.stringContaining("20"),
+  ])
+})
+
+test("a board shows the sums and spreads a server made", async () => {
+  serve({ layout: "board", group: "status", aggregate: { op: "sum", field: "title" } })
+  await shows("50 of 90 items loaded")
+  expect([...document.querySelectorAll(".dv-sum")].map((s) => s.textContent)).toEqual([
+    "Title: 70",
+    "Title: 20",
+  ])
+  expect(document.querySelector(".dv-lane-head")?.textContent).toContain("To do 70")
+})
+
+test("a board changes all at once, when every column has answered", async () => {
+  const user = userEvent.setup()
+  serve({ layout: "board" })
+  await shows("50 of 90 items loaded")
+  const moved = items[0] as Item
+  let open = () => {}
+  gate = {
+    column: "done",
+    open: new Promise((done) => {
+      open = () => done()
+    }),
+  }
+  moved.status = "done"
+  try {
+    await user.click(screen.getByRole("button", { name: "refresh" }))
+    await waitFor(() => expect(asked.filter((r) => r.only?.value === "todo")).toHaveLength(2))
+    // The cards of the other column have come back: nothing moves yet.
+    expect(counts()).toEqual(["70", "20"])
+    await act(async () => open())
+    await waitFor(() => expect(counts()).toEqual(["69", "21"]), { timeout: 10_000 })
+    expect(cards()).toEqual([30, 21])
+  } finally {
+    moved.status = "todo"
+    gate = undefined
+  }
+})
+
+test("a column with no card counts none", async () => {
+  serve({ layout: "board", q: "status:todo" })
+  await shows("30 of 70 items loaded")
+  expect(counts()).toEqual(["70", "0"])
+})
+
+test("lanes a server did not count count their cards", async () => {
+  serve({ layout: "board", group: "title", q: 'title:"Issue 1"' })
+  await shows("1 of 1 items loaded")
+  expect(document.querySelector(".dv-lane-head")?.textContent).toContain("1")
+})
+
+test("the columns of a board fill as they answer, the first time", async () => {
+  let open = () => {}
+  gate = {
+    column: "done",
+    open: new Promise((done) => {
+      open = () => done()
+    }),
+  }
+  try {
+    serve({ layout: "board" })
+    await shows("30 of 90 items loaded")
+    expect(cards()).toEqual([30, 0])
+    await act(async () => open())
+    await shows("50 of 90 items loaded")
+  } finally {
+    gate = undefined
+  }
+})
+
+test("a column that fails is said", async () => {
+  brokenColumns = true
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  asked.length = 0
+  failing = false
+  render(
+    <QueryClientProvider client={client}>
+      <Served initial={{ ...defaultState(), layout: "board" }} />
+    </QueryClientProvider>,
+  )
+  expect((await screen.findByRole("alert")).textContent).toContain("couldn't be loaded")
+  brokenColumns = false
 })
 
 test("groups and slices show the server's counts, not those of the rows there", async () => {
-  serve({ layout: "board", columns: "status", group: "status", slice: "status" })
+  serve({ group: "status", slice: "status", closed: ["todo", "done"] })
   await shows("30 of 90 items loaded")
   const panel = screen.getByRole("button", { name: "Stop slicing" }).closest("aside")
   expect(

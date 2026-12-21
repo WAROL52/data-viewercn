@@ -96,6 +96,15 @@ Le `where` rendu par `scope` est combiné en ET avec le filtre du client, sur la
 - Recherche libre côté client (`matchText`) : début d'un mot, dans tous les champs texte, sans casse.
 - npm : `prisma` est à `8.0.0-rc.45` sous `latest` ; `@prisma/client` est à `7.10.1`. La documentation de Prisma 8 donne une API chaînée (`db.orm…where().limit()`), SQLite en accès anticipé.
 
+## Board (deuxième livraison)
+
+Chaque colonne a sa propre pagination (choix de l'utilisateur, contre une liste unique avec un bouton commun, qui laissait des colonnes vides en apparence). Le hook pose une requête pour les chiffres (`limit: 0`, `columnsBy` : comptes et sommes des colonnes, lignes de regroupement, tranches), puis une requête par colonne montrée qui contient des éléments (`only`, `itemsOnly`). La fin d'une colonne demande la suite quand elle arrive à l'écran, et reste un bouton pour le clavier.
+
+- Les colonnes, les lignes de regroupement et leurs chiffres viennent du serveur, que leurs cartes soient chargées ou non.
+- Le board bascule d'un seul coup quand toutes les réponses sont arrivées : sinon une carte déplacée n'est dans aucune colonne un instant, et le focus du clavier se perd avec elle.
+- Avec des lignes de regroupement, les cartes d'une colonne arrivent ligne par ligne : la suite remplit les lignes du bas.
+- Une limite de colonne se compare au compte du serveur.
+
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
 - Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.

@@ -79,7 +79,7 @@ export function groupSpread(
 }
 
 /** The shares of a spread a server counted, named and colored by the field. */
-function sharesOf(
+export function sharesOf(
   fields: Fields,
   { field, counts }: NonNullable<Group["spread"]>,
 ): { field: string; shares: GroupShare[] } {

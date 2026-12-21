@@ -72,7 +72,10 @@ const requestSchema = z.object({
     .object({ op: z.enum(AGG_OPS), field: z.string().optional() })
     .default({ op: "count" }),
   cursor: z.string().max(2000).optional(),
-  limit: z.number().int().positive().optional(),
+  limit: z.number().int().min(0).optional(),
+  only: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+  columnsBy: z.string().optional(),
+  itemsOnly: z.boolean().optional(),
 })
 
 /** Where a page starts: in which segment, how far in it, and the item before it. */
@@ -276,10 +279,17 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     return counts
   }
 
-  async function groupsOf(where: Where, column: Column, wanted: Aggregate): Promise<ServerGroup[]> {
+  async function groupsOf(
+    where: Where,
+    column: Column,
+    wanted: Aggregate,
+    { spreads }: { spreads: boolean },
+  ): Promise<ServerGroup[]> {
     const counts = await tally(where, column)
     // The items of a group also spread over the first other choice, as its heading shows.
-    const other = Object.keys(fields).find((k) => k !== column.key && fields[k]?.type === "select")
+    const other = spreads
+      ? Object.keys(fields).find((k) => k !== column.key && fields[k]?.type === "select")
+      : undefined
     const spread = other === undefined ? undefined : columns.get(other)
     const summed = wanted.op === "count" ? undefined : columns.get(wanted.field as string)
     const groups: ServerGroup[] = []
@@ -326,10 +336,10 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       allowed,
       queryWhere(filterQuery, described, { ...filter, exact: (cond) => exact.get(cond) }),
     ])
-    const sliced = and([
-      filtered,
-      asked.slice ? valueWhere(described, asked.slice.field, asked.slice.value) : ALL,
-    ])
+    const holding = (wanted: typeof asked.slice): Where =>
+      wanted ? valueWhere(described, wanted.field, wanted.value) : ALL
+    const sliced = and([filtered, holding(asked.slice)])
+    const listed = and([sliced, holding(asked.only)])
 
     const groupColumn = asked.group ? columns.get(asked.group) : undefined
     const grouped = groupColumn && !groupColumn.many ? groupColumn : undefined
@@ -339,30 +349,32 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       ...asked.sort.filter((rule) => rule.field !== grouped?.key),
     ]
     const limit = Math.min(asked.limit ?? LIMIT, maxLimit)
-    const { rows, next } = await page(
-      sliced,
-      segmentsOf(rules),
-      orderByOf(rules, described),
-      decode(asked.cursor),
-      limit,
-    )
+    const start = decode(asked.cursor)
+    const { rows, next } = limit
+      ? await page(listed, segmentsOf(rules), orderByOf(rules, described), start, limit)
+      : { rows: [] as Row[], next: undefined }
 
     const all = [...columns.values()]
     const items = rows.map((row) => shown(schema.parse(raw(row, all)) as Item))
+    const answer: ViewResponse = {
+      items,
+      total: await count(listed),
+      ...(next ? { next: encode(next) } : {}),
+    }
+    if (asked.itemsOnly) return answer
+
     const summed = asked.aggregate.field ? columns.get(asked.aggregate.field) : undefined
     const totals: Aggregate = summed ? asked.aggregate : { op: "count" }
+    if (grouped) answer.groups = await groupsOf(sliced, grouped, totals, { spreads: true })
+    const across = asked.columnsBy ? columns.get(asked.columnsBy) : undefined
+    if (across && !across.many)
+      answer.columns = await groupsOf(sliced, across, totals, { spreads: false })
     const sliceColumn = asked.sliceBy ? columns.get(asked.sliceBy) : undefined
-    const slices = sliceColumn ? await tally(filtered, sliceColumn) : undefined
-
-    return {
-      items,
-      total: await count(sliced),
-      ...(next ? { next: encode(next) } : {}),
-      ...(grouped ? { groups: await groupsOf(sliced, grouped, totals) } : {}),
-      ...(slices
-        ? { slices: [...slices].map(([value, amount]) => ({ value, count: amount })) }
-        : {}),
+    if (sliceColumn) {
+      const slices = await tally(filtered, sliceColumn)
+      answer.slices = [...slices].map(([value, amount]) => ({ value, count: amount }))
     }
+    return answer
   }
 
   return { fields, query }
