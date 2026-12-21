@@ -22,6 +22,7 @@ import { fieldLabel, type Item, itemTitle } from "../model/fields.ts"
 import { cellText, groupSpread, moveColumn, sharesOf } from "../model/table.ts"
 import { AddColumn, ColumnHead, LimitDialog } from "./board-column.tsx"
 import { MoreCards } from "./board-more.tsx"
+import { Reveal, useReveal } from "./board-reveal.tsx"
 import { GroupLine } from "./group-line.tsx"
 import { RowMenu } from "./row-menu.tsx"
 import { useFillHeight } from "./use-fill-height.ts"
@@ -45,7 +46,7 @@ export function BoardView(): ReactNode {
     () => boardLists({ ...model, lanes: model.lanes.filter((l) => !closed.has(l.key)) }),
     [model, closed],
   )
-  const shownIds = useMemo(() => Object.values(lists).flat(), [lists])
+  const reveal = useReveal()
   const byId = useMemo(() => new Map(result.items.map((i) => [String(i.id), i])), [result.items])
   const labels = useMemo(
     () => Object.fromEntries([...byId].map(([id, item]) => [id, itemTitle(item, fields)])),
@@ -91,6 +92,25 @@ export function BoardView(): ReactNode {
   const shownFields = cardFieldKeys(fields, state)
   // More cards come at the end of the last lane open, under those there are.
   const lastOpen = model.lanes.filter((lane) => !closed.has(lane.key)).at(-1)?.key
+  // End goes to the last card of the board: that of the last column with cards, lowest lane.
+  const last = model.lanes
+    .filter((lane) => !closed.has(lane.key))
+    .flatMap((lane) =>
+      model.columns.map((column, index) => ({
+        list: boardListKey(lane.key, column.key),
+        total: (lane.cells[index] as Item[]).length,
+      })),
+    )
+    .filter((list) => list.total > 0)
+    .at(-1)
+  // The cards rendered, which are those that need a menu.
+  const rendered = model.lanes
+    .filter((lane) => !closed.has(lane.key))
+    .flatMap((lane) =>
+      model.columns.flatMap((column, index) =>
+        reveal.shown(boardListKey(lane.key, column.key), lane.cells[index] as Item[]),
+      ),
+    )
   const keys = model.columns.map((c) => c.key)
   const columnLabels = Object.fromEntries(
     columns.map((head) => [head.column.key, t("board.column", { column: head.name })]),
@@ -194,13 +214,31 @@ export function BoardView(): ReactNode {
                     {order.map((column) => {
                       const index = keys.indexOf(column)
                       const key = boardListKey(lane.key, column)
+                      const cards = lane.cells[index] as Item[]
+                      const limit = reveal.limit(key)
                       return (
-                        <div key={key} className="dv-column">
+                        // biome-ignore lint/a11y/noStaticElementInteractions: hears which card is pressed, focused or left for the end
+                        <div
+                          key={key}
+                          className="dv-column"
+                          onKeyDownCapture={(event) => {
+                            // A card has the focus here, so the board has a last card to show.
+                            if (event.key !== "End") return
+                            const { list, total } = last as { list: string; total: number }
+                            flushSync(() => reveal.grow(list, total))
+                          }}
+                        >
                           <parts.List value={key}>
-                            {(lane.cells[index] as Item[]).map((item) => {
+                            {reveal.shown(key, cards).map((item, at) => {
                               const id = String(item.id)
+                              const hold = () => {
+                                reveal.held.current = id
+                                // The arrows go on from the last card rendered to the next ones.
+                                if (at === limit - 1 && limit < cards.length)
+                                  reveal.more(key, limit)
+                              }
                               return (
-                                <parts.Card key={id} value={id}>
+                                <parts.Card key={id} value={id} onFocus={hold} onPointerDown={hold}>
                                   <strong>{labels[id]}</strong>
                                   <DropdownMenuTrigger
                                     controller={menuOf(id)}
@@ -234,7 +272,14 @@ export function BoardView(): ReactNode {
                               )
                             })}
                           </parts.List>
-                          {pages?.columns?.[column]?.hasMore && lane.key === lastOpen ? (
+                          {limit < cards.length ? (
+                            <Reveal
+                              list={key}
+                              limit={limit}
+                              total={cards.length}
+                              onReach={reveal.grow}
+                            />
+                          ) : pages?.columns?.[column]?.hasMore && lane.key === lastOpen ? (
                             <MoreCards
                               pages={pages.columns[column]}
                               column={(columns[index] as (typeof columns)[number]).name}
@@ -251,9 +296,10 @@ export function BoardView(): ReactNode {
         )}
       </parts.Root>
       {/* Outside the board, so the keys pressed in a menu don't move its cards. */}
-      {shownIds.map((id) => (
-        <RowMenu key={id} item={byId.get(id) as Item} controller={menuOf(id)} />
-      ))}
+      {rendered.map((item) => {
+        const id = String(item.id)
+        return <RowMenu key={id} item={item} controller={menuOf(id)} />
+      })}
       <LimitDialog column={limiting} onClose={() => setLimiting(null)} />
     </>
   )

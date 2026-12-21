@@ -35,7 +35,9 @@ let gate: { column: string; open: Promise<void> } | undefined
 const watched: (() => void)[] = []
 class Watcher {
   constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {}
-  observe() {
+  observe(element: Element) {
+    // The cards a column already has are all in view here: these tests are of what is read.
+    if (element.matches('[data-slot="dv-reveal"]')) return this.seen([{ isIntersecting: true }])
     watched.push(() => this.seen([{ isIntersecting: true }]))
     this.seen([{ isIntersecting: false }])
   }

@@ -460,8 +460,10 @@ checks["server board: each column is read on its own, and a moved card keeps the
       240,
     )
     // The ends of the columns are reached: the rest comes.
-    js(`void (document.querySelector(".dv-board").scrollTop = 1e6)`)
-    await becomes(cards, before)
+    await becomes(() => {
+      js(`void (document.querySelector(".dv-board").scrollTop = 1e6)`)
+      return cards()
+    }, before)
     js(`void (document.querySelector(".dv-board").scrollTop = 0)`)
     js(`void document.querySelector(".dv-column strong").parentElement.focus()`)
     const title = () => js(`document.activeElement.querySelector("strong")?.textContent ?? null`)
