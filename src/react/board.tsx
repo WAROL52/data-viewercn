@@ -32,7 +32,7 @@ import { useViewer } from "./viewer"
 const parts = createParts(board, { root: "div", column: "div", list: "div", card: "div" })
 
 export function BoardView(): ReactNode {
-  const { fields, state, result, t, locale, api, commit, editable, pages } = useViewer()
+  const { fields, state, result, t, locale, api, save, editable, pages } = useViewer()
   const model = useMemo(
     () => buildBoard(result.items, fields, state, result),
     [result, fields, state],
@@ -138,7 +138,7 @@ export function BoardView(): ReactNode {
         onMenu={(id, { event }) => void menuOf(id).open({ anchor: event.target as Element })}
         onListsChange={(_next, details) => {
           const { lane, column } = parseBoardListKey(details.to)
-          void commit(byId.get(details.key) as Item, boardPatch(model, column, lane))
+          void save(byId.get(details.key) as Item, boardPatch(model, column, lane))
         }}
         className="dv-board"
         data-summed={state.aggregate.op === "sum" ? "" : undefined}

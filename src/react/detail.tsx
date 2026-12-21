@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useId, useState } from "react"
 /** Item detail (Q7): a sheet driven by `item=<id>` in the URL, with every field editable and previous/next. */
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,11 +13,13 @@ import {
 } from "@/components/ui/sheet"
 import { fieldLabel, type Item, itemTitle, valueKey } from "../model/fields"
 import { cellText, isEditable, parseCell } from "../model/table"
+import { Choices, choicesId } from "./choices"
 import { useViewer } from "./viewer"
 
 function FieldRow({ item, field }: { item: Item; field: string }): ReactNode {
   const { fields, locale, commit, editable, t } = useViewer()
   const def = fields[field]
+  const listId = `${useId()}-choices`
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | undefined>()
   const label = fieldLabel(field, def)
@@ -47,6 +49,7 @@ function FieldRow({ item, field }: { item: Item; field: string }): ReactNode {
         <Input
           aria-label={t("common.edit", { field: label })}
           aria-invalid={error ? true : undefined}
+          list={choicesId(def, listId)}
           value={draft ?? valueKey(def, item[field])}
           onValueChange={(value) => setDraft(value)}
           onBlur={() => void save()}
@@ -54,6 +57,7 @@ function FieldRow({ item, field }: { item: Item; field: string }): ReactNode {
             if (event.key === "Enter") void save()
           }}
         />
+        <Choices def={def} id={listId} />
         {error ? <span role="alert">{error}</span> : null}
       </dd>
     </div>

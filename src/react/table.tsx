@@ -8,7 +8,7 @@ import {
   Rows2Icon,
   TableColumnsSplitIcon,
 } from "lucide-react"
-import { Fragment, type ReactNode, useEffect, useMemo } from "react"
+import { Fragment, type ReactNode, useEffect, useId, useMemo } from "react"
 /** Table layout (Q14): the `table` primitive rendered as a grid, with groups, sort headers and cells edited in place. */
 import { Button } from "@/components/ui/button"
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -16,6 +16,7 @@ import { cellId, parseCellId, table } from "../core/table/table"
 import { type FieldDef, fieldLabel, type Item, titleField, valueKey } from "../model/fields"
 import { toggleFilter } from "../model/query"
 import { buildTable, cellText, isEditable, parseCell, type TableRow } from "../model/table"
+import { Choices, choicesId } from "./choices"
 import { ColumnMenu } from "./column-menu"
 import { GroupLine } from "./group-line"
 import { RowMenu } from "./row-menu"
@@ -86,8 +87,9 @@ const TRACKS: Partial<Record<FieldDef["type"], string>> = {
 const NEAR = 10
 
 export function TableView(): ReactNode {
-  const { fields, state, result, t, api, commit, refuse, editable, pages } = useViewer()
+  const { fields, state, result, t, api, save, refuse, editable, pages } = useViewer()
   const model = useMemo(() => buildTable(result, fields, state), [result, fields, state])
+  const listId = `${useId()}-`
   const menuOf = useMenus()
   const rowMenuOf = useMenus()
   const virtual = useVirtualRows(model.rows, ROWS)
@@ -143,7 +145,7 @@ export function TableView(): ReactNode {
           // Said in the cell, which keeps what was typed.
           const refused = refuse(item, patch)
           if (refused) return refused
-          void commit(item, patch)
+          void save(item, patch)
           return undefined
         }}
         onSort={(column, details) => {
@@ -260,7 +262,9 @@ export function TableView(): ReactNode {
                               aria-label={t("common.edit", {
                                 field: fieldLabel(column.key, fields[column.key]),
                               })}
+                              list={choicesId(fields[column.key], `${listId}${column.key}`)}
                             />
+                            <Choices def={fields[column.key]} id={`${listId}${column.key}`} />
                             <parts.Error>{(error) => error.message}</parts.Error>
                           </>
                         ) : column.key === titleField(fields) ? (
