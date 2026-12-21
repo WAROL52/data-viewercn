@@ -14,6 +14,7 @@ import {
   emptyWhere,
   type FilterOptions,
   NONE,
+  narrowWhere,
   needsExact,
   type OrderBy,
   orderByOf,
@@ -166,18 +167,16 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
   const count = async (where: Where): Promise<number> =>
     where === NONE ? 0 : await model.count({ where })
 
-  /** The conditions `LIKE` can't say, each answered by the ids the browser's matching keeps. */
+  /** The conditions the database can't say, each answered by the ids the browser's matching keeps. */
   async function exactly(
     conds: Cond[],
     within: Where,
     filter: FilterOptions,
   ): Promise<Map<Cond, Where>> {
-    const unsaid = conds.filter((cond) => needsExact(cond, fields))
     const found = new Map<Cond, Where>()
-    if (unsaid.length === 0) return found
     const texts = [...columns.values()].filter((c) => c.def.type === "text")
-    const items = await read(within, texts)
-    for (const cond of unsaid) {
+    for (const cond of conds.filter((c) => needsExact(c, fields, filter))) {
+      const items = await read(and([within, narrowWhere(cond, described, filter)]), texts)
       const query = { groups: [[{ ...cond, negate: false }]] }
       const ids = items.filter((item) => matchQuery(query, item, fields, filter)).map((i) => i.id)
       found.set(cond, ids.length ? { id: { in: ids } } : NONE)

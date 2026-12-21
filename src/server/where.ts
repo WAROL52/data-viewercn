@@ -43,14 +43,53 @@ export interface FilterOptions extends MatchContext {
 
 /** `%` and `_` are wildcards to `LIKE` and Prisma does not escape them; `*` is one of the view's. */
 const UNSAFE = /[%_]/
-export const needsExact = (cond: Cond, fields: Described["fields"]): boolean => {
-  if (cond.type === "text") return UNSAFE.test(cond.text) || cond.text.includes("*")
+/** What `LIKE` matches whatever the case: SQLite leaves it aside for ASCII only. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the whole of ASCII
+const ASCII = /^[\x00-\x7f]*$/
+const cased = (text: string): boolean => text.toLowerCase() !== text.toUpperCase()
+
+/**
+ * Whether the database can't answer a condition as the browser does. One that leaves the case
+ * aside (`mode`) only has the wildcards to worry about.
+ */
+export function needsExact(
+  cond: Cond,
+  fields: Described["fields"],
+  options: FilterOptions,
+): boolean {
+  const minds = options.mode !== "insensitive"
+  if (cond.type === "text")
+    return UNSAFE.test(cond.text) || cond.text.includes("*") || (minds && !ASCII.test(cond.text))
   const key = resolveField(cond.field, fields)
-  return (
-    key !== undefined &&
-    fields[key]?.type === "text" &&
-    cond.values.some((v) => v.includes("*") && (UNSAFE.test(v) || v.split("*").length > 3))
-  )
+  if (cond.op === "set" || key === undefined || fields[key]?.type !== "text") return false
+  return cond.values.some((written) => {
+    const value = meant(written, options)
+    if (value.includes("*"))
+      return UNSAFE.test(value) || value.split("*").length > 3 || (minds && !ASCII.test(value))
+    // `=` minds the case.
+    return minds && cond.op === "eq" && cased(value)
+  })
+}
+
+/**
+ * A wider clause than the condition, to read fewer rows for it: `LIKE` on what starts a value,
+ * when it has no letter it would mind the case of. Everything, when there is none.
+ */
+export function narrowWhere(cond: Cond, described: Described, options: FilterOptions): Where {
+  const columns = [...described.columns.values()].filter((c) => c.def.type === "text")
+  const held = (text: string, clause: "startsWith" | "contains", among: Column[]): Where => {
+    const head = text.split("*")[0] as string
+    return head && ASCII.test(head)
+      ? or(among.map((column) => place(column, { [clause]: head })))
+      : ALL
+  }
+  if (cond.type === "text") return held(cond.text, "contains", columns)
+  if (cond.op !== "eq") return ALL
+  // A condition matched in memory is about a text field, which has its column.
+  const column = described.columns.get(
+    resolveField(cond.field, described.fields) as string,
+  ) as Column
+  return or(cond.values.map((v) => held(meant(v, options), "startsWith", [column])))
 }
 
 /** What a word can follow, for the free text to find the start of a word. */
@@ -96,6 +135,10 @@ const instant = (day: string): Date => new Date(`${day.padEnd(10, "-01")}T00:00:
 
 type Compare = "eq" | "gt" | "gte" | "lt" | "lte"
 
+/** `@me` is whoever reads. */
+const meant = (written: string, options: FilterOptions): string =>
+  written === "@me" ? (options.me ?? written) : written
+
 /** Days compared to a day, or to the start of a month or a year as their text is. */
 function onDate(column: Column, op: Compare, value: string): Where {
   if (!DAY.test(value) && !PARTIAL.test(value)) return NONE
@@ -137,7 +180,7 @@ function onText(column: Column, value: string, mode: FilterOptions["mode"]): Whe
 
 function onValue(column: Column, op: Compare, written: string, options: FilterOptions): Where {
   const type = column.def.type
-  const value = written === "@me" ? (options.me ?? written) : written
+  const value = meant(written, options)
   if (type === "date") {
     // `updated:5days`: nothing in the last five days.
     const age = op === "eq" ? /^(\d+)days?$/.exec(value)?.[1] : undefined

@@ -196,6 +196,20 @@ const QUERIES = [
   "no:labels",
   "has:title",
   "no:title",
+  "title:Login",
+  "title:LOGIN",
+  "-title:Login",
+  "title:LOGIN,cart*",
+  "title:LOG*",
+  "labels:UI",
+  "-labels:Ui",
+  "assignee:ana",
+  "assignee:ZOÉ",
+  "assignee:zo*É",
+  "ZOÉ",
+  "-ZOÉ",
+  "assignee:@me,MARC",
+  "title:>login*_",
   "-title:*",
   "title:*",
   "has:urgent",
@@ -504,6 +518,31 @@ test("past a most of runs, the database orders the rest", async () => {
     (await all(state({ sort: twice }))).map((i) => i.id),
     expected(state({ sort: twice.slice(0, 2) })),
   )
+})
+
+test("the case is matched in memory among the rows LIKE can narrow to", async () => {
+  const reads: string[] = []
+  const spied = createPrismaSource({
+    model: {
+      findMany: async (args) => {
+        reads.push(JSON.stringify(args.where))
+        return []
+      },
+      count: async () => 0,
+    },
+    schema: z.object({ id: z.number(), title: z.string() }),
+    scope: () => ({}),
+  })
+  await spied.query({ q: "title:Login" }, undefined)
+  assert.equal(reads[0], '{"title":{"startsWith":"Login"}}')
+  reads.length = 0
+  // Nothing narrows an accented letter: LIKE only leaves the case of ASCII aside.
+  await spied.query({ q: "title:Été" }, undefined)
+  assert.equal(reads[0], "{}")
+  reads.length = 0
+  // Digits have no case: the database answers alone.
+  await spied.query({ q: "title:2026", limit: 1 }, undefined)
+  assert.deepEqual(reads, ['{"title":{"equals":"2026"}}'])
 })
 
 test("a database that minds the case is told not to", async () => {

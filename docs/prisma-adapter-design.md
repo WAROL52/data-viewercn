@@ -108,7 +108,7 @@ Chaque colonne a sa propre pagination (choix de l'utilisateur, contre une liste 
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
 - Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.
-- SQLite ignore la casse des lettres ASCII seulement (`été` ne trouve pas `Été`), et `equals` la respecte : `title:login` ne trouve pas `Login`, à la différence du navigateur. Sur PostgreSQL, `mode: "insensitive"` règle les deux.
+- SQLite ignore la casse des lettres ASCII seulement, et `equals` la respecte. Pour répondre comme le navigateur, un texte comparé en entier (`title:login`) ou contenant une lettre accentuée est comparé en mémoire. La base réduit d'abord les lignes à lire avec `LIKE` sur le début de la valeur quand il est en ASCII ; sinon (`été`), toutes les lignes visibles sont lues. Sur PostgreSQL, `mode: "insensitive"` laisse la base répondre seule.
 - Prisma n'échappe pas `%` et `_` : une condition de texte qui en contient est résolue en lisant les lignes visibles et en les comparant comme le navigateur.
 - Une comparaison avec une valeur vide n'est ni vraie ni fausse en SQL : une négation ajoute les lignes vides.
 - Une liste (relation vers plusieurs) se découpe et se compte élément par élément : la tranche `ui` contient tout ce qui porte `ui`.
