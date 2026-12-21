@@ -22,7 +22,11 @@ const schema = z.object({
   status: choice("status"),
   priority: choice("priority").nullable(),
   estimate: z.number().nullable(),
+  startAt: z.date().nullable(),
+  endAt: z.date().nullable(),
   due: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
   labels: z.array(z.string()),
 })
 
@@ -39,7 +43,12 @@ export const source = createPrismaSource({
     status: fields.status,
     priority: fields.priority,
     estimate: fields.estimate,
+    // The first two dates are the bars of a roadmap, unless the view names others.
+    startAt: { label: "Start at" },
+    endAt: { label: "End at" },
     due: { label: "Due" },
+    createdAt: { label: "Created at" },
+    updatedAt: { label: "Updated at" },
     labels: { label: "Labels" },
   },
 })
@@ -51,6 +60,8 @@ export const patch = z
     status: choice("status"),
     priority: choice("priority").nullable(),
     estimate: z.number().nonnegative().nullable(),
+    startAt: z.iso.date().nullable(),
+    endAt: z.iso.date().nullable(),
     due: z.iso.date().nullable(),
   })
   .partial()

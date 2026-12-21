@@ -9,11 +9,17 @@ export async function PATCH(
   const parsed = patch.safeParse(await request.json().catch(() => null))
   if (!Number.isInteger(id) || !parsed.success)
     return Response.json({ message: "This change is not allowed." }, { status: 400 })
-  const { due, ...data } = parsed.data
+  const { startAt, endAt, due, ...data } = parsed.data
+  const day = (value: string | null) => (value ? new Date(value) : null)
   // `updateMany` takes a filter: an app adds its scope here, as for reading.
   const { count } = await db.issue.updateMany({
     where: { id },
-    data: { ...data, ...(due === undefined ? {} : { due: due ? new Date(due) : null }) },
+    data: {
+      ...data,
+      ...(startAt === undefined ? {} : { startAt: day(startAt) }),
+      ...(endAt === undefined ? {} : { endAt: day(endAt) }),
+      ...(due === undefined ? {} : { due: day(due) }),
+    },
   })
   if (count === 0) return Response.json({ message: "No such item." }, { status: 404 })
   return new Response(null, { status: 204 })

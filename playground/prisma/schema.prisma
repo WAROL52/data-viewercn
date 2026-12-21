@@ -18,6 +18,10 @@ model Issue {
   priority String?
   estimate Float?
   due      DateTime?
+  startAt  DateTime?
+  endAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
   planned  String?
   urgent   Boolean  @default(false)
   assignee User?     @relation(fields: [assigneeId], references: [id])
