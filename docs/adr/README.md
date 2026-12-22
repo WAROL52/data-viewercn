@@ -12,3 +12,6 @@ Un fichier par décision, numéroté, avec : contexte, décision, conséquences.
 - [0008 — La feuille de style repose sur `web.css` d'UI SDK](0008-feuille-de-style-sur-web-css.md) (remplacé par 0009 pour les contrôles et les tokens)
 - [0009 — Les contrôles sont des composants shadcn en base UI SDK](0009-composants-shadcn-sur-ui-sdk.md)
 - [0010 — Rendu des charts avec ECharts](0010-charts-avec-echarts.md)
+- [0011 — Une couche serveur](0011-une-couche-serveur.md)
+- [0012 — Le builder du site](0012-le-builder-du-site.md)
+- [0013 — Le builder à la manière de shadcn](0013-le-builder-a-la-maniere-de-shadcn.md)

@@ -26,6 +26,7 @@ import {
   updateBlock,
 } from "./dashboard"
 import { field } from "./fields"
+import { createTranslator } from "./i18n"
 
 /** The page as text: each section's layout, then what each place holds. */
 const page = (def: DashboardDef): string[] =>
@@ -188,4 +189,21 @@ test("a stored dashboard is read back, without what is not one of its parts", ()
     blocks: [...def.blocks, null, { id: "y", kind: "gone", section: "r1", slot: 0 }],
   }
   expect(parseDashboard(JSON.stringify(odd))).toEqual(def)
+})
+
+test("the titles of a dashboard are in the language it is given", () => {
+  const fr = createTranslator({ locale: "fr" })
+  expect(defaultDashboard(fr).blocks.map((b) => b.title)).toEqual([
+    "Éléments",
+    "Par statut",
+    "Derniers éléments",
+    "Répartition",
+  ])
+  const def = addSection(defaultDashboard(), "full")
+  const room = def.sections.at(-1)?.id as string
+  const added = (kind: "text" | "stat" | "board") =>
+    addBlock(def, room, 0, kind, fr).blocks.at(-1)?.title
+  expect([added("text"), added("stat"), added("board")]).toEqual(["Note", "Chiffre", "Kanban"])
+  // Without one, English as before.
+  expect(addBlock(def, room, 0, "board").blocks.at(-1)?.title).toBe("Board")
 })

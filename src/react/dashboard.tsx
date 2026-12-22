@@ -340,7 +340,7 @@ export function DashboardView({ value, onValueChange }: DashboardViewProps): Rea
                         {!block && editing ? (
                           <DropdownMenu
                             onAction={(kind) =>
-                              onValueChange(addBlock(value, section.id, p, kind as BlockKind))
+                              onValueChange(addBlock(value, section.id, p, kind as BlockKind, t))
                             }
                           >
                             <DropdownMenuTrigger

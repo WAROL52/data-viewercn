@@ -4,6 +4,7 @@ import type { EChartsCoreOption } from "echarts/core"
 import { type ChartModel, TOTAL_KEY } from "../model/chart"
 import { dateFormat } from "../model/intl"
 import type { ChartFlag } from "../model/state"
+import type { Scale } from "./chart-variants"
 
 /** What a drawing is made with. */
 export interface Shape {
@@ -16,6 +17,7 @@ export interface Shape {
   fmt: (value: unknown) => string
   name: (label: string, key: string) => string
   colors: { text: string; muted: string; grid: string; surface: string }
+  scale: Scale
 }
 
 export const escaped = (text: string): string =>
@@ -293,7 +295,7 @@ export function calendar(shape: Shape): EChartsCoreOption {
       shape,
       (p: { value: [string, number] }) => `${escaped(p.value[0])}: <b>${fmt(p.value[1])}</b>`,
     ),
-    visualMap: { show: false, min: 0, max, inRange: { color: ["#cde2fb", "#104281"] } },
+    visualMap: { show: false, min: 0, max, inRange: { color: shape.scale.heat } },
     calendar: all.map((year, i) => ({
       range: year,
       orient: vertical ? "vertical" : "horizontal",
@@ -431,9 +433,9 @@ export function gauge(shape: Shape): EChartsCoreOption {
             width: 14,
             color: zones
               ? [
-                  [1 / 3, "#d03b3b"],
-                  [2 / 3, "#d28e05"],
-                  [1, "#0c8f3c"],
+                  [1 / 3, shape.scale.zones[0]],
+                  [2 / 3, shape.scale.zones[1]],
+                  [1, shape.scale.zones[2]],
                 ]
               : [[1, colors.grid]],
           },

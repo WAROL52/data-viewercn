@@ -9,7 +9,7 @@ Des vues de données dans l'esprit de GitHub Projects (Table, Board, Roadmap, Ch
 - Tout se fait au clavier et peut être piloté par un agent (primitives UI SDK).
 - Les données sont traitées dans le navigateur, ou par le serveur avec l'adaptateur Prisma.
 
-**[Documentation et démo en ligne](https://warol52.github.io/data-viewercn/)**
+**[Documentation et démo en ligne](https://warol52.github.io/data-viewercn/)** · [builder](https://warol52.github.io/data-viewercn/builder/) · [thème, couleurs et langue](https://warol52.github.io/data-viewercn/personnaliser/)
 
 Le projet est jeune (version 0) : les API peuvent encore changer.
 
@@ -30,6 +30,8 @@ pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-table
 ```
 
 Le code arrive dans `src/data-viewercn/` si le projet a un dossier `src/`, sinon dans `data-viewercn/`. Importez `data-viewercn/react/data-viewercn.css` dans la feuille de style globale. La liste des items est dans [`registry.json`](registry.json).
+
+Le [builder](https://warol52.github.io/data-viewercn/builder/) écrit ces étapes pour votre projet. Vous choisissez un style de shadcn (Vega à Rhea), des couleurs et des polices comme sur `ui.shadcn.com/create`, partez au besoin de votre thème, réglez langue, champs et vue de départ, puis copiez les commandes et les fichiers exacts. Toute la configuration tient dans un code de preset.
 
 ## Utiliser
 

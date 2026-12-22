@@ -36,6 +36,8 @@ Rejetées : B multiplie 5 layouts par N frameworks et les tests ; C ferme la por
 
 **Décision : C** (choisie par l'utilisateur, la recommandation était A). Champs explicites (`defineFields({ status: field.select({options}), due: field.date() })`) avec un helper `fieldsFromSchema(schema)` qui pré-remplit depuis le JSON Schema quand il est disponible. Inspiration : autoform. Le Standard Schema sert à valider et typer.
 
+Ajout : `inferFields(items)` propose des champs à partir d'éléments d'exemple, pour qui n'a pas de schéma (le builder s'en sert). `id`, les objets et les listes sont laissés de côté ; un texte dont les valeurs se répètent (douze au plus, quarante caractères au plus) devient un choix ; le résultat est un point de départ à relire.
+
 | Option | UX | Correct | Risk | Cost |
 |---|---|---|---|---|
 | A. Définition explicite, Standard Schema pour valider/typer | good | good | good | good |
@@ -297,7 +299,7 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 
 ## Mise en œuvre (v0.0.0)
 
-- **Performance** : la hauteur d'un layout est écrite sur son élément, pas gardée dans un état ; les formateurs `Intl` sont réutilisés (`src/model/intl.ts`) ; `Layouts` et `Toolbar` sont mémoïsés et `DataViewer` garde un contexte stable quand l'application écrit ses callbacks en ligne. La table et la roadmap ne rendent que les lignes en vue (`use-virtual-rows.ts`) : la recherche du navigateur (Ctrl+F) ne trouve pas les autres. Les noms de groupe, la ligne qui a le focus et celle qu'un marqueur vise restent rendus. Un changement fait par un geste (déplacer une carte ou une barre, éditer une cellule) et refusé par `onItemChange` ou par le calendrier s'affiche au-dessus de la vue (`Layouts`, `role="alert"`, « Non enregistré : … », fermable) ; le panneau de détail le dit dans le champ. Un `onItemChange` qui lève une exception est un changement refusé (« Le changement n'a pas pu être enregistré »). Un champ `select` propose ses options pendant la saisie (`datalist`, `choices.tsx`). Le board rend les 12 premières cartes de chaque colonne, puis 30 de plus quand la fin vient en vue ou que la dernière reçoit le focus (`board-reveal.tsx`) ; les cartes rendues restent, pour le glisser-déposer et le clavier. `itemActions` se lit avec `useItemActions()`, plus dans `useViewer()`.
+- **Performance** : la hauteur d'un layout est écrite sur son élément, pas gardée dans un état ; les formateurs `Intl` sont réutilisés (`src/model/intl.ts`) ; `Layouts` et `Toolbar` sont mémoïsés et `DataViewer` garde un contexte stable quand l'application écrit ses callbacks en ligne. La table et la roadmap ne rendent que les lignes en vue (`use-virtual-rows.ts`) : la recherche du navigateur (Ctrl+F) ne trouve pas les autres. Les noms de groupe, la ligne qui a le focus et celle qu'un marqueur vise restent rendus. Un changement fait par un geste (déplacer une carte ou une barre, éditer une cellule) et refusé par `onItemChange` ou par le calendrier s'affiche au-dessus de la vue (`Layouts`, `role="alert"`, « Non enregistré : … », fermable) ; le panneau de détail le dit dans le champ. Personnalisation : tout vient du thème shadcn (`--background`, `--primary`, `--radius`…), des propriétés `--chart-*` (huit séries, `--chart-neutral`, et les dégradés et zones lus par `readScale` parce qu'un `var()` ne se grade pas), des hauteurs `--dv-row-height` et `--dv-head-height`, de `locale`, `messages` et `t` pour la langue (`defaultDashboard(t)` pour les titres de départ) ; la page « Personnaliser » du site donne les étapes. Un `onItemChange` qui lève une exception est un changement refusé (« Le changement n'a pas pu être enregistré »). Un champ `select` propose ses options pendant la saisie (`datalist`, `choices.tsx`). Le board rend les 12 premières cartes de chaque colonne, puis 30 de plus quand la fin vient en vue ou que la dernière reçoit le focus (`board-reveal.tsx`) ; les cartes rendues restent, pour le glisser-déposer et le clavier. `itemActions` se lit avec `useItemActions()`, plus dans `useViewer()`.
 
 - **Site** : `site/` est la documentation et la démo, exportée en fichiers statiques pour GitHub Pages (`.github/workflows/pages.yml`, publié depuis `develop`). La démo est le viewer du playground, côté client ; la partie serveur n'y est que documentée.
 
@@ -338,3 +340,23 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 - **Tests (ADR 0006)** : Vitest, jsdom, Testing Library ; chaque primitive a un test `mount`, `checkServer` et `createAgent`, et a passé une vérification par mutation.
 - **Navigateur réel** : `pnpm run test:browser` (agent-browser) rejoue les parcours clavier et souris et mesure les contrastes.
 - **Reste à faire** : rendre le focus après la suppression d'une section ou d'un bloc ;  éditeur à liste pour les champs `select` dans la table.
+
+## Le builder
+
+La page `/builder/` du site règle le style, les couleurs, les polices, la langue, les champs et la vue de départ sur les vraies vues, puis écrit les commandes et les fichiers d'un projet. Elle n'ajoute aucune API au paquet, hors `inferFields` et les variables de style ci-dessous. Décisions : [ADR 0012](adr/0012-le-builder-du-site.md) et [0013](adr/0013-le-builder-a-la-maniere-de-shadcn.md) ; plan et journal : [`builder-plan.md`](builder-plan.md).
+
+### Variables de style
+
+Les layouts lisent quelques variables, toutes facultatives : sans elles, la feuille de style garde ses valeurs. Un thème les pose sur `:root`.
+
+| Variable | Ce qu'elle change | Repli |
+|---|---|---|
+| `--dv-text` | taille du texte des vues | celle de l'élément |
+| `--dv-gap` | espace entre en-tête, filtres et layout | 0.75rem |
+| `--dv-frame-radius` | cadre de la table et de la roadmap, colonnes du board | 0, `--radius` pour les colonnes |
+| `--dv-card-radius`, `--dv-card-padding`, `--dv-card-shadow` | cartes et blocs de dashboard | `--radius`, 8px 10px, aucune |
+| `--dv-badge-radius`, `--dv-bar-radius` | pastilles, barres de la roadmap | 999px, 6px |
+| `--dv-label-weight`, `--dv-label-transform`, `--dv-label-tracking` | en-têtes, noms de colonnes et de groupes, titres | 600, aucune, normal |
+| `--dv-heading-font` | police des titres | héritée |
+
+Le builder range les styles de shadcn (Vega à Rhea) dans `site/builder/styles.ts` : chacun n'est qu'un jeu de valeurs de réglages. Il n'y a pas d'attribut `data-dv-style`.

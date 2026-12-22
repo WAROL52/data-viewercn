@@ -6,6 +6,7 @@ import {
   field,
   fieldLabel,
   fieldsFromSchema,
+  inferFields,
   itemTitle,
   optionLabel,
   valueKey,
@@ -114,4 +115,34 @@ test("itemTitle is the first text field with a value, else the id", () => {
   assert.equal(itemTitle({ id: 2, title: "", note: "n" }, fields), "n")
   assert.equal(itemTitle({ id: 3, title: 4 }, fields), "3")
   assert.equal(itemTitle({ id: 4 }, {}), "4")
+})
+
+test("inferFields reads the types from a sample of items", () => {
+  const fields = inferFields([
+    { id: 1, title: "A", status: "Todo", points: 3, due: "2026-03-01", done: false, note: null },
+    { id: 2, title: "B", status: "Done", points: null, due: "2026-03-02T10:00:00Z", done: true },
+    { id: 3, title: "C", status: "Todo", points: 5, due: "", done: false, tags: ["x"], who: {} },
+  ])
+  assert.deepEqual(fields, {
+    title: { type: "text", label: "Title" },
+    status: { type: "select", label: "Status", options: [{ value: "Todo" }, { value: "Done" }] },
+    points: { type: "number", label: "Points" },
+    due: { type: "date", label: "Due" },
+    done: { type: "boolean", label: "Done" },
+    note: { type: "text", label: "Note" },
+  })
+  assert.deepEqual(Object.keys(fields), ["title", "status", "points", "due", "done", "note"])
+})
+
+test("inferFields keeps as text what is too varied or too long to be a choice", () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ city: `c${i % 20}` }))
+  assert.equal(inferFields(many).city?.type, "text")
+  const long = [{ body: "x".repeat(41) }, { body: "x".repeat(41) }]
+  assert.equal(inferFields(long).body?.type, "text")
+  assert.equal(inferFields([{ a: 1 }, { a: "1" }]).a?.type, "text")
+  assert.equal(inferFields([{ due_date: "2026-01-01" }]).due_date?.label, "Due date")
+  assert.equal(inferFields([{ createdAt: "soon" }]).createdAt?.label, "Created at")
+  assert.deepEqual(inferFields([]), {})
+  // A name with no word in it is its own label.
+  assert.equal(inferFields([{ _: 1 }])._?.label, "_")
 })

@@ -72,6 +72,57 @@ export function fieldsFromSchema(schema: JsonSchemaLike): Fields {
   return fields
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/
+/** Beyond these, repeated texts are names or prose rather than choices. */
+const CHOICES = { distinct: 12, length: 40 }
+
+/** `due_date` and `dueDate` read "Due date". */
+function labelOf(key: string): string {
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : key
+}
+
+function inferField(values: unknown[], label: string): FieldDef {
+  if (values.length === 0) return field.text({ label })
+  if (values.every((v) => typeof v === "boolean")) return field.boolean({ label })
+  if (values.every((v) => typeof v === "number")) return field.number({ label })
+  if (!values.every((v): v is string => typeof v === "string")) return field.text({ label })
+  if (values.every((v) => DAY.test(v))) return field.date({ label })
+  const distinct = [...new Set(values)]
+  const choices =
+    distinct.length < values.length &&
+    distinct.length <= CHOICES.distinct &&
+    distinct.every((v) => v.length <= CHOICES.length)
+  return choices
+    ? field.select(
+        distinct.map((value) => ({ value })),
+        { label },
+      )
+    : field.text({ label })
+}
+
+/**
+ * Builds field definitions from sample items: a starting point to read over. `id`, nested objects
+ * and lists are skipped; a text whose values repeat becomes a choice.
+ */
+export function inferFields(items: Item[]): Fields {
+  const columns = new Map<string, unknown[]>()
+  for (const item of items)
+    for (const [key, value] of Object.entries(item)) {
+      if (key === "id" || (value !== null && typeof value === "object")) continue
+      const values = columns.get(key) ?? []
+      if (value !== null && value !== undefined && value !== "") values.push(value)
+      columns.set(key, values)
+    }
+  return Object.fromEntries(
+    [...columns].map(([key, values]) => [key, inferField(values, labelOf(key))]),
+  )
+}
+
 export function fieldLabel(key: string, def: FieldDef | undefined): string {
   return def?.label ?? key
 }
