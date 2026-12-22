@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Scores the static site with Lighthouse, one layout of the demo after the other.
+ * Scores the static site with Lighthouse: each layout of the demo, then the builder.
  *
  *   node scripts/lighthouse.mjs <mobile|desktop> <label>=<site/out> [<label>=<site/out>…]
  *
  * Each build is served on its own port and measured in turn, so that a slow machine weighs on all
  * of them alike. It prints the median of the runs as a Markdown table, also added to the summary of
  * a GitHub job. It reports and does not fail: a score moves by a few points from a run to the next.
+ * A page that a build does not have shows a dash.
  */
 import { execFile } from "node:child_process"
 import { appendFileSync, createReadStream, existsSync, readFileSync, statSync } from "node:fs"
@@ -19,6 +20,10 @@ import { createGzip } from "node:zlib"
 const LIGHTHOUSE = "lighthouse@13.9.1"
 const BASE_PATH = process.env.PAGES_BASE_PATH ?? "/data-viewercn"
 const LAYOUTS = (process.env.LAYOUTS ?? "table,board,roadmap,chart,dashboard").split(",")
+const PAGES = [
+  ...LAYOUTS.map((layout) => ({ name: layout, path: `/?layout=${layout}` })),
+  ...(process.env.LAYOUTS ? [] : [{ name: "builder", path: "/builder/" }]),
+]
 const RUNS = Number(process.env.RUNS ?? 3)
 const PORT = 47240
 const TYPES = {
@@ -78,23 +83,29 @@ const median = (values) => [...values].sort((a, b) => a - b)[values.length >> 1]
 const builds = []
 for (const [index, target] of targets.entries()) {
   const [label, dir] = target.split("=")
-  builds.push({ label, port: PORT + index, server: await serve(resolve(dir), PORT + index) })
+  const root = resolve(dir)
+  builds.push({ label, root, port: PORT + index, server: await serve(root, PORT + index) })
 }
 
 const columns = ["score", "blocking", "accessibility", "practices"]
 const lines = [
   `### Lighthouse, ${mode} (median of ${RUNS})`,
   "",
-  "| Layout | Build | Performance | Blocking time (ms) | Accessibility | Best practices |",
+  "| Page | Build | Performance | Blocking time (ms) | Accessibility | Best practices |",
   "| --- | --- | --- | --- | --- | --- |",
 ]
-for (const layout of LAYOUTS) {
+for (const { name, path } of PAGES) {
+  const has = builds.map(({ root }) => existsSync(join(root, path.split("?")[0], "index.html")))
   const results = builds.map(() => [])
   for (let run = 0; run < RUNS; run++)
     for (const [index, { port }] of builds.entries())
-      results[index].push(await measure(`http://localhost:${port}${BASE_PATH}/?layout=${layout}`))
+      if (has[index])
+        results[index].push(await measure(`http://localhost:${port}${BASE_PATH}${path}`))
   for (const [index, { label }] of builds.entries()) {
-    const line = `| ${layout} | ${label} | ${columns.map((key) => median(results[index].map((r) => r[key]))).join(" | ")} |`
+    const scores = columns.map((key) =>
+      has[index] ? median(results[index].map((r) => r[key])) : "—",
+    )
+    const line = `| ${name} | ${label} | ${scores.join(" | ")} |`
     console.log(line)
     lines.push(line)
   }

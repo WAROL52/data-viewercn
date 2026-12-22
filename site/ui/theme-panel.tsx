@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { checkContrasts } from "../builder/contrast"
 import { GROUPS, type GroupId, type Mode, SETTINGS } from "../builder/registry"
 import { type BuilderState, isChanged } from "../builder/state"
@@ -14,6 +15,8 @@ export function ThemePanel({
   mode: Mode
   onChange: (state: BuilderState) => void
 }) {
+  // A group draws its settings from the first time it is opened: most are never looked at.
+  const [seen, setSeen] = useState<ReadonlySet<GroupId>>(() => new Set(["theme"]))
   const warnings = checkContrasts(state)
   const here = warnings.filter((w) => w.mode === mode)
   return (
@@ -31,12 +34,18 @@ export function ThemePanel({
         const settings = SETTINGS.filter((s) => s.group === group)
         const changed = settings.filter((s) => isChanged(state, s.id, mode)).length
         return (
-          <details key={group} open={group === "theme"}>
+          <details
+            key={group}
+            open={group === "theme"}
+            onToggle={(event) => {
+              if (event.currentTarget.open) setSeen((before) => new Set([...before, group]))
+            }}
+          >
             <summary>
               {label}
               {changed > 0 ? <span> ({changed})</span> : null}
             </summary>
-            {settings.map((s) => (
+            {(seen.has(group) ? settings : []).map((s) => (
               <SettingField
                 key={s.id}
                 setting={s}

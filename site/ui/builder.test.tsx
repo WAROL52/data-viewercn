@@ -65,6 +65,13 @@ describe("the theme", () => {
 
   it("sets a length with its slider, and a font from the list", async () => {
     const user = await show()
+    expect(screen.queryByLabelText("Arrondis : curseur") === null).toBe(true)
+    await user.click(screen.getByText("Police et arrondis"))
+    await screen.findByLabelText("Arrondis : curseur")
+    // Closed again, then reopened: what was drawn stays.
+    await user.click(screen.getByText("Police et arrondis"))
+    expect(screen.queryByLabelText("Arrondis : curseur") === null).toBe(false)
+    await user.click(screen.getByText("Police et arrondis"))
     await act(async () => {
       const slider = screen.getByLabelText("Arrondis : curseur")
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
@@ -107,6 +114,8 @@ describe("the theme", () => {
 
   it("offers a font typed by hand in the list, and can leave the page's again", async () => {
     const user = await show()
+    await user.click(screen.getByText("Police et arrondis"))
+    await screen.findByRole("textbox", { name: "Police" })
     await user.type(screen.getByRole("textbox", { name: "Police" }), "Verdana")
     const list = screen.getByRole<HTMLSelectElement>("combobox", { name: "Police : liste" })
     expect(list.value).toBe("Verdana")
@@ -208,5 +217,31 @@ describe("the preview", () => {
     expect(screen.getByRole("link", { name: "Ouvrir l'aperçu seul" }).getAttribute("href")).toBe(
       "about:blank?view=roadmap",
     )
+  })
+})
+
+describe("the preview frame", () => {
+  it("waits until it is near the screen", async () => {
+    let seen: ((entries: { isIntersecting: boolean }[]) => void) | undefined
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof seen) {
+          seen = callback
+        }
+        observe() {}
+        disconnect = disconnect
+      },
+    )
+    await act(async () => void render(<Builder previewSrc="about:blank" />))
+    const frame = () => screen.getByTitle("Aperçu")
+    expect(frame().getAttribute("src")).toBeNull()
+    act(() => seen?.([{ isIntersecting: false }]))
+    expect(frame().getAttribute("src")).toBeNull()
+    act(() => seen?.([{ isIntersecting: true }]))
+    expect(frame().getAttribute("src")).toBe("about:blank")
+    expect(disconnect).toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })

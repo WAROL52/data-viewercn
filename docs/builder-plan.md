@@ -156,3 +156,7 @@ Chaque tranche : test d'abord, `pnpm run check` vert, site construit, vérifiée
 - 2026-12-22 — `inferFields` est ajouté au paquet (`model/fields`), à côté de `fieldsFromSchema`.
 - 2026-12-22 — Les lignes d'exemple restent dans le navigateur : elles nourrissent l'aperçu et ne sortent dans aucun résultat. Le lien de partage ne les emportera pas.
 - 2026-12-22 — Les couleurs des choix passent par la pipette seulement : un texte à moitié saisi serait refusé par le filtre des valeurs à chaque frappe.
+- 2026-12-22 — Tranche 4. Les préréglages (trois accents, contraste renforcé, compact, aéré) sont des données du registre, appliqués par-dessus les réglages ; un test interdit qu'ils créent un contraste insuffisant.
+- 2026-12-22 — Le lien de partage est après le `#` (jamais envoyé à un serveur), compressé avec `CompressionStream`, borné à la lecture, sans les lignes d'exemple. Le fichier JSON, sauvegarde personnelle, les garde, et l'interface le dit.
+- 2026-12-22 — Annuler / rétablir : seule une suite de changements d'une même valeur en moins de 700 ms compte pour un pas. « Tout réinitialiser » revient à l'état de départ complet, et s'annule.
+- 2026-12-22 — Performance du builder : l'aperçu n'est chargé qu'à l'approche de l'écran, les groupes de réglages fermés ne sont dessinés qu'à l'ouverture, et la page statique porte un texte d'attente. Ce dernier avance le premier contenu, pas le moment où la page répond.

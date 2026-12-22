@@ -160,8 +160,8 @@
 .builder-head p {
   @apply mt-1 text-muted-foreground;
 }
-.builder-loading {
-  @apply min-h-svh px-4 md:px-8;
+.builder-frame:empty {
+  @apply h-[70svh] min-h-96;
 }
 
 /* Settings beside the preview and its result; three columns once there is room. */
@@ -339,4 +339,14 @@
 }
 .builder-option input:not([type="color"]) {
   @apply min-w-0 flex-1;
+}
+.builder-session {
+  @apply mb-3 flex flex-wrap items-center gap-1;
+}
+.builder-session .builder-note {
+  @apply my-0 w-full text-sm;
+}
+/* The inactive tabs of the builder's own panels, on their muted strip: 4.5:1 (WCAG 1.4.3). */
+.builder [data-slot="tabs-tab"]:not([data-active]) {
+  @apply text-muted-foreground;
 }

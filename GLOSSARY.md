@@ -54,6 +54,14 @@ _À éviter_ : widget, vue (réservé à la vue sauvegardée).
 Ce qu'une application peut changer dans data-viewercn (une variable CSS, une hauteur, un texte, une prop), décrit une fois dans le registre du builder.
 _À éviter_ : option, paramètre.
 
+**Builder**
+La page du site où l'on règle data-viewercn sur les vraies vues et d'où l'on repart avec le guide de son projet. Rien n'y est envoyé à un serveur.
+_À éviter_ : configurateur, générateur.
+
+**Préréglage**
+Un ensemble de réglages livré avec le builder, appliqué d'un coup par-dessus les siens et annulable.
+_À éviter_ : thème (réservé aux valeurs CSS d'une application), template.
+
 **ViewStore**
 L'interface branchable qui persiste les vues sauvegardées (noms, ordre, définitions, vue par défaut) et les dashboards.
 _À éviter_ : storage, repository.

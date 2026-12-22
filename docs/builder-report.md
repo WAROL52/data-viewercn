@@ -79,3 +79,24 @@
 - Mutations sur l'inférence, la lecture des données, la vue de départ, l'aperçu et le composant généré : chacune fait échouer des tests.
 
 **Reste** : tranche 4.
+
+## Tranche 4 : préréglages, partage, finitions (2026-12-22)
+
+**Fait**
+
+- Préréglages, annuler / rétablir (boutons et clavier), lien de partage, export et import JSON, réinitialisation.
+- Accessibilité : contraste des onglets inactifs corrigé, annonces des actions.
+- Performance : aperçu différé, réglages dessinés à l'ouverture, texte d'attente dans la page statique.
+- Le script Lighthouse mesure aussi `/builder/` (un tiret quand la branche de base n'a pas la page) ; le workflow n'a pas à changer.
+- README, GLOSSARY, ADR 0012, design.
+
+**Vérifications**
+
+- `pnpm run check`, `pnpm run site:build`, `pnpm run test:browser` : verts. `pnpm run test:install` : réussi (tranche 3, dernier changement du paquet).
+- Lighthouse mobile, médiane de 3, avant (3b5e57b) et après : table 86 → 87, board 85 → 85, roadmap 88 → 88, chart 83 → 85, dashboard 76 → 76. Builder : performance 95, accessibilité 100.
+- Navigateur : préréglage, lien copié puis ouvert, annulation, ordre du clavier, aperçu différé sur petit écran, thème sombre.
+
+**Limites**
+
+- Les pages de démo sont sous les 95 visés par le plan sur cette machine, avant comme après ce chantier.
+- Lighthouse n'a pas tourné sur ordinateur, ni en CI.

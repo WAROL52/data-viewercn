@@ -148,12 +148,6 @@ export function startOf(state: BuilderState): { query: string; dropped: string[]
   }
 }
 
-export const resetAll = (state: BuilderState): BuilderState => ({
-  ...state,
-  values: INITIAL.values,
-  messages: {},
-})
-
 export function canonicalLocale(locale: string): string | undefined {
   try {
     return Intl.getCanonicalLocales(locale)[0]

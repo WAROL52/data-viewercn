@@ -340,3 +340,7 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 - **Tests (ADR 0006)** : Vitest, jsdom, Testing Library ; chaque primitive a un test `mount`, `checkServer` et `createAgent`, et a passé une vérification par mutation.
 - **Navigateur réel** : `pnpm run test:browser` (agent-browser) rejoue les parcours clavier et souris et mesure les contrastes.
 - **Reste à faire** : rendre le focus après la suppression d'une section ou d'un bloc ;  éditeur à liste pour les champs `select` dans la table.
+
+## Le builder
+
+La page `/builder/` du site règle le thème, la langue, les champs et la vue de départ sur les vraies vues, puis écrit les commandes et les fichiers d'un projet. Elle n'ajoute aucune API au paquet, hors `inferFields`. Décision : [ADR 0012](adr/0012-le-builder-du-site.md) ; plan et journal : [`builder-plan.md`](builder-plan.md).

@@ -1,22 +1,23 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { VIEWS, type View } from "../builder/protocol"
 import type { Mode } from "../builder/registry"
-import { resetAll, setStart } from "../builder/state"
+import { setStart } from "../builder/state"
 import { DataPanel } from "./data-panel"
 import { LanguagePanel } from "./language-panel"
 import { PreviewFrame } from "./preview-frame"
 import { ProjectPanel } from "./project-panel"
 import { ResultPanel } from "./result-panel"
+import { SessionBar } from "./session-bar"
 import { ThemePanel } from "./theme-panel"
 import { useBuilder } from "./use-builder"
 
 /** Settings, preview, result. */
 export function Builder({ previewSrc }: { previewSrc: string }) {
-  const [state, setState] = useBuilder()
+  const builder = useBuilder()
+  const { state, setState } = builder
   const [mode, setMode] = useState<Mode>("light")
   const [view, setView] = useState<View>("table")
   const [shown, setShown] = useState("")
@@ -29,6 +30,7 @@ export function Builder({ previewSrc }: { previewSrc: string }) {
   return (
     <div className="builder">
       <section aria-label="Réglages" className="builder-settings">
+        <SessionBar builder={builder} />
         <Tabs defaultValue="theme">
           <TabsList>
             <TabsTrigger value="theme">Thème</TabsTrigger>
@@ -49,9 +51,6 @@ export function Builder({ previewSrc }: { previewSrc: string }) {
             <ProjectPanel state={state} onChange={setState} />
           </TabsContent>
         </Tabs>
-        <Button variant="outline" size="sm" onClick={() => setState(resetAll(state))}>
-          Tout réinitialiser
-        </Button>
       </section>
       <PreviewFrame
         src={previewSrc}
