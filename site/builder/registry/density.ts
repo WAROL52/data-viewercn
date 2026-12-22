@@ -17,6 +17,8 @@ const height = (
   selector,
   themed: false,
   defaults: { light: value, dark: value },
+  // From tighter to much airier than the package's.
+  range: [Number.parseFloat(value) * 0.75, Number.parseFloat(value) * 1.75],
   ...(help ? { help } : {}),
 })
 

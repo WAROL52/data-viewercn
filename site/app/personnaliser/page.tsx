@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { Code } from "../../ui/code.tsx"
 
 export const metadata = { title: "Personnaliser · data-viewercn" }
@@ -10,6 +11,10 @@ export default function Page() {
         Le code est dans votre projet : tout se change à la source. Mais le plus souvent, il suffit
         de régler votre thème shadcn, les propriétés CSS de cette page, ou deux props du viewer.
         Chaque étape est indépendante.
+      </p>
+      <p>
+        Le <Link href="/builder/">builder</Link> fait ces réglages avec vous, sur les vraies vues,
+        et écrit le CSS et les props à copier.
       </p>
 
       <h2>1. Les couleurs et le thème</h2>

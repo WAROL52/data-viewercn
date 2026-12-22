@@ -21,3 +21,23 @@
 **Décisions** : voir le journal du plan. À relever : le neutre shadcn ne passe pas 3:1 sur ses bords de champ et son anneau de focus ; ses `--chart-1..5` gris remplacent la palette de data-viewercn.
 
 **Reste** : tranches 1 à 4.
+
+## Tranche 1 : thème, langue, aperçu en direct, export (2026-12-22)
+
+**Fait**
+
+- Page `/builder/` (entrée de menu, lien depuis « Personnaliser ») : 45 réglages en clair et en sombre, avec pipette, curseur, liste de polices et remise à la valeur de départ.
+- Langue : `en`, `fr` ou tout code BCP 47 ; recherche dans les textes (clé, texte, modification), famille, « modifiés seulement ».
+- Aperçu en `iframe` (`/builder/preview/`) sur les cinq vues, clair et sombre, trois largeurs, ou seul dans un onglet.
+- Résultat : CSS et props colorés, à copier ; mode sombre par classe `.dark` ou préférence du système.
+- Contrastes WCAG vérifiés en direct, à côté du réglage et en total.
+- État gardé dans le navigateur, relu par `restore` (inconnu et dangereux écartés).
+
+**Vérifications**
+
+- `pnpm run check` : vert, 83 fichiers, 1054 tests, couverture 100 %. `pnpm run site:build` : vert, 12 pages statiques.
+- Navigateur : couleur principale et fond changés en direct (graphiques compris), sombre, français, texte remplacé, board, dashboard, roadmap en largeur mobile, page à 390 px sans débordement.
+- Trouvé au navigateur puis couvert par un test : l'aperçu écrivait l'adresse pendant le rendu (avertissement React).
+- Mutations sur la génération CSS, le filtre des valeurs, l'état, les contrastes et l'origine des messages : chacune fait échouer des tests.
+
+**Reste** : tranches 2 à 4. Le lien de partage et l'export JSON sont à la tranche 4.

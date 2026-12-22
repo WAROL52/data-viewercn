@@ -39,4 +39,6 @@ export interface Setting {
   /** What applies when the project says nothing; empty when nothing does. */
   defaults: Record<Mode, string>
   contrast?: ContrastPair[]
+  /** What a slider of a length goes through, in rem. */
+  range?: [min: number, max: number]
 }

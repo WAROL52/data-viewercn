@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest"
+import { DEFAULTS, INITIAL, setValue } from "../state"
+import { previewCss, toCss } from "./css"
+
+const set = (state = INITIAL, id: string, value: string, mode: "light" | "dark" = "light") =>
+  setValue(state, id, mode, value)
+
+describe("toCss", () => {
+  it("is empty when nothing changed", () => {
+    expect(toCss(INITIAL)).toBe("")
+  })
+
+  // `:root` written after the theme would win over its `.dark` too: both modes are said.
+  it("says both modes of a themed setting changed in one", () => {
+    expect(toCss(set(INITIAL, "primary", "#0969da"))).toBe(
+      `:root {\n  --primary: #0969da;\n}\n\n.dark {\n  --primary: ${DEFAULTS.dark.primary};\n}\n`,
+    )
+    expect(toCss(set(INITIAL, "primary", "#4493f8", "dark"))).toContain(
+      `:root {\n  --primary: ${DEFAULTS.light.primary};`,
+    )
+  })
+
+  it("can follow the system for the dark mode", () => {
+    expect(toCss(set(INITIAL, "primary", "red"), { dark: "media" })).toContain(
+      `@media (prefers-color-scheme: dark) {\n  :root {\n    --primary: ${DEFAULTS.dark.primary};\n  }\n}\n`,
+    )
+  })
+
+  it("writes each setting where it applies, in the registry's order", () => {
+    let state = set(INITIAL, "roadmap-row-height", "3rem")
+    state = set(state, "font", "Georgia, serif")
+    state = set(state, "radius", "0px")
+    state = set(state, "roadmap-head-height", "4rem")
+    expect(toCss(state)).toBe(
+      ':root {\n  --radius: 0px;\n}\n\nbody {\n  font-family: Georgia, serif;\n}\n\n[data-slot="roadmap"] {\n  --dv-row-height: 3rem;\n  --dv-head-height: 4rem;\n}\n',
+    )
+  })
+
+  it("leaves out what the base already has", () => {
+    const base = { ...DEFAULTS, light: { ...DEFAULTS.light, radius: "0px" } }
+    expect(toCss(set(INITIAL, "radius", "0px"), {}, base)).toBe("")
+  })
+})
+
+describe("previewCss", () => {
+  it("says the whole theme of one mode, stronger than the page's own", () => {
+    const css = previewCss(set(INITIAL, "primary", "#4493f8", "dark"), "dark")
+    expect(css).toContain(":root:root {\n  color-scheme: dark;")
+    expect(css).toContain("--primary: #4493f8;")
+    expect(css).toContain(`--background: ${DEFAULTS.dark.background};`)
+    expect(css).not.toContain("data-slot")
+    expect(css).not.toContain("font-family")
+  })
+
+  it("adds the other rules only once changed", () => {
+    const css = previewCss(set(set(INITIAL, "font", "serif"), "board-head-height", "3rem"), "light")
+    expect(css).toContain("body {\n  font-family: serif;\n}")
+    expect(css).toContain('[data-slot="board"] {\n  --dv-head-height: 3rem;\n}')
+  })
+})

@@ -1,6 +1,5 @@
-import Link from "next/link"
 import type { ReactNode } from "react"
-import { Nav } from "./nav.tsx"
+import { Header } from "./header.tsx"
 import "./globals.css"
 
 export const metadata = {
@@ -12,12 +11,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
       <body>
-        <header className="site-header">
-          <strong>
-            <Link href="/">data-viewercn</Link>
-          </strong>
-          <Nav />
-        </header>
+        <Header />
         {children}
       </body>
     </html>

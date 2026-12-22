@@ -111,6 +111,7 @@ export const SHAPE: Setting[] = [
     variable: "--radius",
     themed: false,
     defaults: { light: "0.625rem", dark: "0.625rem" },
+    range: [0, 1.5],
   },
   {
     id: "font",

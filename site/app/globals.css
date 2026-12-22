@@ -3,6 +3,22 @@
 @import "../../playground/app/globals.css";
 
 @source "../../playground/app/viewer.tsx";
+@source "../ui";
+
+/*
+ * Dark follows the system, unless a page says which it is: the builder's preview sets .dark or
+ * .light on its root.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not(.light, .light *)) {
+      @slot;
+    }
+  }
+}
 
 @layer base {
   body {
@@ -133,4 +149,127 @@
 }
 .code button {
   @apply m-2 flex-none;
+}
+
+.builder-head {
+  @apply px-4 pt-6 pb-4 md:px-8;
+}
+.builder-head h1 {
+  @apply text-2xl font-semibold tracking-tight;
+}
+.builder-head p {
+  @apply mt-1 text-muted-foreground;
+}
+.builder-loading {
+  @apply min-h-svh px-4 md:px-8;
+}
+
+/* Settings beside the preview and its result; three columns once there is room. */
+.builder {
+  @apply grid gap-4 px-4 pb-10 md:px-8 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)_28rem];
+}
+.builder-settings {
+  @apply min-w-0 lg:row-span-2 lg:max-h-[calc(100svh-2rem)] lg:overflow-y-auto lg:sticky lg:top-4 2xl:row-span-1;
+  @apply flex flex-col items-start gap-3 pe-1;
+}
+.builder-settings > [data-slot="tabs"] {
+  @apply w-full;
+}
+.builder-preview,
+.builder-result {
+  @apply min-w-0 self-start;
+}
+.builder-result h2 {
+  @apply mb-2 text-base font-semibold;
+}
+.builder-bar {
+  @apply mb-2 flex flex-wrap items-center gap-x-4 gap-y-2;
+}
+.builder-bar a {
+  @apply text-primary underline underline-offset-4;
+}
+.builder-frame {
+  @apply overflow-x-auto rounded-lg border bg-muted;
+}
+.builder-frame iframe {
+  @apply mx-auto block h-[70svh] min-h-96 max-w-none bg-background;
+}
+.preview-page {
+  @apply p-3;
+}
+
+.segmented {
+  @apply flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5;
+}
+.segmented label {
+  @apply cursor-pointer;
+}
+.segmented input {
+  @apply sr-only;
+}
+.segmented span {
+  @apply block rounded-md px-2 py-1 text-sm text-muted-foreground;
+}
+.segmented input:checked + span {
+  @apply bg-background text-foreground shadow-sm;
+}
+.segmented input:focus-visible + span {
+  @apply outline-2 outline-ring;
+}
+
+.builder-settings details {
+  @apply mb-2 w-full rounded-lg border px-3 py-2;
+}
+.builder-settings summary {
+  @apply cursor-pointer font-medium;
+}
+.builder-note {
+  @apply my-2 block text-muted-foreground;
+}
+.builder-label {
+  @apply my-2 flex flex-col gap-1 font-medium;
+}
+.builder-check {
+  @apply my-2 flex items-center gap-2;
+}
+.builder select {
+  @apply h-8 min-w-0 rounded-lg border border-input bg-background px-2 text-sm font-normal;
+}
+.setting {
+  @apply mt-3 flex flex-col gap-1;
+}
+.setting > label {
+  @apply font-medium;
+}
+.setting[data-changed] > label::after {
+  content: " •";
+  @apply text-primary;
+}
+.setting > p {
+  @apply text-xs text-muted-foreground;
+}
+.setting > div {
+  @apply flex flex-wrap items-center gap-2;
+}
+.setting > div > input:not([type]),
+.setting > div > [data-slot="input"] {
+  @apply min-w-24 flex-1;
+}
+.setting input[type="color"] {
+  @apply h-8 w-9 flex-none cursor-pointer rounded-md border border-input bg-background p-0.5;
+}
+.setting input[type="range"] {
+  @apply w-28 flex-none accent-primary;
+}
+.setting > .setting-warning {
+  @apply text-destructive;
+}
+.builder-result .code {
+  @apply relative mb-3 flex-col items-stretch;
+}
+.builder-result .code pre {
+  @apply max-h-[28rem] overflow-auto;
+}
+.builder-result .code button {
+  @apply self-end;
 }

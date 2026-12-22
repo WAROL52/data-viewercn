@@ -140,3 +140,8 @@ Chaque tranche : test d'abord, `pnpm run check` vert, site construit, vérifiée
 - 2026-12-22 — Le thème de départ est le neutre de shadcn (valeurs du registre officiel). Ses bords de champ et son anneau de focus passent sous 3:1 : le builder le signalera plutôt que de maquiller le point de départ.
 - 2026-12-22 — La palette par défaut des graphiques est celle du paquet, pas les gris `--chart-1..5` du neutre shadcn. Un thème shadcn qui définit ces variables remplace la palette : le guide doit le dire.
 - 2026-12-22 — `--card` n'est pas un réglage : rien de data-viewercn ne la lit (le test de cohérence l'a montré). Un thème collé la garde telle quelle.
+- 2026-12-22 — Tranche 1. Une variable de thème changée dans un seul mode est écrite dans les deux : un `:root` ajouté après le thème l'emporte aussi sur son `.dark`.
+- 2026-12-22 — Toute valeur passe par `isSafeValue` : elle entre dans une feuille de style et viendra un jour d'un lien partagé. Elle reste dans sa déclaration et ne charge rien.
+- 2026-12-22 — L'aperçu reçoit le CSS tout fait plutôt que les réglages : une seule fonction génère ce qu'on voit et ce qu'on copie. La vue, le mode et la largeur ne sont pas des réglages : ils ne sortent jamais dans le résultat.
+- 2026-12-22 — Le `dark:` de Tailwind, sur le site, suit le système sauf si la racine porte `.light` ou `.dark` (l'aperçu).
+- 2026-12-22 — Les polices proposées sont celles du système : le site ne charge aucune police externe.
