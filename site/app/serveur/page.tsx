@@ -9,8 +9,8 @@ export default function Page() {
       <h1>Filtrer et paginer sur le serveur</h1>
       <p>
         L'adaptateur Prisma répond aux requêtes d'une vue : filtre, tri, pages et chiffres sur
-        l'ensemble des résultats. Il ne fait que lire. Testé avec Prisma 7 et SQLite. Ce site est
-        statique : cette partie n'a pas de démo en ligne.
+        l'ensemble des résultats. Il ne fait que lire. Testé avec Prisma 7 sur SQLite et PostgreSQL
+        18. Ce site est statique : cette partie n'a pas de démo en ligne.
       </p>
       <Code lang="bash">
         {
@@ -38,6 +38,39 @@ export default function Page() {
         }
       </Code>
       <p>Puis trois fichiers, que voici.</p>
+
+      <h2>PostgreSQL</h2>
+      <p>
+        L'adaptateur de la base est <code>@prisma/adapter-pg</code>, et la source se crée avec{" "}
+        <code>mode: "insensitive"</code>. La connexion doit être en UTC : sans cela, Prisma 7.10.1
+        décale tous les <code>timestamptz</code>.
+      </p>
+      <Code lang="ts">
+        {
+          'const adapter = new PrismaPg({\n  connectionString: process.env.DATABASE_URL,\n  options: "-c TimeZone=UTC",\n})'
+        }
+      </Code>
+      <ul>
+        <li>
+          Un enum natif se déclare <code>z.enum()</code> ; lu à travers une relation, il se nomme
+          dans <code>enums</code>.
+        </li>
+        <li>
+          Une colonne <code>@db.Uuid</code> se déclare <code>z.uuid()</code>, et ne fait pas partie
+          de la recherche libre.
+        </li>
+        <li>
+          Un entier lu à travers une relation se déclare <code>z.int32()</code>.
+        </li>
+        <li>
+          Les colonnes <code>Json</code> et les listes natives (<code>String[]</code>) ne s'exposent
+          pas : une colonne ou une relation.
+        </li>
+        <li>
+          Le texte s'ordonne selon la collation de la base ; <code>C.UTF-8</code> donne l'ordre du
+          navigateur.
+        </li>
+      </ul>
 
       <h2>La source et la route de lecture</h2>
       <p>
@@ -91,7 +124,6 @@ export default function Page() {
           Sur SQLite, un filtre avec <code>%</code>, <code>_</code>, un accent ou plus de 10
           conditions lit les lignes à chaque requête : à éviter sur de très grandes tables.
         </li>
-        <li>PostgreSQL n'est pas testé.</li>
       </ul>
       <p>
         Le détail est dans{" "}

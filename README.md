@@ -61,7 +61,7 @@ const source = createPrismaSource({
 const page = await source.query(await request.json(), { userId })
 ```
 
-Détails et limites : [`docs/prisma-adapter-design.md`](docs/prisma-adapter-design.md). Testé avec Prisma 7 et SQLite.
+Détails et limites : [`docs/prisma-adapter-design.md`](docs/prisma-adapter-design.md). Testé avec Prisma 7 sur SQLite et PostgreSQL 18.
 
 ## Skill pour agents
 

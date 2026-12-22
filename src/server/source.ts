@@ -16,7 +16,7 @@ import { matchQuery, parseQuery, type Query } from "../model/query"
 import { summarizeRoadmap } from "../model/roadmap"
 import { AGG_OPS, type Aggregate, type SortRule } from "../model/state"
 import { chartFields, chartSchema, localeSchema } from "./chart"
-import { type Column, type ColumnMap, type Described, describe } from "./columns"
+import { BIG, type Column, type ColumnMap, type Described, describe, INT } from "./columns"
 import {
   ALL,
   and,
@@ -87,29 +87,36 @@ const SQL_TERMS = 10
 const IDS = 900
 const GROUPS = 200
 
+/** A text of a request. No database keeps a NUL character. */
+const written = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((text) => !text.includes("\u0000"), "holds a NUL character")
+
 const requestSchema = z.object({
-  q: z.string().max(2000).default(""),
+  q: written(2000).default(""),
   sort: z
     .array(z.object({ field: z.string(), dir: z.enum(["asc", "desc"]) }))
     .max(10)
     .default([]),
   group: z.string().optional(),
-  slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+  slice: z.object({ field: z.string(), value: written(500) }).optional(),
   sliceBy: z.string().optional(),
   aggregate: z
     .object({ op: z.enum(AGG_OPS), field: z.string().optional() })
     .default({ op: "count" }),
-  cursor: z.string().max(2000).optional(),
+  cursor: written(2000).optional(),
   limit: z.number().int().min(0).optional(),
-  only: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+  only: z.object({ field: z.string(), value: written(500) }).optional(),
   columnsBy: z.string().optional(),
   itemsOnly: z.boolean().optional(),
   chart: chartSchema.optional(),
   locale: localeSchema.optional(),
   within: z
     .object({
-      q: z.string().max(2000).default(""),
-      slice: z.object({ field: z.string(), value: z.string().max(500) }).optional(),
+      q: written(2000).default(""),
+      slice: z.object({ field: z.string(), value: written(500) }).optional(),
     })
     .optional(),
   roadmap: z
@@ -125,16 +132,23 @@ const requestSchema = z.object({
 const tokenSchema = z.object({
   s: z.number().int().min(0).max(SEGMENTS),
   n: z.number().int().min(0).max(1_000_000_000),
-  a: z.union([z.string(), z.number()]).optional(),
+  a: z.union([written(500), z.number()]).optional(),
 })
 type Token = z.infer<typeof tokenSchema>
 
 const encode = (token: Token): string => btoa(encodeURIComponent(JSON.stringify(token)))
-function decode(cursor: string | undefined, id: "number" | "string"): Token {
+function decode(
+  cursor: string | undefined,
+  id: "number" | "string",
+  range: readonly [number, number] | null,
+): Token {
   if (cursor === undefined) return { s: 0, n: 0 }
   try {
     const token = tokenSchema.parse(JSON.parse(decodeURIComponent(atob(cursor))))
-    if (token.a === undefined || typeof token.a === id) return token
+    const fits = (a: unknown): boolean =>
+      typeof a === id &&
+      (!range || (Number.isInteger(a) && (a as number) >= range[0] && (a as number) <= range[1]))
+    if (token.a === undefined || fits(token.a)) return token
   } catch {}
   throw new RequestError("data-viewercn: the cursor is not one this source gave")
 }
@@ -155,7 +169,7 @@ const otherWhere = (described: Described, column: Column): Where =>
   column.def.type === "boolean"
     ? NONE
     : and(
-        [...optionsOf(column), ...(column.enum ? [] : [""])].map((value) => ({
+        [...optionsOf(column), ""].map((value) => ({
           NOT: valueWhere(described, column.key, value),
         })),
       )
@@ -164,16 +178,26 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
   const { model, schema, scope } = options
   const described = describe(schema, options.columns, options.fields)
   const { fields, columns } = described
-  const native = (model.fields ?? {}) as Record<string, { isEnum?: boolean } | undefined>
+  const native = (model.fields ?? {}) as Record<
+    string,
+    { isEnum?: boolean; typeName?: string } | undefined
+  >
   for (const column of columns.values()) {
-    column.enum = column.relation
-      ? (options.enums?.includes(column.key) ?? false)
-      : (native[column.name]?.isEnum ?? false)
-    if (column.enum && column.def.type !== "select")
+    const read = column.relation ? undefined : native[column.name]
+    if (read?.isEnum || options.enums?.includes(column.key)) column.strict = "enum"
+    if (read?.typeName === "Int") column.range = INT
+    if (read?.typeName === "BigInt") column.range = BIG
+    if (read?.typeName === "Json")
+      throw new Error(
+        `data-viewercn: field "${column.key}" is a JSON column, which can't be filtered or sorted: expose a column of its own`,
+      )
+    if (column.strict === "enum" && column.def.type !== "select")
       throw new Error(
         `data-viewercn: field "${column.key}" is an enum of the database: declare it with z.enum`,
       )
   }
+  /** What a cursor may name as an id: a column of whole numbers takes no other. */
+  const range = native.id?.typeName === "Int" ? INT : native.id?.typeName === "BigInt" ? BIG : null
   // A page is one run at most: one row more is read to know whether another follows.
   const maxLimit = Math.min(options.maxLimit ?? 200, IDS - 1)
   const maxGroups = options.maxGroups ?? GROUPS
@@ -204,7 +228,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
 
   /** A row as an item, its values as the database holds them. */
   function raw(row: Row, wanted: Column[]): Item {
-    const item: Item = { id: row.id }
+    const item: Item = { id: plain(row.id) }
     for (const column of wanted) {
       const holder = column.relation ? row[column.relation] : row
       item[column.key] = column.many
@@ -283,7 +307,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       query.groups.map((group) =>
         and(
           group.map((cond) =>
-            !cond.negate && needsExact(cond, fields, filter)
+            !cond.negate && needsExact(cond, described, filter)
               ? narrowWhere(cond, described, filter)
               : ALL,
           ),
@@ -294,6 +318,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
 
   /** Whether rows hold a text left empty, which a database puts before the others. */
   const blank = async (data: Reader, where: Where, column: Column): Promise<boolean> =>
+    !column.strict &&
     (column.def.type === "text" || (column.def.type === "date" && !column.datetime)) &&
     (await data.count(and([where, place(column, { equals: "" })]))) > 0
 
@@ -359,7 +384,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       where: { id: { in: wanted } },
       select: select([...columns.values()]),
     })) as Row[]
-    const byId = new Map(found.map((row) => [row.id, row]))
+    const byId = new Map(found.map((row) => [plain(row.id), row]))
     const rows = wanted.map((id) => byId.get(id) as Row)
     const to = from + rows.length
     return to < ids.length
@@ -402,7 +427,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       })) as Row[]
       if (read.length > need) {
         rows.push(...read.slice(0, need))
-        const last = need ? (read[need - 1]?.id as string | number) : a
+        const last = need ? (plain(read[need - 1]?.id) as string | number) : a
         return { rows, next: { s, n: n + need, ...(last === undefined ? {} : { a: last }) } }
       }
       rows.push(...read)
@@ -505,7 +530,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       )
       if (terms > TERMS)
         throw new RequestError(`data-viewercn: a filter holds at most ${TERMS} terms`)
-      if (terms <= SQL_TERMS && !conds.some((cond) => needsExact(cond, fields, filter)))
+      if (terms <= SQL_TERMS && !conds.some((cond) => needsExact(cond, described, filter)))
         return queryWhere(parsedQuery, described, filter)
       const where = and([allowed, narrowed(parsedQuery, filter)])
       const key = JSON.stringify(where)
@@ -532,7 +557,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       ...asked.sort.filter((rule) => rule.field !== grouped?.key),
     ].filter((rule) => columns.get(rule.field)?.many === false)
     const limit = Math.min(asked.limit ?? LIMIT, maxLimit)
-    const start = decode(asked.cursor, described.id)
+    const start = decode(asked.cursor, described.id, range)
     const paged = async (): Promise<{ rows: Row[]; next?: Token }> => {
       if (!limit) return { rows: [] }
       // What is matched here is paged here too.

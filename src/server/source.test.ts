@@ -990,10 +990,9 @@ test("a field of too many values is not grouped by", async () => {
   assert.equal((await few.query({ group: "status" })).groups?.length, 3)
 })
 
-test.each(["a", 1.5])("a cursor naming %j as an id is refused", async (a) => {
+test.each(["a", 1.5, 1e12])("a cursor naming %j as an id is refused", (a) => {
   const cursor = btoa(encodeURIComponent(JSON.stringify({ s: 0, n: 1, a })))
-  if (a === 1.5) await source.query({ cursor }, {})
-  else await refused({ cursor }, /the cursor is not one/)
+  return refused({ cursor }, /the cursor is not one/)
 })
 
 test("a cursor further than any row is refused", () =>

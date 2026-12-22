@@ -1,6 +1,6 @@
 # Server-side views with Prisma
 
-The server adapter answers a view's requests (filter, sort, pages, counts over the whole result, chart data) from Prisma. It only **reads**. Tested with Prisma 7 and SQLite; PostgreSQL is not tested yet.
+The server adapter answers a view's requests (filter, sort, pages, counts over the whole result, chart data) from Prisma. It only **reads**. Tested with Prisma 7 on SQLite and PostgreSQL 18.
 
 ## Install
 
@@ -21,6 +21,24 @@ export default defineConfig({
   datasource: { url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" },
 })
 ```
+
+## PostgreSQL
+
+```bash
+pnpm add @prisma/client@7 @prisma/adapter-pg @tanstack/react-query zod
+```
+
+```ts
+// The session MUST be in UTC: @prisma/adapter-pg 7.10.1 shifts every timestamptz otherwise.
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL, options: "-c TimeZone=UTC" })
+createPrismaSource({ model: db.issue, schema, scope, mode: "insensitive" /* required on PostgreSQL */ })
+```
+
+- Native enums: declare `z.enum`. The model's own are detected; name those read through a relation in `enums: ["role"]`.
+- `@db.Uuid` columns: declare `z.uuid()`, never `z.string()`. They are not part of the free text.
+- `Int`/`BigInt` read through a relation: declare `z.int32()`.
+- `Json` columns and scalar lists (`String[]`) can't be exposed: use a column or a relation.
+- Text is ordered by the database's collation; `C.UTF-8` (or `COLLATE "C"`) gives the browser's order.
 
 ## The source and the read route
 

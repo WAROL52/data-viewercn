@@ -83,3 +83,10 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 - **D2. Couverture (ADR 0014).** Chaque exécution exige seule 100 % de `src/server` ; pas de fusion de rapports.
 - **D3. Schéma de test Postgres** dans `playground/prisma/postgres/` (client généré à part), mêmes noms de modèles et de champs que le schéma SQLite, avec les types natifs de Postgres (enums, `Decimal`, `BigInt`, `Json`).
 - **D4. Jamais de remise à zéro d'une base existante.** Chaque exécution crée sa propre base `data_viewercn_test_<aléatoire>` sur le serveur désigné, puis la supprime : un `TEST_DATABASE_URL` mal choisi ne détruit rien.
+
+### R1 (2026-12-23)
+
+- **D5. Tests propres à Postgres** dans `src/server/*.postgres.test.ts`, exclus du projet SQLite ; le moteur du navigateur reste la référence.
+- **D6. Ce que la base ne sait pas lire ne lui est pas demandé** : joker ou `\` dans une valeur exacte (comparée en mémoire), nombre non entier ou hors bornes sur une colonne entière (arrondi vers la borne équivalente), année 0, uuid mal formé ; un octet NUL dans la requête est refusé (`RequestError`).
+- **D7. Types reconnus** : `model.fields` (enum, `Int`, `BigInt`, `Json`) pour les colonnes du modèle ; `z.uuid()` / `z.guid()` pour un uuid ; `z.int32()` pour un entier lu par une relation. Un champ uuid n'entre pas dans la recherche libre. `Json` et les listes natives (`String[]`) sont refusés à la création, avec un message : utiliser une colonne ou une relation.
+- **D8. Fuseaux** : `@prisma/adapter-pg` 7.10.1 lit et écrit mal les `timestamptz` quand la session n'est pas en UTC. L'adaptateur ne peut pas le corriger : la doc impose `TimeZone=UTC` sur la connexion, un test le prouve dans les deux sens. À signaler à Prisma (pas d'issue sans accord).

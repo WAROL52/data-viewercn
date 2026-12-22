@@ -12,6 +12,8 @@ export default defineConfig({
         test: {
           name: "server",
           include: ["src/server/**/*.test.ts"],
+          // Those of PostgreSQL alone run with `vitest.postgres.config.ts`.
+          exclude: ["src/server/**/*.postgres.test.ts"],
           environment: "node",
           globalSetup: ["src/test/prisma-setup.ts"],
         },

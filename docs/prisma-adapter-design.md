@@ -160,10 +160,29 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 
 ## PostgreSQL
 
-Les suites de `src/server` tournent sur SQLite et sur PostgreSQL 18 (`pnpm run test:postgres`, ADR 0014). La source se crée avec `mode: "insensitive"`.
+Les suites de `src/server` tournent sur SQLite et sur PostgreSQL 18 (`pnpm run test:postgres`, ADR 0014) ; `src/server/types.postgres.test.ts` éprouve une colonne de chaque type, le moteur du navigateur servant de référence.
 
-- **Enums natifs** : déclarés `z.enum`. Ceux du modèle lui-même sont reconnus (`prisma.issue.fields`) ; ceux lus à travers une relation se nomment dans `enums`. Un enum n'est jamais comparé à `""` ni à une valeur qu'il n'a pas (la base refuserait la requête).
+La source se crée avec `mode: "insensitive"`, et **la connexion doit être en UTC** :
+
+```ts
+new PrismaPg({ connectionString: process.env.DATABASE_URL, options: "-c TimeZone=UTC" })
+```
+
+`@prisma/adapter-pg` 7.10.1 lit et écrit mal les `timestamptz` quand le fuseau de la session n'est pas UTC (l'instant est décalé d'autant, à l'écriture comme à la lecture). L'adaptateur ne peut pas le corriger ; un test le constate, et échouera le jour où Prisma le corrigera.
+
+| Colonne | Déclarée | Comportement |
+|---|---|---|
+| `String` | `z.string()` | Casse ignorée (`ILIKE`), accents respectés (« ete » ne trouve pas « été »), comme le navigateur. `%`, `_`, `\` dans une valeur sont comparés en mémoire. |
+| Enum | `z.enum()` | Reconnu par `prisma.issue.fields` ; à travers une relation, à nommer dans `enums`. Jamais comparé à une valeur qu'il n'a pas. |
+| `@db.Uuid` | `z.uuid()` | Comparé entier ; une partie (`3f*`, `>`) est comparée en mémoire ; pas de recherche libre. Déclaré `z.string()`, la base refuse la recherche. |
+| `Int`, `BigInt` | `z.number()` | `>2.5` vaut `>2` ; hors bornes, rien ou tout. Une clé `BigInt` est paginée. À travers une relation, déclarer `z.int32()`. |
+| `Decimal`, `Float` | `z.number()` | Nombres ; au-delà de la précision d'un nombre JavaScript, elle se perd. |
+| `DateTime` (`@db.Date`, `timestamp`, `timestamptz`) | `z.date()` | Le jour UTC. L'année 0 n'existe pas : tout est après. |
+| `Json` | refusé | À la création de la source : exposer une colonne. |
+| Liste native (`String[]`) | refusée | Lire la liste à travers une relation. |
+
 - **Ordre du texte** : celui de la collation de la base. Le navigateur ordonne par code de caractère ; une colonne ou une base en `C.UTF-8` donne le même ordre, et c'est la base de test. Avec une collation linguistique, l'ordre est celui de la base.
+- **Octet NUL** : refusé (`RequestError`), aucune base ne le garde.
 
 ## Reporté
 

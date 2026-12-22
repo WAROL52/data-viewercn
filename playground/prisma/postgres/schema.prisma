@@ -53,3 +53,38 @@ model Label {
   name   String  @unique
   issues Issue[]
 }
+
+// Only in PostgreSQL: a column of each kind it has, for `src/server/*.postgres.test.ts`.
+enum Role {
+  admin
+  member
+}
+
+model Owner {
+  id      Int      @id
+  name    String
+  role    Role
+  samples Sample[]
+}
+
+model Sample {
+  id      Int       @id
+  title   String
+  code    String?   @db.Uuid
+  count   Int?
+  amount  Decimal?  @db.Decimal(12, 2)
+  views   BigInt?
+  ratio   Float?
+  day     DateTime? @db.Date
+  local   DateTime? @db.Timestamp(3)
+  instant DateTime? @db.Timestamptz(3)
+  meta    Json?
+  tags    String[]
+  owner   Owner?    @relation(fields: [ownerId], references: [id])
+  ownerId Int?
+}
+
+model Ledger {
+  id    BigInt @id
+  title String
+}
