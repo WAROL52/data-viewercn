@@ -6,13 +6,13 @@
   [data-slot="viewer"] {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--dv-gap, 0.75rem);
   }
 
   :where([data-slot="viewer"]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--dv-gap, 12px);
     color: var(--foreground);
   }
 
@@ -32,6 +32,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+  }
+
+  /* The viewer's own title, in the style's heading font and case. */
+  [data-slot="viewer"] h2 {
+    font-family: var(--dv-heading-font, inherit);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
   }
 
   .dv-empty {
@@ -56,6 +63,8 @@
     scroll-padding-inline-end: 3.5rem;
     container-type: inline-size;
     border: 1px solid var(--border);
+    border-radius: var(--dv-frame-radius, 0);
+    font-size: var(--dv-text, inherit);
   }
 
   [data-slot="table"] [role="row"] {
@@ -222,7 +231,9 @@
   }
 
   [data-slot="table-header"] {
-    font-weight: 600;
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
     cursor: pointer;
   }
 
@@ -267,7 +278,9 @@
     padding: 0;
     background: none;
     border: 0;
-    font-weight: 600;
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
     cursor: pointer;
     user-select: none;
   }
@@ -317,7 +330,7 @@
   [data-slot="dv-group-badge"] {
     padding: 0 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--dv-badge-radius, 999px);
   }
 
   [data-slot="dv-breakdown"],
@@ -456,7 +469,7 @@
     padding: 0 10px;
     background: var(--muted);
     border: 0;
-    border-radius: var(--radius) var(--radius) 0 0;
+    border-radius: var(--dv-frame-radius, var(--radius)) var(--dv-frame-radius, var(--radius)) 0 0;
   }
 
   /* The head carries its column: dragged, or with Space and the arrows. */
@@ -482,7 +495,11 @@
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    font-size: 0.875rem;
+    font-size: var(--dv-text, 0.875rem);
+    font-family: var(--dv-heading-font, inherit);
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -524,7 +541,11 @@
     margin: 0 0 8px;
     background: var(--muted);
     border-block: 1px solid var(--border);
-    font-size: 0.875rem;
+    font-size: var(--dv-text, 0.875rem);
+    font-family: var(--dv-heading-font, inherit);
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
   }
 
   .dv-lane:has(.dv-lane-head) {
@@ -559,7 +580,7 @@
     flex-direction: column;
     padding: 8px;
     background: var(--muted);
-    border-radius: 0 0 var(--radius) var(--radius);
+    border-radius: 0 0 var(--dv-frame-radius, var(--radius)) var(--dv-frame-radius, var(--radius));
   }
 
   [data-slot="board-list"] {
@@ -575,11 +596,12 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 6px 8px;
-    padding: 8px 10px;
+    padding: var(--dv-card-padding, 8px 10px);
     background: var(--background);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    font-size: 0.875rem;
+    border-radius: var(--dv-card-radius, var(--radius));
+    box-shadow: var(--dv-card-shadow, none);
+    font-size: var(--dv-text, 0.875rem);
     cursor: pointer;
   }
 
@@ -608,7 +630,7 @@
     align-items: center;
     padding: 0 8px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--dv-badge-radius, 999px);
     font-size: 0.75rem;
   }
 
@@ -641,6 +663,8 @@
     height: 70dvh;
     overflow: auto;
     border: 1px solid var(--border);
+    border-radius: var(--dv-frame-radius, 0);
+    font-size: var(--dv-text, inherit);
     scroll-padding-block-start: var(--dv-head-height);
     scroll-padding-inline-start: min(var(--dv-side), 55cqi);
   }
@@ -706,7 +730,9 @@
     inset-inline-start: calc(min(var(--dv-side), 55cqi) + 8px);
     padding-inline-start: 8px;
     color: var(--foreground);
-    font-weight: 600;
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
   }
 
   .dv-gantt-tick {
@@ -857,7 +883,7 @@
     background: color-mix(in oklab, var(--primary) 16%, var(--background));
     border: 1px solid color-mix(in oklab, var(--primary) 55%, var(--background));
     border-block-width: 1px;
-    border-radius: 6px;
+    border-radius: var(--dv-bar-radius, 6px);
     /* The track sets it from the top at its own height: here it keeps one height, in the middle. */
     bottom: 0;
     max-height: calc(var(--dv-row-height) - 8px);
@@ -1106,7 +1132,10 @@
   .dv-chart-title {
     margin: 0;
     font-size: 1rem;
-    font-weight: 600;
+    font-family: var(--dv-heading-font, inherit);
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
   }
 
   .dv-chart-plot {
@@ -1298,7 +1327,8 @@
   [data-slot="dashboard-block"] {
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: var(--radius, 6px);
+    border-radius: var(--dv-card-radius, var(--radius, 6px));
+    box-shadow: var(--dv-card-shadow, none);
     background: var(--background);
   }
 
@@ -1337,6 +1367,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: var(--dv-heading-font, inherit);
+    font-weight: var(--dv-label-weight, 600);
+    letter-spacing: var(--dv-label-tracking, normal);
+    text-transform: var(--dv-label-transform, none);
   }
 
   [data-slot="dashboard-block"] [data-slot="dv-block-filter"] {

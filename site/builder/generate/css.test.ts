@@ -69,3 +69,12 @@ describe("previewCss", () => {
     expect(css).toContain('[data-slot="board"] {\n  --dv-head-height: 3rem;\n}')
   })
 })
+
+describe("the details of a style", () => {
+  it("leaves the stylesheet's fallbacks alone until one is set", () => {
+    expect(previewCss(INITIAL, "light")).not.toContain("--dv-card-shadow")
+    const state = setValue(INITIAL, "dv-card-shadow", "light", "0 1px 2px #0002")
+    expect(previewCss(state, "dark")).toContain("--dv-card-shadow: 0 1px 2px #0002;")
+    expect(toCss(state)).toContain("--dv-card-shadow: 0 1px 2px #0002;")
+  })
+})

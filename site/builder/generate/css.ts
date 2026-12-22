@@ -1,6 +1,9 @@
 /** The stylesheet of a state: what to add to a project, and what the preview paints with. */
+import { controlsCss } from "../controls"
 import { type Mode, SETTINGS, type Setting } from "../registry"
-import { type BuilderState, changedIds, DEFAULTS, effective, importedTheme } from "../state"
+import { type BuilderState, DEFAULTS, effective, importedTheme, writtenIds } from "../state"
+import { style } from "../styles"
+import { chosenFonts } from "./fonts"
 
 export interface CssOptions {
   /** How the project turns dark: the `.dark` class of shadcn, or the system's preference. */
@@ -29,10 +32,20 @@ const propertyOf = (s: Setting): string => (s.variable ?? s.property) as string
  * for both: a `:root` rule added after a theme also beats its `.dark` rule.
  */
 export function toCss(state: BuilderState, { dark = "class" }: CssOptions = {}): string {
-  const ids = new Set(changedIds(state))
+  const ids = new Set(writtenIds(state))
   const changed = SETTINGS.filter((s) => ids.has(s.id))
+  // next/font names a font by a variable of its own.
+  const named = new Map<string, string>(
+    state.project.framework === "next"
+      ? chosenFonts(state).map((c) => [c.setting, `var(${c.variable})`])
+      : [],
+  )
   const light = rules(
-    changed.map((s) => [s.selector ?? ":root", propertyOf(s), effective(state, s.id, "light")]),
+    changed.map((s) => [
+      s.selector ?? ":root",
+      propertyOf(s),
+      named.get(s.id) ?? effective(state, s.id, "light"),
+    ]),
   )
   const themed = changed
     .filter((s) => s.themed)
@@ -59,10 +72,13 @@ export function previewCss(state: BuilderState, mode: Mode): string {
   const others: Declaration[] = []
   for (const s of SETTINGS) {
     const value = effective(state, s.id, mode)
+    // Nothing to say: an empty custom property would not fall back.
+    if (value === "") continue
     if (!s.selector && s.variable) root.set(s.variable, value)
     else if (value !== DEFAULTS[mode][s.id])
       others.push([s.selector as string, propertyOf(s), value])
   }
   const lines = [`color-scheme: ${mode}`, ...[...root].map(([name, value]) => `${name}: ${value}`)]
-  return [block(":root:root", lines), ...rules(others)].join("\n")
+  const controls = controlsCss(style(state.choices.style)?.controls)
+  return [block(":root:root", lines), ...rules(others), controls].filter(Boolean).join("\n")
 }

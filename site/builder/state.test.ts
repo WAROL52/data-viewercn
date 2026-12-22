@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { en, fr } from "../../src/model/i18n"
+import { toCss } from "./generate/css"
+import { THEME_COLORS } from "./palettes"
 import { readProject } from "./project"
 import {
   builtinMessages,
   canonicalLocale,
   changedIds,
+  choose,
   DEFAULTS,
   effective,
   INITIAL,
@@ -18,6 +21,7 @@ import {
   setProject,
   setTheme,
   setValue,
+  writtenIds,
 } from "./state"
 
 const blue = setValue(INITIAL, "primary", "light", "#0969da")
@@ -159,6 +163,51 @@ describe("storage", () => {
       ...INITIAL,
       values: { light: { primary: "red" }, dark: {} },
       messages: { fr: { "layout.table": "Grille" } },
+    })
+  })
+})
+
+describe("the choices of the sidebar", () => {
+  const red = choose(INITIAL, "accent", "red")
+
+  it("paints with them, without marking any setting as changed by hand", () => {
+    expect(effective(red, "primary", "light")).toBe(THEME_COLORS.red?.light.primary)
+    expect(effective(red, "primary", "dark")).toBe(THEME_COLORS.red?.dark.primary)
+    expect(changedIds(red)).toEqual([])
+    expect(writtenIds(red)).toEqual(expect.arrayContaining(["primary", "secondary"]))
+  })
+
+  it("writes what a choice adds to the application's stylesheet", () => {
+    expect(toCss(red)).toContain(`--primary: ${THEME_COLORS.red?.light.primary};`)
+    expect(toCss(red)).toContain(".dark {")
+    const { light, dark } = THEME_COLORS.red ?? { light: {}, dark: {} }
+    const own = `:root { --primary: ${light.primary}; }\n.dark { --primary: ${dark.primary}; }`
+    const same = setTheme(red, own)
+    expect(toCss(same)).not.toContain(`--primary: ${THEME_COLORS.red?.light.primary};`)
+  })
+
+  it("lets a value set by hand beat a choice, until that choice changes it again", () => {
+    const hand = setValue(red, "primary", "light", "#123456")
+    expect(effective(hand, "primary", "light")).toBe("#123456")
+    const radius = setValue(hand, "radius", "light", "1rem")
+    const blue = choose(radius, "accent", "blue")
+    expect(effective(blue, "primary", "light")).toBe(THEME_COLORS.blue?.light.primary)
+    expect(effective(blue, "radius", "light")).toBe("1rem")
+  })
+
+  it("gives back what the choice it leaves had set", () => {
+    const hand = setValue(choose(INITIAL, "style", "lyra"), "radius", "light", "1rem")
+    expect(effective(choose(hand, "style", "nova"), "radius", "light")).toBe("0.625rem")
+  })
+
+  it("refuses a value no menu offers", () => {
+    expect(choose(INITIAL, "style", "brutal")).toBe(INITIAL)
+  })
+
+  it("keeps the choices through storage", () => {
+    expect(restore(serialize(choose(red, "style", "sera"))).choices).toMatchObject({
+      style: "sera",
+      accent: "red",
     })
   })
 })

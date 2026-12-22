@@ -4,6 +4,7 @@
  */
 import { en, fr, type MessageKey, type Messages } from "../../src/model/i18n"
 import { parseState, serializeState } from "../../src/model/state"
+import { type Choices, choiceValues, DEFAULT_CHOICES, readChoices } from "./choices"
 import { type BuilderData, readData } from "./data"
 import { DEFAULT_FIELDS } from "./generate/fields"
 import { DEFAULT_PROJECT, type Project, readProject } from "./project"
@@ -19,6 +20,8 @@ export type Overrides = Partial<Record<MessageKey, string>>
 
 export interface BuilderState {
   version: typeof STATE_VERSION
+  /** What the sidebar's selectors hold. */
+  choices: Choices
   /** By setting id. A setting that isn't themed has its value under `light`. */
   values: Theme
   locale: string
@@ -35,6 +38,7 @@ export interface BuilderState {
 
 export const INITIAL: BuilderState = {
   version: STATE_VERSION,
+  choices: DEFAULT_CHOICES,
   values: { light: {}, dark: {} },
   locale: "en",
   messages: {},
@@ -75,8 +79,24 @@ function reading(state: BuilderState): { theme: ImportedTheme; base: Theme } {
 
 export const importedTheme = (state: BuilderState): ImportedTheme => reading(state).theme
 
-/** Where each setting starts: what the application has, else the package's default. */
-export const baseOf = (state: BuilderState): Theme => reading(state).base
+/** What the application already has: its theme, else the package's defaults. */
+export const applicationOf = (state: BuilderState): Theme => reading(state).base
+
+let chosen: { choices: Choices; app: Theme; base: Theme } | undefined
+
+/** Where each setting starts: what the sidebar chose, else what the application has. */
+export function baseOf(state: BuilderState): Theme {
+  const app = applicationOf(state)
+  if (chosen?.choices !== state.choices || chosen.app !== app) {
+    const values = choiceValues(state.choices)
+    const base = {
+      light: { ...app.light, ...values.light },
+      dark: { ...app.dark, ...values.dark },
+    }
+    chosen = { choices: state.choices, app, base }
+  }
+  return chosen.base
+}
 
 const slot = (id: string, mode: Mode): Mode => (setting(id)?.themed ? mode : "light")
 
@@ -104,14 +124,48 @@ export function setValue(state: BuilderState, id: string, mode: Mode, value: str
   return { ...state, values: { ...state.values, [at]: { ...state.values[at], [id]: text } } }
 }
 
-/** Takes the application's stylesheet as the start: a change it already has is one no more. */
-export function setTheme(state: BuilderState, css: string): BuilderState {
-  let next: BuilderState = { ...state, theme: css.slice(0, THEME_LIMIT), values: INITIAL.values }
-  for (const mode of ["light", "dark"] as const)
-    for (const [id, value] of Object.entries(state.values[mode]))
-      next = setValue(next, id, mode, value)
-  return next
+/** The settings the application has to be told: those that differ from what it has. */
+export function writtenIds(state: BuilderState): string[] {
+  const app = applicationOf(state)
+  return SETTINGS.map((s) => s.id).filter((id) =>
+    (["light", "dark"] as const).some(
+      (mode) => effective(state, id, mode) !== app[slot(id, mode)][id],
+    ),
+  )
 }
+
+/** The values set by hand, over another start: one the start already has is a change no more. */
+const reapply = (state: BuilderState, hand: Theme): BuilderState =>
+  (["light", "dark"] as const).reduce(
+    (next, mode) =>
+      Object.entries(hand[mode]).reduce((at, [id, value]) => setValue(at, id, mode, value), next),
+    { ...state, values: INITIAL.values },
+  )
+
+/** A selector of the sidebar. What it changes is taken back from what was set by hand. */
+export function choose(state: BuilderState, key: keyof Choices, value: string): BuilderState {
+  const choices = readChoices({ ...state.choices, [key]: value })
+  if (choices[key] !== value) return state
+  const before = choiceValues(state.choices)
+  const after = choiceValues(choices)
+  const moved = new Set(
+    (["light", "dark"] as const).flatMap((mode) =>
+      [...Object.keys(before[mode]), ...Object.keys(after[mode])].filter(
+        (id) => before[mode][id] !== after[mode][id],
+      ),
+    ),
+  )
+  const kept = (values: Values): Values =>
+    Object.fromEntries(Object.entries(values).filter(([id]) => !moved.has(id)))
+  return reapply(
+    { ...state, choices },
+    { light: kept(state.values.light), dark: kept(state.values.dark) },
+  )
+}
+
+/** Takes the application's stylesheet as the start: a change it already has is one no more. */
+export const setTheme = (state: BuilderState, css: string): BuilderState =>
+  reapply({ ...state, theme: css.slice(0, THEME_LIMIT) }, state.values)
 
 export const setProject = (state: BuilderState, patch: Partial<Project>): BuilderState => ({
   ...state,
@@ -199,6 +253,7 @@ export function restore(text: string | null): BuilderState {
   const stored = json(text ?? "")
   if (!isRecord(stored) || stored.version !== STATE_VERSION) return INITIAL
   let state = setTheme(INITIAL, typeof stored.theme === "string" ? stored.theme : "")
+  state = { ...state, choices: readChoices(stored.choices) }
   state = setProject(state, isRecord(stored.project) ? stored.project : {})
   state = setData(state, readData(stored.data) ?? null)
   state = setStart(state, typeof stored.start === "string" ? stored.start : "")

@@ -10,11 +10,12 @@ export const GROUPS = {
   density: "Densité",
   palette: "Palette des graphiques",
   scale: "Dégradés et zones",
+  style: "Détails du style",
 } as const
 
 export type GroupId = keyof typeof GROUPS
 
-export type Control = "color" | "length" | "font"
+export type Control = "color" | "length" | "font" | "text"
 
 /** A contrast to keep: against the background another setting paints (WCAG 1.4.3 and 1.4.11). */
 export interface ContrastPair {

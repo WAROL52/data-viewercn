@@ -344,3 +344,19 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 ## Le builder
 
 La page `/builder/` du site règle le thème, la langue, les champs et la vue de départ sur les vraies vues, puis écrit les commandes et les fichiers d'un projet. Elle n'ajoute aucune API au paquet, hors `inferFields`. Décision : [ADR 0012](adr/0012-le-builder-du-site.md) ; plan et journal : [`builder-plan.md`](builder-plan.md).
+
+### Variables de style
+
+Les layouts lisent quelques variables, toutes facultatives : sans elles, la feuille de style garde ses valeurs. Un thème les pose sur `:root`.
+
+| Variable | Ce qu'elle change | Repli |
+|---|---|---|
+| `--dv-text` | taille du texte des vues | celle de l'élément |
+| `--dv-gap` | espace entre en-tête, filtres et layout | 0.75rem |
+| `--dv-frame-radius` | cadre de la table et de la roadmap, colonnes du board | 0, `--radius` pour les colonnes |
+| `--dv-card-radius`, `--dv-card-padding`, `--dv-card-shadow` | cartes et blocs de dashboard | `--radius`, 8px 10px, aucune |
+| `--dv-badge-radius`, `--dv-bar-radius` | pastilles, barres de la roadmap | 999px, 6px |
+| `--dv-label-weight`, `--dv-label-transform`, `--dv-label-tracking` | en-têtes, noms de colonnes et de groupes, titres | 600, aucune, normal |
+| `--dv-heading-font` | police des titres | héritée |
+
+Le builder range les styles de shadcn (Vega à Rhea) dans `site/builder/styles.ts` : chacun n'est qu'un jeu de valeurs de réglages. Il n'y a pas d'attribut `data-dv-style`.

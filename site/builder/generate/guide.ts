@@ -2,11 +2,15 @@
 
 import type { Fields } from "../../../src/model/fields"
 import type { Language } from "../../lib/highlight"
+import { CHOICE_KEYS, DEFAULT_CHOICES } from "../choices"
+import { shadcnCode } from "../preset"
 import type { Layout, Project } from "../project"
 import { type BuilderState, importedTheme, overrides, projectFields, startOf } from "../state"
+import { style } from "../styles"
 import { COMMANDS, type Commands } from "./commands"
 import { toCss } from "./css"
 import { fieldsFile } from "./fields"
+import { chosenFonts, fontPackages, nextFonts } from "./fonts"
 import { itemsFor, PREFIX } from "./items"
 import { serverFiles } from "./server"
 import { viewerFile } from "./viewer"
@@ -39,8 +43,29 @@ const paths = ({ framework, srcDir }: Project) => {
   }
 }
 
-function shadcn(project: Project, run: Commands): Step[] {
-  if (project.shadcn === "ui-sdk") return []
+function shadcn(state: BuilderState, run: Commands): Step[] {
+  const { project, choices } = state
+  const chosen = CHOICE_KEYS.some((key) => choices[key] !== DEFAULT_CHOICES[key])
+  const look = style(choices.style)?.label
+  if (project.shadcn === "ui-sdk") {
+    // The palette is in the stylesheet already: only a style changes the components themselves.
+    if (choices.style === DEFAULT_CHOICES.style) return []
+    return [
+      {
+        id: "shadcn",
+        title: "Donner le même style à vos composants",
+        text: [
+          `Les composants de components/ui sont à vous : apply les réécrit au style ${look}. Faites un commit avant.`,
+        ],
+        blocks: [
+          command(
+            `${run.dlx} shadcn@latest apply ${shadcnCode(choices)}`,
+            "Copier la commande shadcn",
+          ),
+        ],
+      },
+    ]
+  }
   return [
     {
       id: "shadcn",
@@ -49,10 +74,50 @@ function shadcn(project: Project, run: Commands): Step[] {
         project.shadcn === "none"
           ? "data-viewercn s'appuie sur les composants shadcn construits sur UI SDK. Installez-les :"
           : "Votre shadcn est sur une autre base (Base UI ou Radix) : data-viewercn ne compile pas avec. Passer sur UI SDK remplace les composants de components/ui : faites un commit avant.",
+        ...(chosen ? [`La commande porte votre choix : style ${look}, couleurs et police.`] : []),
       ],
       blocks: [
-        command(`${run.dlx} shadcn@latest init -b ui-sdk -p nova`, "Copier la commande shadcn"),
+        command(
+          `${run.dlx} shadcn@latest init -b ui-sdk -p ${chosen ? shadcnCode(choices) : "nova"}`,
+          "Copier la commande shadcn",
+        ),
       ],
+    },
+  ]
+}
+
+function fonts(state: BuilderState, run: Commands): Step[] {
+  const chosen = chosenFonts(state)
+  if (chosen.length === 0) return []
+  const { framework } = state.project
+  const { globals } = paths(state.project)
+  const layout = `${paths(state.project).src}app/layout.tsx`
+  return [
+    {
+      id: "fonts",
+      title: "Charger les polices",
+      text: [
+        framework === "next"
+          ? "Avec next/font, dans le layout racine. La feuille de style du thème nomme ces variables."
+          : `Installez-les, puis importez-les dans ${globals}.`,
+      ],
+      blocks:
+        framework === "next"
+          ? [{ code: nextFonts(chosen), lang: "tsx", label: "Copier les polices", file: layout }]
+          : [
+              command(
+                `${run.add} ${fontPackages(chosen).join(" ")}`,
+                "Copier la commande des polices",
+              ),
+              {
+                code: fontPackages(chosen)
+                  .map((name) => `@import "${name}";\n`)
+                  .join(""),
+                lang: "css",
+                label: "Copier les imports des polices",
+                file: globals,
+              },
+            ],
     },
   ]
 }
@@ -241,10 +306,11 @@ export function guide(state: BuilderState): Step[] {
   const { project } = state
   const run = COMMANDS[project.manager]
   return [
-    ...shadcn(project, run),
+    ...shadcn(state, run),
     ...prisma(project, run),
     install(project, run),
     styles(state),
+    ...fonts(state, run),
     ...theme(state),
     fields(project, projectFields(state)),
     view(state),

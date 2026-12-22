@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest"
+import { shadcnCode } from "../preset"
 import { DEFAULT_PROJECT, type Project } from "../project"
-import { INITIAL, setData, setLocale, setProject, setStart, setTheme, setValue } from "../state"
+import {
+  type BuilderState,
+  choose,
+  INITIAL,
+  setData,
+  setLocale,
+  setProject,
+  setStart,
+  setTheme,
+  setValue,
+} from "../state"
 import { guide, guideMarkdown } from "./guide"
 
 const answers = (patch: Partial<Project>) => setProject(INITIAL, { ...DEFAULT_PROJECT, ...patch })
@@ -158,5 +169,54 @@ describe("guideMarkdown", () => {
     expect(text).toContain("```bash\npnpm add @prisma/client@7")
     expect(text).toContain("`prisma.config.ts`\n\n```ts\nimport { defineConfig }")
     expect(text.endsWith("})\n```\n")).toBe(true)
+  })
+})
+
+describe("the look chosen in the sidebar", () => {
+  const lyra = choose(INITIAL, "style", "lyra")
+  const project = (state: BuilderState, patch: Partial<Project>) => setProject(state, patch)
+  const step = (state: BuilderState, id: string) => guide(state).find((s) => s.id === id)
+  const written = (state: BuilderState, id: string) =>
+    step(state, id)
+      ?.blocks.map((b) => b.code)
+      .join("\n")
+
+  it("installs shadcn's components of the same style", () => {
+    expect(written(lyra, "shadcn")).toContain(`init -b ui-sdk -p ${shadcnCode(lyra.choices)}`)
+  })
+
+  it("applies it to a project that already has shadcn, and only then", () => {
+    const there = project(lyra, { shadcn: "ui-sdk" })
+    expect(written(there, "shadcn")).toContain(`shadcn@latest apply ${shadcnCode(lyra.choices)}`)
+    expect(step(project(INITIAL, { shadcn: "ui-sdk" }), "shadcn")).toBeUndefined()
+  })
+
+  it("loads the fonts with next/font, and names them in the stylesheet", () => {
+    const sera = project(choose(INITIAL, "style", "sera"), { framework: "next" })
+    const fonts = written(sera, "fonts")
+    expect(fonts).toContain('import { Noto_Sans, Playfair_Display } from "next/font/google"')
+    expect(fonts).toContain('variable: "--font-dv-heading"')
+    expect(written(sera, "theme")).toContain("--dv-heading-font: var(--font-dv-heading);")
+    expect(written(sera, "theme")).toContain("font-family: var(--font-dv-body);")
+  })
+
+  it("loads them from Fontsource without next/font", () => {
+    const vite = project(lyra, { framework: "vite" })
+    expect(written(vite, "fonts")).toContain("pnpm add @fontsource-variable/jetbrains-mono")
+    expect(written(vite, "fonts")).toContain('@import "@fontsource-variable/jetbrains-mono";')
+    expect(written(vite, "theme")).toContain('"JetBrains Mono Variable", monospace')
+  })
+
+  it("gives a font without a variable version its weight", () => {
+    const state = choose(INITIAL, "heading", "instrument-serif")
+    expect(written(project(state, { framework: "next" }), "fonts")).toContain('weight: "400"')
+    expect(written(project(state, { framework: "vite" }), "fonts")).toContain(
+      "@fontsource/instrument-serif",
+    )
+  })
+
+  it("has no font step while the project keeps its own", () => {
+    expect(step(INITIAL, "fonts")).toBeUndefined()
+    expect(step(setValue(INITIAL, "font", "light", "Comic Sans MS"), "fonts")).toBeUndefined()
   })
 })

@@ -160,3 +160,38 @@ Chaque tranche : test d'abord, `pnpm run check` vert, site construit, vérifiée
 - 2026-12-22 — Le lien de partage est après le `#` (jamais envoyé à un serveur), compressé avec `CompressionStream`, borné à la lecture, sans les lignes d'exemple. Le fichier JSON, sauvegarde personnelle, les garde, et l'interface le dit.
 - 2026-12-22 — Annuler / rétablir : seule une suite de changements d'une même valeur en moins de 700 ms compte pour un pas. « Tout réinitialiser » revient à l'état de départ complet, et s'annule.
 - 2026-12-22 — Performance du builder : l'aperçu n'est chargé qu'à l'approche de l'écran, les groupes de réglages fermés ne sont dessinés qu'à l'ouverture, et la page statique porte un texte d'attente. Ce dernier avance le premier contenu, pas le moment où la page répond.
+
+## 9. Tranche 5 : le builder à la manière de shadcn (2026-12-22)
+
+### Constats sur `ui.shadcn.com/create`
+
+Sources : deux captures fournies, la CLI installée (`shadcn@4.24.1`, licence MIT, module `shadcn/preset`) et le registry public (`/init?…`, `/r/styles/ui-sdk-<style>/*.json`).
+
+- **Interface** : une barre étroite de rangées-sélecteurs (libellé, valeur, pastille) avec menus à coche ; en bas, le code de preset, « Open Preset », « Shuffle » et « Get Code » ; l'aperçu prend le reste.
+- **Code de preset** : une lettre de version (`a`, `b`) puis les indices des choix, en champ de bits, écrits en base 62. Il porte style, couleur de base, thème, graphiques, icônes, polices, rayon et menus, rien d'autre.
+- **Get Code** : la commande `shadcn init --preset <code>` (avec la base de composants), qui écrit les composants et les variables CSS dans le projet.
+- **Palettes** : la couleur de base donne tous les jetons ; un thème n'en remplace que quelques-uns (`primary`, `secondary`, `chart-*`, `sidebar-primary`). Huit bases (Neutral, Stone, Zinc, Gray, Mauve, Olive, Mist, Taupe ; pas de Slate) et les thèmes colorés.
+- **Rayons** : par défaut 0.625rem, aucun 0, petit 0.45rem, moyen 0.625rem, grand 0.875rem.
+- **Styles** : ils changent les classes des composants, pas les variables CSS.
+
+| Style | Coins | Contrôle | Texte | Champs | Caractère |
+|---|---|---|---|---|---|
+| Vega | moyens | 36 px | 14 px | contour, ombre fine | le shadcn classique |
+| Nova | grands | 32 px | 14 px | contour | compact |
+| Maia | pilule | 36 px | 14 px | fond léger | doux, aéré |
+| Lyra | nuls | 32 px | 12 px | contour | carré, police mono |
+| Mira | moyens | 28 px | 12 px | fond léger | dense |
+| Luma | très grands | 36 px | 14 px | pleins, sans bord | ombres larges |
+| Sera | nuls | 40 px | 12 px, capitales espacées | soulignés | éditorial, titres à empattements |
+| Rhea | très grands | 32 px | 14 px | pleins, sans bord | rond et compact |
+
+### Décisions
+
+- **Un style est une donnée**, pas du code : des valeurs de réglages (`--radius`, l'unité d'espacement et la taille de texte de Tailwind posées sur le viewer, l'ombre des cartes, la casse et le poids des libellés, la police des titres). Le paquet gagne quelques variables publiques `--dv-*` ; pas d'attribut `data-dv-style`, pour que chaque valeur reste réglable seule.
+- **Les composants shadcn appartiennent au projet.** L'aperçu les approche avec une feuille de style à lui, tirée des mêmes données ; le guide donne la commande `shadcn init --preset` qui installe les vrais.
+- **Les codes de preset de shadcn sont acceptés** par « Open Preset » : ils règlent les sélecteurs correspondants.
+- **Notre code** commence par `d` (jamais confondu avec `a` et `b`). Court tant que seuls les sélecteurs sont touchés ; le reste de la configuration (textes, champs, CSS collé, valeurs à la main) le suit, compressé. Tout mettre dans sept caractères n'est pas possible.
+- **Icon Library sautée** : les vues importent `lucide-react` ; changer de bibliothèque ne changerait rien à ce qu'on voit. « Menu color » et « Menu accent » aussi : ils ne touchent que les composants du projet.
+- **Palettes copiées comme données** depuis le registry public (des valeurs de couleur, sous licence MIT), par un script qui les rafraîchit.
+- **Ordre des couches** : valeur à la main, puis choix des sélecteurs, puis CSS du projet, puis défaut du paquet.
+- **Découpage** : 5a variables de style du paquet et données des styles ; 5b sélecteurs, palettes, code de preset, tirage ; 5c nouvelle interface, polices, guide, docs.

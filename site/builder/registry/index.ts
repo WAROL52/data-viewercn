@@ -1,12 +1,20 @@
 import { PALETTE, SCALES } from "./charts"
 import { DENSITY } from "./density"
+import { STYLE } from "./style"
 import { SHAPE, THEME } from "./theme"
 import type { Setting } from "./types"
 
 export { MESSAGE_GROUPS, type MessageGroup, messageGroups } from "./language"
 export * from "./types"
 
-export const SETTINGS: readonly Setting[] = [...THEME, ...SHAPE, ...DENSITY, ...PALETTE, ...SCALES]
+export const SETTINGS: readonly Setting[] = [
+  ...THEME,
+  ...SHAPE,
+  ...DENSITY,
+  ...PALETTE,
+  ...SCALES,
+  ...STYLE,
+]
 
 const byId = new Map(SETTINGS.map((s) => [s.id, s]))
 
