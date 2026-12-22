@@ -31,7 +31,7 @@ pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-table
 
 Le code arrive dans `src/data-viewercn/` si le projet a un dossier `src/`, sinon dans `data-viewercn/`. Importez `data-viewercn/react/data-viewercn.css` dans la feuille de style globale. La liste des items est dans [`registry.json`](registry.json).
 
-Le [builder](https://warol52.github.io/data-viewercn/builder/) écrit ces étapes pour votre projet : thème (à partir du vôtre), langue, champs, vue de départ, puis les commandes et les fichiers exacts, à copier.
+Le [builder](https://warol52.github.io/data-viewercn/builder/) écrit ces étapes pour votre projet. Vous choisissez un style de shadcn (Vega à Rhea), des couleurs et des polices comme sur `ui.shadcn.com/create`, partez au besoin de votre thème, réglez langue, champs et vue de départ, puis copiez les commandes et les fichiers exacts. Toute la configuration tient dans un code de preset.
 
 ## Utiliser
 

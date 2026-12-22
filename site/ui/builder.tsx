@@ -1,57 +1,49 @@
 "use client"
 
+import { SlidersHorizontalIcon } from "lucide-react"
 import { useState } from "react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { VIEWS, type View } from "../builder/protocol"
 import type { Mode } from "../builder/registry"
 import { setStart } from "../builder/state"
-import { DataPanel } from "./data-panel"
-import { LanguagePanel } from "./language-panel"
+import { CloseSheet } from "./close"
 import { PreviewFrame } from "./preview-frame"
-import { ProjectPanel } from "./project-panel"
 import { ResultPanel } from "./result-panel"
-import { SessionBar } from "./session-bar"
-import { ThemePanel } from "./theme-panel"
+import { Sidebar } from "./sidebar"
 import { useBuilder } from "./use-builder"
+import { useNarrow } from "./use-narrow"
 
-/** Settings, preview, result. */
+/** The selectors beside the preview, which takes the rest; the code behind one button. */
 export function Builder({ previewSrc }: { previewSrc: string }) {
   const builder = useBuilder()
   const { state, setState } = builder
   const [mode, setMode] = useState<Mode>("light")
   const [view, setView] = useState<View>("table")
   const [shown, setShown] = useState("")
+  const narrow = useNarrow()
   const takeStart = (query: string) => {
     // The frame stays on the layout that was taken.
     const layout = new URLSearchParams(query).get("layout")
     setView(VIEWS.find((v) => v === layout) ?? "table")
     setState(setStart(state, query))
   }
+  const sidebar = (
+    <Sidebar
+      builder={builder}
+      mode={mode}
+      shown={shown}
+      onStart={takeStart}
+      side={narrow ? "bottom" : "end"}
+    />
+  )
   return (
     <div className="builder">
-      <section aria-label="Réglages" className="builder-settings">
-        <SessionBar builder={builder} />
-        <Tabs defaultValue="theme">
-          <TabsList>
-            <TabsTrigger value="theme">Thème</TabsTrigger>
-            <TabsTrigger value="language">Langue</TabsTrigger>
-            <TabsTrigger value="data">Données</TabsTrigger>
-            <TabsTrigger value="project">Projet</TabsTrigger>
-          </TabsList>
-          <TabsContent value="theme">
-            <ThemePanel state={state} mode={mode} onChange={setState} />
-          </TabsContent>
-          <TabsContent value="language">
-            <LanguagePanel state={state} onChange={setState} />
-          </TabsContent>
-          <TabsContent value="data">
-            <DataPanel state={state} onChange={setState} shown={shown} onStart={takeStart} />
-          </TabsContent>
-          <TabsContent value="project">
-            <ProjectPanel state={state} onChange={setState} />
-          </TabsContent>
-        </Tabs>
-      </section>
+      {narrow ? null : (
+        <section aria-label="Réglages" className="builder-settings">
+          {sidebar}
+        </section>
+      )}
       <PreviewFrame
         src={previewSrc}
         state={state}
@@ -60,8 +52,33 @@ export function Builder({ previewSrc }: { previewSrc: string }) {
         view={view}
         onViewChange={setView}
         onShown={setShown}
+        onDemand={narrow}
+        actions={
+          <>
+            {narrow ? (
+              <Sheet>
+                <SheetTrigger render={<Button variant="outline" />}>
+                  <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
+                  Réglages
+                </SheetTrigger>
+                <SheetContent side="left" className="builder-drawer" showCloseButton={false}>
+                  <CloseSheet />
+                  <SheetTitle className="sr-only">Réglages</SheetTitle>
+                  {sidebar}
+                </SheetContent>
+              </Sheet>
+            ) : null}
+            <Sheet>
+              <SheetTrigger render={<Button />}>Get Code</SheetTrigger>
+              <SheetContent side="right" className="builder-output" showCloseButton={false}>
+                <CloseSheet />
+                <SheetTitle className="sr-only">Get Code</SheetTitle>
+                <ResultPanel state={state} onChange={setState} />
+              </SheetContent>
+            </Sheet>
+          </>
+        }
       />
-      <ResultPanel state={state} onChange={setState} />
     </div>
   )
 }

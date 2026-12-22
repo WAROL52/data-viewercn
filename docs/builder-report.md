@@ -100,3 +100,28 @@
 
 - Les pages de démo sont sous les 95 visés par le plan sur cette machine, avant comme après ce chantier.
 - Lighthouse n'a pas tourné sur ordinateur, ni en CI.
+
+## Tranche 5 : le builder à la manière de shadcn (2026-12-22)
+
+**Fait**
+- Barre de sélecteurs (Style, Couleur de base, Thème, Graphiques, Titres, Police, Arrondis), panneaux pour les réglages fins, la langue, les champs et le projet, « Get Code » en volet, tiroir sur petit écran.
+- Les huit styles (Vega, Nova, Maia, Lyra, Mira, Luma, Sera, Rhea), portés par douze variables `--dv-*` facultatives du paquet ; palettes shadcn, 26 polices, tirage aléatoire.
+- Code de preset (`--preset`, ouvrir, lien `#p=`), codes shadcn lus et écrits ; le guide donne la commande shadcn du style et le chargement des polices.
+- Fonctions précédentes conservées : guide, Shiki et Copier, import du thème, champs, annuler et rétablir, préréglages, lien, export et import.
+
+**Commits** : 2ce7772 (variables, données, codes) puis celui de l'interface. Rien n'est poussé.
+
+**Vérifications**
+- `pnpm run check` : 1231 tests, couverture 100 % (6 avertissements Biome antérieurs).
+- `pnpm run site:build`, `pnpm run test:browser`, `pnpm run test:install` : réussis. Les deux derniers ont tourné avant le report de l'aperçu, qui ne touche que `site/`.
+- Mutations : neuf comportements cassés volontairement ; huit détectés d'emblée, le neuvième (focus du titre d'un panneau) a demandé une assertion plus stricte.
+- Navigateur : styles, menus, dialogue, volet, panneaux, mode sombre, 390 px, clavier sur le sélecteur de style, polices chargées dans l'aperçu.
+- Lighthouse mobile du builder, 5 passes alternées : avant 94, 94, 95, 91, 93 ; après 91, 92, 91, 90, 93. Accessibilité 100. Une première version tombait à 72 : l'aperçu, remonté en haut de page, se chargeait d'emblée. Sur petit écran il attend maintenant un premier geste (bouton « Afficher l'aperçu »).
+- La machine était chargée par d'autres travaux : un passage de `scripts/lighthouse.mjs` y donnait 70. Ce chiffre ne vaut qu'en comparaison dans les mêmes conditions.
+
+**Limites**
+- L'aperçu approche les composants shadcn d'un style, il ne les reproduit pas.
+- Pas d'« Icon Library » ni de réglages de menu : sans effet sur les vues.
+- Performance mobile marginale au-dessus de 90 (une passe à 90).
+
+**Reste** : push et PR, sur accord de l'utilisateur.

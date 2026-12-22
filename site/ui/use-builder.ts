@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import * as past from "../builder/history"
+import { readPreset } from "../builder/preset"
 import { decodeShare, sharedFrom } from "../builder/share"
 import { type BuilderState, restore, serialize } from "../builder/state"
 import { STORAGE_KEY } from "../builder/storage"
@@ -37,6 +38,8 @@ export function useBuilder(): Builder {
   )
   const [notice, announce] = useState("")
   const state = history.present
+  const present = useRef(state)
+  present.current = state
   const setState = useCallback((next: BuilderState) => {
     const at = Date.now()
     setHistory((h) => past.record(h, next, at))
@@ -54,14 +57,21 @@ export function useBuilder(): Builder {
 
   useEffect(() => {
     const open = () => {
-      const packed = sharedFrom(window.location.href)
-      if (packed === undefined) return
+      const { href } = window.location
+      const code = /#p=(.*)$/.exec(href)?.[1]
+      // `#s=` is what links carried before preset codes.
+      const packed = sharedFrom(href)
+      if (code === undefined && packed === undefined) return
       // Once read, the address is the builder's own again.
       window.history.replaceState(null, "", window.location.pathname + window.location.search)
-      void decodeShare(packed).then((read) => {
+      const reading =
+        code === undefined
+          ? decodeShare(packed as string).then((state) => state && { state })
+          : readPreset(code, present.current).then((read) => ("state" in read ? read : undefined))
+      void reading.then((read) => {
         if (read) {
           const at = Date.now()
-          setHistory((h) => past.record(h, loaded(h.present, read), at))
+          setHistory((h) => past.record(h, loaded(h.present, read.state), at))
         }
         announce(
           read

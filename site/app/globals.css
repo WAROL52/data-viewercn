@@ -151,48 +151,121 @@
   @apply m-2 flex-none;
 }
 
-.builder-head {
-  @apply px-4 pt-6 pb-4 md:px-8;
-}
-.builder-head h1 {
-  @apply text-2xl font-semibold tracking-tight;
-}
-.builder-head p {
-  @apply mt-1 text-muted-foreground;
-}
-.builder-frame:empty {
-  @apply h-[70svh] min-h-96;
-}
-
-/* Settings beside the preview and its result; three columns once there is room. */
+/* The selectors in a narrow column, the preview in all the rest of the window. */
 .builder {
-  @apply grid gap-4 px-4 pb-10 md:px-8 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,1fr)_28rem];
+  @apply grid gap-3 px-3 pb-3 lg:h-[calc(100svh-var(--site-header,3.5rem))] lg:grid-cols-[15rem_minmax(0,1fr)];
+}
+.builder:has(.builder-panel) {
+  @apply lg:grid-cols-[21rem_minmax(0,1fr)];
+}
+.builder > :only-child {
+  @apply lg:col-span-2;
 }
 .builder-settings {
-  @apply min-w-0 lg:row-span-2 lg:max-h-[calc(100svh-2rem)] lg:overflow-y-auto lg:sticky lg:top-4 2xl:row-span-1;
-  @apply flex flex-col items-start gap-3 pe-1;
+  @apply flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground;
 }
-.builder-settings > [data-slot="tabs"] {
+.builder-sidebar {
+  @apply flex min-h-0 flex-1 flex-col text-sm;
+}
+.builder-rows,
+.builder-panel {
+  @apply min-h-0 flex-1 overflow-y-auto p-2;
+}
+.builder-rows {
+  @apply flex flex-col gap-0.5;
+}
+.builder-row {
+  @apply flex w-full flex-none cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left;
+  @apply hover:bg-muted aria-expanded:bg-muted focus-visible:outline-2 focus-visible:outline-ring;
+}
+.builder-row > span:first-child {
+  @apply flex min-w-0 flex-col;
+}
+.builder-row-label {
+  @apply text-xs text-muted-foreground;
+}
+.builder-row-value {
+  @apply truncate font-medium;
+}
+.builder-row-mark {
+  @apply flex size-5 flex-none items-center justify-center text-muted-foreground [&_svg]:size-4;
+}
+.builder-swatch {
+  @apply inline-block size-4 flex-none rounded-full border;
+}
+.builder-shape {
+  @apply inline-block size-3.5 flex-none border-t-2 border-e-2 border-current;
+}
+.builder-menu {
+  @apply w-48;
+}
+.builder-panel-head {
+  @apply mb-2 flex items-center gap-2;
+}
+.builder-panel-head h2 {
+  @apply text-base font-semibold;
+}
+.builder-foot {
+  @apply flex flex-none flex-col gap-2 border-t p-2;
+}
+.builder-foot > button {
   @apply w-full;
 }
-.builder-preview,
-.builder-result {
-  @apply min-w-0 self-start;
+.builder-code {
+  @apply justify-between font-mono text-xs;
 }
-.builder-result h2 {
-  @apply mb-2 text-base font-semibold;
+.builder-code span {
+  @apply truncate;
+}
+.builder-sidebar > .builder-note {
+  @apply my-0 px-3 text-xs;
+}
+.builder-sidebar > .builder-note:not(:empty) {
+  @apply pb-2;
+}
+.builder-open {
+  @apply flex gap-2;
+}
+.builder-close {
+  @apply absolute top-2 right-2;
+}
+.builder-preview {
+  @apply flex min-h-0 min-w-0 flex-col;
 }
 .builder-bar {
-  @apply mb-2 flex flex-wrap items-center gap-x-4 gap-y-2;
+  @apply mb-2 flex flex-none flex-wrap items-center gap-x-4 gap-y-2;
 }
 .builder-bar a {
   @apply text-primary underline underline-offset-4;
 }
+.builder-actions {
+  @apply ms-auto flex gap-2;
+}
+.builder-load {
+  @apply absolute inset-x-8 top-1/3;
+}
 .builder-frame {
-  @apply overflow-x-auto rounded-lg border bg-muted;
+  @apply relative min-h-[70svh] flex-1 overflow-x-auto rounded-xl border bg-muted lg:min-h-0;
 }
 .builder-frame iframe {
-  @apply mx-auto block h-[70svh] min-h-96 max-w-none bg-background;
+  @apply mx-auto block h-full min-h-[70svh] max-w-none bg-background lg:min-h-0;
+}
+.builder-drawer,
+.builder-output {
+  @apply overflow-y-auto pt-10;
+}
+.builder-drawer .builder-rows,
+.builder-drawer .builder-panel {
+  @apply flex-none overflow-visible;
+}
+.builder-output.builder-output {
+  @apply w-full max-w-2xl p-4 pt-10 sm:max-w-2xl;
+}
+.builder-result {
+  @apply min-w-0;
+}
+.builder-result h2 {
+  @apply mb-2 text-base font-semibold;
 }
 .preview-page {
   @apply p-3;
@@ -341,12 +414,13 @@
   @apply min-w-0 flex-1;
 }
 .builder-session {
-  @apply mb-3 flex flex-wrap items-center gap-1;
+  @apply flex flex-none items-center gap-1 border-b p-2;
 }
-.builder-session .builder-note {
-  @apply my-0 w-full text-sm;
+.builder-session-menu {
+  @apply me-auto;
 }
 /* The inactive tabs of the builder's own panels, on their muted strip: 4.5:1 (WCAG 1.4.3). */
-.builder [data-slot="tabs-tab"]:not([data-active]) {
+.builder [data-slot="tabs-tab"]:not([data-active]),
+.builder-output [data-slot="tabs-tab"]:not([data-active]) {
   @apply text-muted-foreground;
 }

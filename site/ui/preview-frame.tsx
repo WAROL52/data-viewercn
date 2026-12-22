@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
 import { configMessage, readReady, readView, VIEWS, type View } from "../builder/protocol"
 import type { Mode } from "../builder/registry"
 import type { BuilderState } from "../builder/state"
@@ -26,6 +27,10 @@ export interface PreviewFrameProps {
   onViewChange: (view: View) => void
   /** The preview's view, as URL params, each time it changes. */
   onShown: (query: string) => void
+  /** What the bar holds at its end. */
+  actions?: ReactNode
+  /** Whether the views are only loaded once asked for. */
+  onDemand: boolean
 }
 
 export function PreviewFrame({
@@ -36,19 +41,24 @@ export function PreviewFrame({
   view,
   onViewChange,
   onShown,
+  actions,
+  onDemand,
 }: PreviewFrameProps) {
   const [width, setWidth] = useState<Width>("desktop")
   const frame = useRef<HTMLIFrameElement>(null)
-  // The preview is a whole viewer: on a small screen it is below the settings, and can wait.
-  const [near, setNear] = useState(() => !("IntersectionObserver" in window))
+  // The preview is a whole viewer: on a phone it waits until the page is being used.
+  const [used, setUsed] = useState(false)
+  const load = used || !onDemand
   useEffect(() => {
-    if (near || !frame.current) return
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) setNear(true)
-    })
-    observer.observe(frame.current)
-    return () => observer.disconnect()
-  }, [near])
+    if (load) return
+    const use = () => setUsed(true)
+    window.addEventListener("pointerdown", use)
+    window.addEventListener("keydown", use)
+    return () => {
+      window.removeEventListener("pointerdown", use)
+      window.removeEventListener("keydown", use)
+    }
+  }, [load])
   // The preview says when it can listen; before that, a message would be lost.
   const [ready, setReady] = useState(false)
   const send = useCallback(() => {
@@ -104,11 +114,17 @@ export function PreviewFrame({
         <a href={`${src}?view=${view}`} target="_blank" rel="noreferrer">
           Ouvrir l'aperçu seul
         </a>
+        <div className="builder-actions">{actions}</div>
       </div>
       <div className="builder-frame">
+        {load ? null : (
+          <Button variant="outline" className="builder-load" onClick={() => setUsed(true)}>
+            Afficher l'aperçu
+          </Button>
+        )}
         <iframe
           ref={frame}
-          src={near ? src : undefined}
+          src={load ? src : undefined}
           title="Aperçu"
           style={{ width: WIDTHS[width] }}
         />

@@ -13,7 +13,7 @@ const keys = () => Object.keys(stored().data?.fields ?? {})
 const show = async () => {
   const user = userEvent.setup()
   await act(async () => void render(<Builder previewSrc="about:blank" />))
-  await user.click(screen.getByRole("tab", { name: "Données" }))
+  await user.click(screen.getByRole("button", { name: /^Champs et données/ }))
   return user
 }
 const panel = () => within(screen.getByRole("region", { name: "Réglages" }))

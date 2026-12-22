@@ -173,3 +173,7 @@ export async function readPreset(text: string, current: BuilderState): Promise<P
   const carried = await decodeShare(rest)
   return carried ? { state: { ...carried, choices } } : { error: "invalid" }
 }
+
+/** The address that opens this configuration: the code is after the `#`, which no server sees. */
+export const linkOf = async (address: string, state: BuilderState): Promise<string> =>
+  `${address.replace(/[?#].*$/, "")}#p=${await presetCode(state)}`

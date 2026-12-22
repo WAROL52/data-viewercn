@@ -4,7 +4,8 @@
  */
 import type { Controls } from "./styles"
 
-const BUTTON = '[class*="group/button"]'
+// A cell of the table is a button too, and holds the application's data: it keeps its own look.
+const BUTTON = '[class*="group/button"]:not([data-slot="table-cell"] > *)'
 const FIELD =
   ':is([data-slot="input-group"], input[data-slot="input"], textarea[data-slot="textarea"])'
 const POPUP = ':is([role="menu"], [role="dialog"], [data-slot="popover-content"])'

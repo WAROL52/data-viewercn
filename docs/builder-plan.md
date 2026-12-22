@@ -194,4 +194,15 @@ Sources : deux captures fournies, la CLI installée (`shadcn@4.24.1`, licence MI
 - **Icon Library sautée** : les vues importent `lucide-react` ; changer de bibliothèque ne changerait rien à ce qu'on voit. « Menu color » et « Menu accent » aussi : ils ne touchent que les composants du projet.
 - **Palettes copiées comme données** depuis le registry public (des valeurs de couleur, sous licence MIT), par un script qui les rafraîchit.
 - **Ordre des couches** : valeur à la main, puis choix des sélecteurs, puis CSS du projet, puis défaut du paquet.
-- **Découpage** : 5a variables de style du paquet et données des styles ; 5b sélecteurs, palettes, code de preset, tirage ; 5c nouvelle interface, polices, guide, docs.
+- **Découpage** : 5a variables de style du paquet et données des styles ; 5b sélecteurs, palettes, code de preset, tirage ; 5c nouvelle interface, polices, guide, docs. 5a et 5b partent dans un même commit : la couche des choix et les variables touchent les mêmes fichiers.
+
+### Décisions prises en construisant
+
+- **Nova est le paquet tel quel** : le choisir n'écrit rien.
+- **Thème « de la base »** : sans couleur de thème, la rangée affiche la couleur de base, comme shadcn. Graphiques sans choix : la palette à huit séries du paquet ; avec une couleur shadcn (cinq nuances), les séries 6 à 8 sont des mélanges.
+- **Panneaux à la place de la barre** plutôt qu'en volet modal : on règle en voyant l'aperçu.
+- **Annuler et rétablir restent visibles**, le reste (préréglages, lien, fichier, réinitialiser) est dans « Menu ».
+- **Tirage** : thème et base libres, graphiques assortis au thème ou par défaut, police et titres laissés aux styles qui ont les leurs (Lyra, Sera, Maia).
+- **Commande shadcn** : `init -p <code>` pour un projet à préparer, `apply <code>` pour un projet déjà sur UI SDK dont le style change.
+- **Cellules de la table** : ce sont des boutons ; l'approximation des styles les exclut, pour ne pas mettre les données en capitales.
+- **Aperçu à la demande sur petit écran** (mesure dans le compte rendu).

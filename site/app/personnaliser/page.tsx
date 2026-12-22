@@ -14,7 +14,10 @@ export default function Page() {
       </p>
       <p>
         Le <Link href="/builder/">builder</Link> fait ces réglages avec vous, sur les vraies vues,
-        et écrit le CSS et les props à copier.
+        et écrit le CSS et les props à copier. Il propose aussi les huit styles de shadcn : chacun
+        pose des variables facultatives comme <code>--dv-card-radius</code>,{" "}
+        <code>--dv-card-shadow</code> ou <code>--dv-label-transform</code>, que vous pouvez régler
+        une à une.
       </p>
 
       <h2>1. Les couleurs et le thème</h2>

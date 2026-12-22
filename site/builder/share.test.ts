@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { decodeShare, encodeShare, linkOf, readFile, sharedFrom } from "./share"
+import { decodeShare, encodeShare, readFile, sharedFrom } from "./share"
 import { INITIAL, serialize, setData, setLocale, setValue } from "./state"
 
 const state = setData(setLocale(setValue(INITIAL, "primary", "light", "#123456"), "fr"), {
@@ -23,7 +23,7 @@ describe("a share link", () => {
     expect(link).toMatch(/^[\w-]+$/)
     const read = await decodeShare(link)
     expect(read).toEqual({ ...state, data: { fields: state.data?.fields, sample: [] } })
-    expect(sharedFrom(await linkOf("https://x.test/builder/?a=1#old", state))).toBe(link)
+    expect(sharedFrom(`https://x.test/builder/#s=${link}`)).toBe(link)
   })
 
   it("is nothing when it can't be read, or is another version, or too large", async () => {

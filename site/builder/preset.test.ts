@@ -2,7 +2,7 @@ import { decodePreset, encodePreset } from "shadcn/preset"
 import { describe, expect, it } from "vitest"
 import { choiceValues, DEFAULT_CHOICES, OPTIONS, readChoices } from "./choices"
 import { DEFAULT_FIELDS } from "./generate/fields"
-import { CODE_TABLES, fromShadcn, presetCode, readPreset, shadcnCode } from "./preset"
+import { CODE_TABLES, fromShadcn, linkOf, presetCode, readPreset, shadcnCode } from "./preset"
 import { encodeShare } from "./share"
 import { shuffle } from "./shuffle"
 import {
@@ -152,5 +152,14 @@ describe("shadcn's codes", () => {
 
   it("takes the first option for a place their lists don't have", () => {
     expect(readChoices(fromShadcn("bzzzzzzzzzz"))).toEqual(fromShadcn("bzzzzzzzzzz"))
+  })
+})
+
+describe("a link", () => {
+  it("carries the code after the #, in place of what was there", async () => {
+    const state = choose(INITIAL, "style", "vega")
+    expect(await linkOf("https://x.test/builder/?a=1#old", state)).toBe(
+      "https://x.test/builder/#p=d1",
+    )
   })
 })

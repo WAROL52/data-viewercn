@@ -17,6 +17,10 @@ describe("the components of the preview", () => {
     }
   })
 
+  it("leaves the cells of the table alone", () => {
+    expect(controlsCss(style("sera")?.controls)).toContain(':not([data-slot="table-cell"] > *)')
+  })
+
   it("draws the field of the style", () => {
     expect(controlsCss(style("sera")?.controls)).toContain("border-bottom-color: var(--input)")
     expect(controlsCss(style("sera")?.controls)).toContain("text-transform: uppercase")

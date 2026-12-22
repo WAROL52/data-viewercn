@@ -72,9 +72,6 @@ export async function decodeShare(link: string): Promise<BuilderState | undefine
   }
 }
 
-export const linkOf = async (address: string, state: BuilderState): Promise<string> =>
-  `${address.replace(/[?#].*$/, "")}${KEY}${await encodeShare(state)}`
-
 /** The configuration an address carries, still packed. */
 export const sharedFrom = (address: string): string | undefined => {
   const at = address.indexOf(KEY)

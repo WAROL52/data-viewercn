@@ -343,7 +343,7 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 
 ## Le builder
 
-La page `/builder/` du site règle le thème, la langue, les champs et la vue de départ sur les vraies vues, puis écrit les commandes et les fichiers d'un projet. Elle n'ajoute aucune API au paquet, hors `inferFields`. Décision : [ADR 0012](adr/0012-le-builder-du-site.md) ; plan et journal : [`builder-plan.md`](builder-plan.md).
+La page `/builder/` du site règle le style, les couleurs, les polices, la langue, les champs et la vue de départ sur les vraies vues, puis écrit les commandes et les fichiers d'un projet. Elle n'ajoute aucune API au paquet, hors `inferFields` et les variables de style ci-dessous. Décisions : [ADR 0012](adr/0012-le-builder-du-site.md) et [0013](adr/0013-le-builder-a-la-maniere-de-shadcn.md) ; plan et journal : [`builder-plan.md`](builder-plan.md).
 
 ### Variables de style
 

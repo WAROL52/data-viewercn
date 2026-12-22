@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { readyMessage } from "../builder/protocol"
@@ -14,24 +14,39 @@ const show = async () => {
   await act(async () => void render(<Builder previewSrc="about:blank" />))
   return user
 }
-const result = () => screen.getByRole("region", { name: "Résultat" })
-const css = () => result().querySelector("pre")?.textContent ?? ""
+const openPanel = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }))
+type User = ReturnType<typeof userEvent.setup>
+/** What Get Code holds: opened, read, closed again, as the dialog is modal. */
+const withCode = async <T,>(user: User, read: (result: HTMLElement) => T | Promise<T>) => {
+  await user.click(screen.getByRole("button", { name: "Get Code" }))
+  const value = await read(screen.getByRole("region", { name: "Résultat" }))
+  await user.click(screen.getByRole("button", { name: "Fermer" }))
+  return value
+}
+const css = (user: User) =>
+  withCode(user, (result) => result.querySelector("pre")?.textContent ?? "")
+const fine = async () => {
+  const user = await show()
+  await openPanel(user, "Réglages fins")
+  return user
+}
 
 describe("the theme", () => {
   it("writes the CSS of what is changed, keeps it, and puts it back", async () => {
-    const user = await show()
-    expect(within(result()).getByText(/Rien à ajouter/) === null).toBe(false)
+    const user = await fine()
+    expect(await css(user)).toBe("")
     const primary = screen.getByRole("textbox", { name: "Couleur principale" })
     await user.clear(primary)
     await user.type(primary, "#0969da")
-    expect(css()).toContain("--primary: #0969da;")
+    expect(await css(user)).toContain("--primary: #0969da;")
     expect(stored().values.light).toEqual({ primary: "#0969da" })
     await user.click(screen.getByRole("button", { name: "Remettre : Couleur principale" }))
-    expect(within(result()).getByText(/Rien à ajouter/) === null).toBe(false)
+    expect(await css(user)).toBe("")
   })
 
   it("keeps what is being typed until it can be a value, and shows the value again on leaving", async () => {
-    const user = await show()
+    const user = await fine()
     const primary = screen.getByRole<HTMLInputElement>("textbox", { name: "Couleur principale" })
     await user.clear(primary)
     await user.type(primary, "rgb(1 2 3")
@@ -41,7 +56,7 @@ describe("the theme", () => {
   })
 
   it("picks a color with the system's picker", async () => {
-    await show()
+    await fine()
     const picker = screen.getByLabelText("Couleur principale : pipette")
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
@@ -52,19 +67,22 @@ describe("the theme", () => {
   })
 
   it("edits the mode that is shown", async () => {
-    const user = await show()
+    const user = await fine()
     await user.click(screen.getByRole("radio", { name: "Sombre" }))
     const primary = screen.getByRole("textbox", { name: "Couleur principale" })
     await user.clear(primary)
     await user.type(primary, "#ff0000")
     expect(stored().values.dark).toEqual({ primary: "#ff0000" })
-    expect(css()).toContain(".dark {")
-    await user.click(within(result()).getByRole("radio", { name: "Préférence du système" }))
-    expect(css()).toContain("prefers-color-scheme: dark")
+    expect(await css(user)).toContain(".dark {")
+    const media = await withCode(user, async (result) => {
+      await user.click(within(result).getByRole("radio", { name: "Préférence du système" }))
+      return result.querySelector("pre")?.textContent
+    })
+    expect(media).toContain("prefers-color-scheme: dark")
   })
 
   it("sets a length with its slider, and a font from the list", async () => {
-    const user = await show()
+    const user = await fine()
     expect(screen.queryByLabelText("Arrondis : curseur") === null).toBe(true)
     await user.click(screen.getByText("Police et arrondis"))
     await screen.findByLabelText("Arrondis : curseur")
@@ -79,12 +97,12 @@ describe("the theme", () => {
       slider.dispatchEvent(new Event("input", { bubbles: true }))
     })
     await user.selectOptions(screen.getByRole("combobox", { name: "Police : liste" }), "Serif")
-    expect(css()).toContain("--radius: 0rem;")
-    expect(css()).toContain("font-family: Georgia")
+    expect(await css(user)).toContain("--radius: 0rem;")
+    expect(await css(user)).toContain("font-family: Georgia")
   })
 
   it("warns of a contrast that doesn't pass, beside the setting and in all", async () => {
-    const user = await show()
+    const user = await fine()
     const text = screen.getByRole("textbox", { name: "Texte" })
     await user.clear(text)
     await user.type(text, "#eeeeee")
@@ -105,7 +123,7 @@ describe("the theme", () => {
       messages: {},
     })
     localStorage.setItem(STORAGE_KEY, JSON.stringify(passing({ foreground: "#eeeeee" })))
-    const user = await show()
+    const user = await fine()
     const status = screen.getByRole("status", { name: "Contrastes" })
     expect(status.textContent).toContain("1 contraste insuffisant")
     await user.click(screen.getByRole("button", { name: "Remettre : Texte" }))
@@ -113,7 +131,7 @@ describe("the theme", () => {
   })
 
   it("offers a font typed by hand in the list, and can leave the page's again", async () => {
-    const user = await show()
+    const user = await fine()
     await user.click(screen.getByText("Police et arrondis"))
     await screen.findByRole("textbox", { name: "Police" })
     await user.type(screen.getByRole("textbox", { name: "Police" }), "Verdana")
@@ -124,12 +142,13 @@ describe("the theme", () => {
   })
 
   it("puts everything back", async () => {
-    const user = await show()
+    const user = await fine()
     await user.click(screen.getByRole("radio", { name: "Sombre" }))
     const primary = screen.getByRole("textbox", { name: "Couleur principale" })
     await user.clear(primary)
     await user.type(primary, "red")
-    await user.click(screen.getByRole("button", { name: "Tout réinitialiser" }))
+    await user.click(screen.getByRole("button", { name: "Menu" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Tout réinitialiser" }))
     expect(stored().values).toEqual({ light: {}, dark: {} })
   })
 })
@@ -137,7 +156,7 @@ describe("the theme", () => {
 describe("the language", () => {
   const open = async () => {
     const user = await show()
-    await user.click(screen.getByRole("tab", { name: "Langue" }))
+    await openPanel(user, "Langue")
     return user
   }
 
@@ -146,11 +165,13 @@ describe("the language", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Langue des vues" }), "fr")
     await user.type(screen.getByRole("searchbox", { name: "Chercher un texte" }), "layout.board")
     await user.type(screen.getByRole("textbox", { name: "layout.board" }), "Colonnes")
-    await user.click(screen.getByRole("tab", { name: "Props" }))
-    expect(css()).toContain('locale="fr"')
-    expect(css()).toContain('"layout.board": "Colonnes"')
+    const props = await withCode(user, async (result) => {
+      await user.click(within(result).getByRole("tab", { name: "Props" }))
+      return result.querySelector("pre")?.textContent
+    })
+    expect(props).toContain('locale="fr"')
+    expect(props).toContain('"layout.board": "Colonnes"')
     expect(screen.getByText("1 texte modifié") === null).toBe(false)
-    await user.click(screen.getByRole("tab", { name: "Langue" }))
     await user.clear(screen.getByRole("searchbox", { name: "Chercher un texte" }))
     await user.type(screen.getByRole("textbox", { name: "layout.table" }), "Grille")
     expect(screen.getByText("2 textes modifiés") === null).toBe(false)
@@ -221,27 +242,47 @@ describe("the preview", () => {
 })
 
 describe("the preview frame", () => {
-  it("waits until it is near the screen", async () => {
-    let seen: ((entries: { isIntersecting: boolean }[]) => void) | undefined
-    const disconnect = vi.fn()
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        constructor(callback: typeof seen) {
-          seen = callback
-        }
-        observe() {}
-        disconnect = disconnect
-      },
-    )
+  const small = () =>
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  const frame = () => screen.getByTitle("Aperçu")
+  const open = async () => {
     await act(async () => void render(<Builder previewSrc="about:blank" />))
-    const frame = () => screen.getByTitle("Aperçu")
-    expect(frame().getAttribute("src")).toBeNull()
-    act(() => seen?.([{ isIntersecting: false }]))
-    expect(frame().getAttribute("src")).toBeNull()
-    act(() => seen?.([{ isIntersecting: true }]))
+    return userEvent.setup()
+  }
+
+  it("is loaded at once beside the selectors", async () => {
+    await open()
     expect(frame().getAttribute("src")).toBe("about:blank")
-    expect(disconnect).toHaveBeenCalled()
+    expect(screen.queryByRole("button", { name: "Afficher l'aperçu" }) === null).toBe(true)
+  })
+
+  it("waits on a small screen for a first gesture: a whole viewer is heavy", async () => {
+    small()
+    const user = await open()
+    expect(frame().getAttribute("src")).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Afficher l'aperçu" }))
+    expect(frame().getAttribute("src")).toBe("about:blank")
+    expect(screen.queryByRole("button", { name: "Afficher l'aperçu" }) === null).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
+  it("is loaded by a click alone, as a screen reader sends it", async () => {
+    small()
+    await open()
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l'aperçu" }))
+    expect(frame().getAttribute("src")).toBe("about:blank")
+    vi.unstubAllGlobals()
+  })
+
+  it("is loaded by a key pressed anywhere too", async () => {
+    small()
+    const user = await open()
+    await user.keyboard("{Tab}")
+    expect(frame().getAttribute("src")).toBe("about:blank")
     vi.unstubAllGlobals()
   })
 })

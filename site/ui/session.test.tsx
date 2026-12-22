@@ -16,21 +16,28 @@ const stored = () => restore(localStorage.getItem(STORAGE_KEY))
 const primary = () => effective(stored(), "primary", "light")
 const bar = () => within(screen.getByRole("group", { name: "Configuration" }))
 const button = (name: string) => bar().getByRole<HTMLButtonElement>("button", { name })
-const said = () => bar().getByRole("status").textContent
+const said = () => screen.getByRole("status", { name: "Messages" }).textContent
+type User = ReturnType<typeof userEvent.setup>
+const menu = async (user: User, item: string) => {
+  await user.click(button("Menu"))
+  await user.click(await screen.findByRole("menuitem", { name: item }))
+}
 const show = async () => {
   const user = userEvent.setup()
   await act(async () => void render(<Builder previewSrc="about:blank" />))
   return user
 }
-const preset = (user: ReturnType<typeof userEvent.setup>, id: string) =>
-  user.selectOptions(bar().getByRole("combobox", { name: "Préréglage" }), id)
+const preset = async (user: User, name: string) => {
+  await menu(user, "Préréglages")
+  await user.click(await screen.findByRole("menuitem", { name }))
+}
 const red = setValue(INITIAL, "primary", "light", "#ff0000")
 
 describe("undo and redo", () => {
   it("go back and forth, by button and by keyboard", async () => {
     const user = await show()
     expect(button("Annuler").disabled).toBe(true)
-    await preset(user, "blue")
+    await preset(user, "Accent bleu")
     expect(primary()).toBe("#1d4ed8")
     expect(said()).toContain("Accent bleu")
     await user.click(button("Annuler"))
@@ -48,7 +55,8 @@ describe("undo and redo", () => {
 
   it("leave a text field its own", async () => {
     const user = await show()
-    await preset(user, "blue")
+    await preset(user, "Accent bleu")
+    await user.click(screen.getByRole("button", { name: /^Réglages fins/ }))
     await user.click(screen.getByRole("textbox", { name: "Couleur principale" }))
     await user.keyboard("{Control>}z{/Control}")
     expect(primary()).toBe("#1d4ed8")
@@ -56,8 +64,8 @@ describe("undo and redo", () => {
 
   it("bring back what a reset took", async () => {
     const user = await show()
-    await preset(user, "green")
-    await user.click(button("Tout réinitialiser"))
+    await preset(user, "Accent vert")
+    await menu(user, "Tout réinitialiser")
     expect(stored()).toEqual(INITIAL)
     await user.click(button("Annuler"))
     expect(primary()).toBe("#15803d")
@@ -67,16 +75,16 @@ describe("undo and redo", () => {
 describe("the share link", () => {
   it("is copied", async () => {
     const user = await show()
-    await preset(user, "violet")
-    await user.click(button("Copier le lien"))
+    await preset(user, "Accent violet")
+    await menu(user, "Copier le lien")
     await waitFor(() => expect(said()).toContain("Lien copié"))
-    expect(await navigator.clipboard.readText()).toContain("#s=")
+    expect(await navigator.clipboard.readText()).toContain("#p=d")
   })
 
   it("says when it can't be copied", async () => {
     const user = await show()
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("no"))
-    await user.click(button("Copier le lien"))
+    await menu(user, "Copier le lien")
     await waitFor(() => expect(said()).toContain("Copie impossible"))
   })
 
@@ -120,8 +128,8 @@ describe("files", () => {
       clicked.push(this)
     })
     const user = await show()
-    await preset(user, "blue")
-    await user.click(button("Exporter"))
+    await preset(user, "Accent bleu")
+    await menu(user, "Exporter")
     expect(clicked[0]?.download).toBe("data-viewercn-builder.json")
     expect(decodeURIComponent(clicked[0]?.href ?? "")).toContain("#1d4ed8")
   })
@@ -130,7 +138,7 @@ describe("files", () => {
     const user = await show()
     const input = bar().getByLabelText<HTMLInputElement>("Importer un fichier")
     const opened = vi.spyOn(input, "click")
-    await user.click(button("Importer"))
+    await menu(user, "Importer")
     expect(opened).toHaveBeenCalled()
     const choose = async (text: string) => {
       await act(async () => {
@@ -143,5 +151,20 @@ describe("files", () => {
     await waitFor(() => expect(said()).toContain("illisible"))
     await act(async () => void fireEvent.change(input, { target: { files: [] } }))
     expect(primary()).toBe("#ff0000")
+  })
+})
+
+describe("a link with a preset code", () => {
+  it("is opened over what is here, and a broken one says so", async () => {
+    await show()
+    const go = async (hash: string) => {
+      history.replaceState(null, "", hash)
+      await act(async () => void window.dispatchEvent(new HashChangeEvent("hashchange")))
+    }
+    await go("/#p=d1")
+    await waitFor(() => expect(stored().choices.style).toBe("vega"))
+    await go("/#p=z9")
+    await waitFor(() => expect(said()).toContain("illisible"))
+    expect(stored().choices.style).toBe("vega")
   })
 })
