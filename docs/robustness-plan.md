@@ -90,3 +90,10 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 - **D6. Ce que la base ne sait pas lire ne lui est pas demandé** : joker ou `\` dans une valeur exacte (comparée en mémoire), nombre non entier ou hors bornes sur une colonne entière (arrondi vers la borne équivalente), année 0, uuid mal formé ; un octet NUL dans la requête est refusé (`RequestError`).
 - **D7. Types reconnus** : `model.fields` (enum, `Int`, `BigInt`, `Json`) pour les colonnes du modèle ; `z.uuid()` / `z.guid()` pour un uuid ; `z.int32()` pour un entier lu par une relation. Un champ uuid n'entre pas dans la recherche libre. `Json` et les listes natives (`String[]`) sont refusés à la création, avec un message : utiliser une colonne ou une relation.
 - **D8. Fuseaux** : `@prisma/adapter-pg` 7.10.1 lit et écrit mal les `timestamptz` quand la session n'est pas en UTC. L'adaptateur ne peut pas le corriger : la doc impose `TimeZone=UTC` sur la connexion, un test le prouve dans les deux sens. À signaler à Prisma (pas d'issue sans accord).
+
+### R2 (2026-12-23)
+
+- **D9. Le curseur de Prisma seulement quand aucune colonne triée n'accepte les vides** (ni ne passe par une relation) : sinon Prisma 7.10.1 n'envoie pas de `LIMIT` et rapatrie tout le reste. Les autres ordres paginent par décalage, corrigé d'un rang quand l'élément repère a quitté le filtre.
+- **D10. La base fait les chiffres quand elle le peut** : `aggregate` pour les sommes, moyennes, minima et maxima d'une colonne du modèle, `groupBy` pour compter ses valeurs ; sinon les lignes sont lues par paquets et oubliées au fur et à mesure.
+- **D11. `maxGroups` vaut aussi pour les tranches** (slice) : une réponse ne porte jamais un nombre de valeurs sans borne.
+- **D12. Les tests de volume prouvent des propriétés** (plan `EXPLAIN` sans tri ni balayage, lignes rapatriées bornées, pagination complète), avec des budgets de temps larges.

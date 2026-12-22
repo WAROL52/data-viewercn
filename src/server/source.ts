@@ -42,6 +42,11 @@ export interface PrismaModel {
   findMany(args: any): PromiseLike<unknown[]>
   // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
   count(args: any): PromiseLike<number>
+  /** With these two, the database counts and adds up; without, the rows are read to do it. */
+  // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
+  aggregate?(args: any): PromiseLike<unknown>
+  // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
+  groupBy?(args: any): PromiseLike<unknown[]>
 }
 
 export interface PrismaSourceOptions<Context> {
@@ -85,6 +90,8 @@ const TERMS = 100
 const SQL_TERMS = 10
 /** How many ids one query is given: SQLite takes 998 values. */
 const IDS = 900
+/** Items matched here, few enough to be named to the database, beside the rest of a query. */
+const NAMED = 400
 const GROUPS = 200
 
 /** A text of a request. No database keeps a NUL character. */
@@ -261,11 +268,15 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
 
   /**
    * Every row of a clause, by id, a run at a time: the rows of a relation are asked for with the
-   * ids of those read, and SQLite takes 998 values in a query.
+   * ids of those read, and SQLite takes 998 values in a query. What is done with a run is all that
+   * is kept of it.
    */
-  async function read(where: Where, wanted: Column[]): Promise<Item[]> {
-    if (where === NONE) return []
-    const rows: Row[] = []
+  async function scan(
+    where: Where,
+    wanted: Column[],
+    each: (items: Item[]) => void,
+  ): Promise<void> {
+    if (where === NONE) return
     let last: unknown
     do {
       const run = (await model.findMany({
@@ -274,10 +285,15 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
         orderBy: [{ id: "asc" }],
         take: IDS,
       })) as Row[]
-      rows.push(...run)
+      each(run.map((row) => shown(raw(row, wanted))))
       last = run.length < IDS ? undefined : run.at(-1)?.id
     } while (last !== undefined)
-    return rows.map((row) => shown(raw(row, wanted)))
+  }
+
+  async function read(where: Where, wanted: Column[]): Promise<Item[]> {
+    const items: Item[] = []
+    await scan(where, wanted, (run) => items.push(...run))
+    return items
   }
 
   /**
@@ -285,15 +301,17 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
    * not given back to the database as a list of ids: SQLite takes 998 values in a query.
    */
   function reader(kept: Set<unknown> | undefined) {
-    const held = async (where: Where, wanted: Column[]): Promise<Item[]> => {
-      const items = await read(where, wanted)
-      return kept ? items.filter((item) => kept.has(item.id)) : items
-    }
+    const among = (items: Item[]): Item[] =>
+      kept ? items.filter((item) => kept.has(item.id)) : items
+    const held = async (where: Where, wanted: Column[]): Promise<Item[]> =>
+      among(await read(where, wanted))
     const count = async (where: Where): Promise<number> => {
       if (where === NONE) return 0
       return kept ? (await held(where, [])).length : await model.count({ where })
     }
-    return { kept, read: held, count }
+    const each = (where: Where, wanted: Column[], done: (items: Item[]) => void): Promise<void> =>
+      scan(where, wanted, (items) => done(among(items)))
+    return { kept, read: held, each, count }
   }
   type Reader = ReturnType<typeof reader>
 
@@ -400,9 +418,12 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     start: Token,
     limit: number,
   ): Promise<{ rows: Row[]; next?: Token }> {
-    // Prisma's cursor loses rows when the order goes through a relation.
+    // Prisma's cursor loses rows when the order goes through a relation, and reads every row that
+    // follows, without a `LIMIT`, when a sorted column can be empty.
     const cursorable = orderBy.every((rule) =>
-      Object.keys(rule).every((key) => ![...columns.values()].some((c) => c.relation === key)),
+      Object.keys(rule).every(
+        (key) => key === "id" || [...columns.values()].some((c) => c.name === key && !c.nullable),
+      ),
     )
     const wanted = select([...columns.values()])
     const rows: Row[] = []
@@ -412,11 +433,10 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       if (within === NONE) continue
       const need = limit - rows.length
       let from: Row = n ? { skip: n } : {}
-      if (n && cursorable && a !== undefined) {
-        // The item the page follows may have left the filter: its place is then counted.
-        from = (await data.count(and([within, { id: a }])))
-          ? { cursor: { id: a }, skip: 1 }
-          : { skip: n - 1 }
+      if (n && a !== undefined) {
+        // The item the page follows may have left the filter: one row less comes before.
+        if (!(await data.count(and([within, { id: a }])))) from = { skip: n - 1 }
+        else if (cursorable) from = { cursor: { id: a }, skip: 1 }
       }
       const read = (await model.findMany({
         where: within,
@@ -435,29 +455,73 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     return { rows }
   }
 
-  /** How many rows hold each value of a field. */
+  const tooMany = (column: Column): RequestError =>
+    new RequestError(
+      `data-viewercn: "${column.key}" makes more than ${maxGroups} groups: filter first, or group by another field`,
+    )
+
+  /** How many rows hold each value of a field, and no more values than an answer carries. */
   async function tally(data: Reader, where: Where, column: Column): Promise<Map<string, number>> {
     const counts = new Map<string, number>()
     const add = (value: string, more: number): void => {
-      if (more) counts.set(value, (counts.get(value) ?? 0) + more)
+      if (!more) return
+      counts.set(value, (counts.get(value) ?? 0) + more)
+      if (counts.size > maxGroups) throw tooMany(column)
     }
-    const readInto = async (within: Where): Promise<void> => {
-      for (const item of await data.read(within, [column])) {
-        const value = item[column.key]
-        for (const one of column.many ? (value as unknown[]) : [value])
-          add(valueKey(column.def, one), 1)
-        if (column.many && (value as unknown[]).length === 0) add("", 1)
-      }
-    }
-    // Counting each option would read the rows as many times, when they are matched here.
-    if (!isChoice(column) || data.kept) {
-      await readInto(where)
+    const readInto = (within: Where): Promise<void> =>
+      data.each(within, [column], (items) => {
+        for (const item of items) {
+          const value = item[column.key]
+          for (const one of column.many ? (value as unknown[]) : [value])
+            add(valueKey(column.def, one), 1)
+          if (column.many && (value as unknown[]).length === 0) add("", 1)
+        }
+      })
+    if (isChoice(column) && !data.kept) {
+      for (const value of [...optionsOf(column), ""])
+        add(value, await data.count(and([where, valueWhere(described, column.key, value)])))
+      await readInto(and([where, otherWhere(described, column)]))
       return counts
     }
-    for (const value of [...optionsOf(column), ""])
-      add(value, await data.count(and([where, valueWhere(described, column.key, value)])))
-    await readInto(and([where, otherWhere(described, column)]))
+    // The database counts the values of a column of the model. It can't go through a relation, nor
+    // by day where it keeps the time; and counting each option would read matched rows again.
+    if (model.groupBy && !data.kept && !column.relation && !column.datetime && where !== NONE) {
+      // Empty values are two at most (null and ""): two more rows say there are too many.
+      const take = maxGroups + 2
+      const rows = (await model.groupBy({
+        by: [column.name],
+        where,
+        _count: { _all: true },
+        orderBy: { [column.name]: "asc" },
+        take,
+      })) as (Row & { _count: { _all: number } })[]
+      if (rows.length === take) throw tooMany(column)
+      for (const row of rows) add(valueKey(column.def, plain(row[column.name])), row._count._all)
+      return counts
+    }
+    await readInto(where)
     return counts
+  }
+
+  /** A sum, an average or a bound over every row of a clause: the database's, when it can. */
+  async function figure(
+    data: Reader,
+    where: Where,
+    column: Column,
+    wanted: Aggregate,
+  ): Promise<number | string | null> {
+    const { type } = column.def
+    const known =
+      type === "number" || (column.datetime && (wanted.op === "min" || wanted.op === "max"))
+    if (model.aggregate && !data.kept && !column.relation && known && where !== NONE) {
+      const key = `_${wanted.op}`
+      const answer = (await model.aggregate({ where, [key]: { [column.name]: true } })) as Row
+      const value = (answer[key] as Row)[column.name]
+      return value instanceof Date
+        ? value.toISOString().slice(0, 10)
+        : ((plain(value) as number | null) ?? null)
+    }
+    return aggregate(await data.read(where, [column]), wanted, fields)
   }
 
   async function groupsOf(
@@ -475,10 +539,6 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const spread = other === undefined ? undefined : columns.get(other)
     const summed = wanted.op === "count" ? undefined : columns.get(wanted.field as string)
     const groups: ServerGroup[] = []
-    if (counts.size > maxGroups)
-      throw new RequestError(
-        `data-viewercn: "${column.key}" makes more than ${maxGroups} groups: filter first, or group by another field`,
-      )
     for (const key of orderedKeys(fields, column.key, counts.keys())) {
       const within = and([where, valueWhere(described, column.key, key)])
       const amount = counts.get(key) as number
@@ -486,7 +546,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       groups.push({
         key,
         count: amount,
-        aggregate: summed ? aggregate(await data.read(within, [summed]), wanted, fields) : amount,
+        aggregate: summed ? await figure(data, within, summed, wanted) : amount,
         ...(spread && shares
           ? {
               spread: {
@@ -537,6 +597,9 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
       const items = reads.get(key) ?? (await read(where, [...columns.values()]))
       reads.set(key, items)
       const found = items.filter((item) => matchQuery(parsedQuery, item, fields, filter))
+      // A few are named to the database, which then counts, orders and adds up by itself.
+      if (found.length <= NAMED)
+        return found.length ? { id: { in: found.map((item) => item.id) } } : NONE
       const before = kept
       kept = new Set(found.map((item) => item.id).filter((id) => before?.has(id) ?? true))
       return ALL
@@ -579,9 +642,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
 
     const summed = asked.aggregate.field ? columns.get(asked.aggregate.field) : undefined
     const totals: Aggregate = summed ? asked.aggregate : { op: "count" }
-    answer.aggregate = summed
-      ? aggregate(await data.read(listed, [summed]), totals, fields)
-      : answer.total
+    answer.aggregate = summed ? await figure(data, listed, summed, totals) : answer.total
     if (grouped) answer.groups = await groupsOf(data, sliced, grouped, totals, { spreads: true })
     const across = asked.columnsBy ? columns.get(asked.columnsBy) : undefined
     if (across && !across.many)

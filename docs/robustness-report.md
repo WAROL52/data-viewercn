@@ -40,3 +40,20 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 **Vérifications** : `pnpm run test:postgres` vert (382 tests avant docs, 100 %) ; `pnpm run check` avant le commit.
 
 **Limites** : listes natives et `Json` non exposables ; texte ordonné par la collation de la base ; `@db.Citext` non éprouvé ; recherche libre d'un uuid absente sur Postgres (elle reste possible quand un autre terme force la comparaison en mémoire) ; un entier lu par relation et déclaré `z.number()` peut encore faire refuser par la base un filtre hors bornes (500).
+
+## R2 — volume et plans d'exécution
+
+**Fait** : `src/server/volume.postgres.test.ts`, 200 000 lignes déterministes ; section « Volumes et index » (conception, page Serveur, skill).
+
+**Défauts trouvés et corrigés** :
+
+- **Pagination** : avec un tri sur une colonne à vides, le curseur de Prisma 7.10.1 n'envoie pas de `LIMIT` : la page 2 rapatriait 49 401 lignes pour en montrer 50. Ces ordres paginent désormais par décalage (D9).
+- Sommes et comptes par groupe lisaient toutes les lignes (135 et 220 requêtes à la sonde) : `aggregate` et `groupBy` (D10) ; les lectures restantes ne gardent plus les lignes.
+- Après une comparaison en mémoire, comptes et pages relisaient toute la portée : jusqu'à 400 éléments trouvés sont redonnés à la base.
+- Un joker à l'intérieur d'une valeur ne pré-filtrait rien.
+
+**Changement de comportement** : `maxGroups` refuse aussi les tranches de plus de 200 valeurs (D11).
+
+**Vérifications** : `pnpm run test:postgres` (412 tests, 100 %), projet `server` SQLite (277 tests, 100 % de `src/server`), `pnpm run check` avant le commit.
+
+**Limites** : la pagination par décalage parcourt l'index jusqu'à la page, et une insertion avant la page peut répéter un élément ; un filtre en mémoire sur un motif sans partie fixe lit toute la portée ; graphique, roadmap et ordre mixte gardent une ligne par résultat ; le compte total lit toute la portée ; la mémoire n'est bornée par un test que largement (300 Mo).

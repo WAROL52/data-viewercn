@@ -88,3 +88,31 @@ model Ledger {
   id    BigInt @id
   title String
 }
+
+// Volume (`src/server/volume.postgres.test.ts`): many rows, with the indexes the documentation
+// recommends. Those Prisma can't write (`NULLS LAST`) are added by the test, as a migration would.
+model Member {
+  id      Int      @id
+  name    String   @unique
+  tickets Ticket[]
+}
+
+model Ticket {
+  id       Int       @id
+  project  Int
+  title    String
+  status   Status
+  priority Priority?
+  estimate Int?
+  due      DateTime? @db.Date
+  owner    Member?   @relation(fields: [ownerId], references: [id])
+  ownerId  Int?
+
+  @@index([project, id])
+  @@index([project, title, id])
+  @@index([project, status, id])
+  @@index([project, priority, id])
+  @@index([project, estimate, id])
+  @@index([project, due, id])
+  @@index([project, ownerId, id])
+}

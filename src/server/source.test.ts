@@ -969,8 +969,8 @@ test("conditions matched here share what they read", async () => {
     columns: { assignee: "assignee.name", labels: "labels.name" },
   })
   await counted.query({ q: "a% b% c%", within: { q: "d% e%" }, limit: 0 })
-  // Once for each filter, not once for each of its conditions; then the rows that are counted.
-  assert.equal(reads, 3)
+  // Once for each filter, not once for each of its conditions.
+  assert.equal(reads, 2)
 })
 
 test("a field of too many values is not grouped by", async () => {
@@ -988,6 +988,16 @@ test("a field of too many values is not grouped by", async () => {
       (error) => error instanceof RequestError && /more than 5 groups/.test(error.message),
     )
   assert.equal((await few.query({ group: "status" })).groups?.length, 3)
+  // Through a relation, the values are counted as the rows are read.
+  const fewer = createPrismaSource({
+    ...dialect,
+    model: db.issue,
+    schema,
+    scope: () => ({}),
+    columns: { assignee: "assignee.name", labels: "labels.name" },
+    maxGroups: 2,
+  })
+  await assert.rejects(fewer.query({ sliceBy: "assignee" }), /more than 2 groups/)
 })
 
 test.each(["a", 1.5, 1e12])("a cursor naming %j as an id is refused", (a) => {
@@ -1115,5 +1125,47 @@ test.each([
     assert.ok(drawn.roadmap)
   } finally {
     await db.issue.deleteMany({ where: { id: { gte: 1000 } } })
+  }
+})
+
+const BOUNDS: [string, string][] = [
+  ...["min", "max"].flatMap((op) =>
+    ["due", "planned", "estimate"].map((field): [string, string] => [op, field]),
+  ),
+  ["avg", "estimate"],
+  ["sum", "assignee"],
+]
+
+test.each(BOUNDS)("the %s of %s, over all and by group, is the browser's", async (op, field) => {
+  const aggregate = { op: op as "min", field }
+  for (const q of ["-status:done", "estimate:999"]) {
+    const view = state({ q, group: "urgent", aggregate })
+    const answer = await source.query({ ...toRequest(view), limit: 0 }, {})
+    const browser = runView(items, source.fields, view, { today: TODAY })
+    assert.equal(answer.aggregate, aggregateOf(browser.items, aggregate, source.fields))
+    assert.deepEqual(
+      answer.groups?.map((g) => [g.key, g.aggregate]),
+      browser.groups?.map((g) => [g.key, g.aggregate]),
+    )
+  }
+})
+
+test("many matches of a filter read here are counted as few are", async () => {
+  const bulk = Array.from({ length: 450 }, (_, i) => ({
+    id: 5000 + i,
+    title: `half_${i}`,
+    status: "todo" as const,
+    urgent: false,
+  }))
+  await db.issue.createMany({ data: bulk })
+  try {
+    const answer = await source.query(
+      { q: "half_", group: "status", aggregate: { op: "sum", field: "estimate" }, limit: 2 },
+      {},
+    )
+    assert.equal(answer.total, 450)
+    assert.equal(answer.groups?.[0]?.count, 450)
+  } finally {
+    await db.issue.deleteMany({ where: { id: { gte: 5000 } } })
   }
 })

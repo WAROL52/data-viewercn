@@ -115,8 +115,28 @@ export default function Page() {
         <li>
           <code>scope</code> est obligatoire et s'ajoute à toutes les lectures.
         </li>
-        <li>Un filtre porte au plus 100 conditions, un regroupement au plus 200 valeurs.</li>
+        <li>
+          Un filtre porte au plus 100 conditions ; un regroupement, des colonnes ou des tranches au
+          plus 200 valeurs.
+        </li>
       </ul>
+
+      <h2>Index et volumes</h2>
+      <p>
+        Éprouvé à 200 000 lignes sur PostgreSQL. Indexez la colonne de la portée, puis la colonne
+        triée ou groupée, puis <code>id</code> ; le tri descendant d'une colonne à vides s'écrit
+        dans une migration.
+      </p>
+      <Code lang="ts">{"@@index([project, id])\n@@index([project, title, id])"}</Code>
+      <Code lang="sql">
+        {
+          'CREATE INDEX ON "Ticket" (project, estimate DESC NULLS LAST, id);\n\n-- la recherche libre\nCREATE EXTENSION pg_trgm;\nCREATE INDEX ON "Ticket" USING gin (title gin_trgm_ops);'
+        }
+      </Code>
+      <p>
+        Une colonne obligatoire dans le schéma zod doit l'être dans la base. Un graphique et une
+        roadmap tiennent en mémoire une ligne par résultat.
+      </p>
 
       <h2>Limites</h2>
       <ul>

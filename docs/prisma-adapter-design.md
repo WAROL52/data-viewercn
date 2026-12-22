@@ -82,10 +82,10 @@ Le `where` rendu par `scope` est combiné en ET avec le filtre du client, sur la
 ## Choix courants
 
 - **Recherche libre** : au plus près du comportement client (début de mot dans les champs texte, sans casse) : début du texte, ou mot précédé d'une espace ou d'un signe courant. Les écarts sont documentés ; un projet peut remplacer la clause par la sienne (FTS5 par exemple).
-- **Pagination** : jeton opaque (`next`), appuyé sur le curseur de Prisma avec `id` comme dernier critère de tri. On ne saute pas à une page donnée. Le jeton porte aussi un décalage : il remplace le curseur quand le tri passe par une relation (où le curseur perd des lignes) et quand l'élément repère a quitté le filtre.
+- **Pagination** : jeton opaque (`next`), avec `id` comme dernier critère de tri. On ne saute pas à une page donnée. Le curseur de Prisma sert quand aucune colonne triée n'accepte les vides ni ne passe par une relation ; sinon le jeton porte un décalage (le curseur perd des lignes à travers une relation, et avec une colonne à vides Prisma 7.10.1 n'envoie pas de `LIMIT` : il rapatrie tout ce qui suit). Quand l'élément repère a quitté le filtre, le décalage recule d'un rang.
 - **Ordre** : celui du navigateur. Les choix (`select`, booléens) suivent l'ordre de leurs options et les valeurs vides viennent en dernier, ce que la base ne sait pas faire : la source lit alors des segments l'un après l'autre (au plus 200). Quand des segments ne suffisent pas (un choix après une colonne ordinaire, un second tri sur une relation facultative, un texte laissé vide, une date avec heure suivie d'un autre tri, plus de 200 segments), la source lit les colonnes triées de tous les résultats et ordonne comme le navigateur. Seul écart : un tri sur une date avec heure placé en dernier suit l'heure à l'intérieur d'un jour.
 - **Relations** : vers un seul (responsable, projet), filtre, recherche, tri et comptes ; vers plusieurs (étiquettes), filtre, recherche et affichage, sans tri (les capacités le désactivent).
-- **Comptes et agrégats** : sans SQL brut. `groupBy` quand c'est possible, sinon un comptage par valeur connue ; pour les dates, la seule colonne est lue puis regroupée en mémoire.
+- **Comptes et agrégats** : sans SQL brut. Un choix est compté option par option ; les valeurs d'une autre colonne du modèle par `groupBy`, ses sommes et ses bornes par `aggregate` ; à travers une relation, ou par jour sur un `DateTime`, les lignes sont lues par paquets de 900 et oubliées au fur et à mesure.
 - **Emplacement** : deux items de registry, `data-viewercn-prisma` (serveur) et `data-viewercn-query` (hook), et une page `/prisma` du playground sur SQLite, remplie avec les données de démonstration.
 - **Écritures** : la v1 est en lecture seule. Le développeur écrit sa mise à jour derrière `onItemChange` ; le hook permet de rafraîchir ; l'exemple montre une route complète.
 - **Première livraison** : la table de bout en bout (zod, filtre, recherche, tri, scroll infini, comptes de groupes et de slices, portée, page `/prisma`), puis le board, puis les graphiques, puis la roadmap et le dashboard.
@@ -113,7 +113,7 @@ Le serveur construit le graphique : il lit, pour tous les résultats, les seules
 
 - `ViewRequest` porte `chart` (validé comme toute entrée) et `locale`, la langue des noms ; la date du jour est celle de la source.
 - Les valeurs d'une liste sont lues triées : sans cela « data, ui » et « ui, data » feraient deux catégories.
-- Coût : une ligne lue par résultat. Il faudra agréger en base au-delà de quelques centaines de milliers de lignes.
+- Coût : une ligne lue et gardée par résultat. Il faudra agréger en base au-delà de quelques centaines de milliers de lignes.
 
 ## Dashboard (quatrième livraison)
 
@@ -144,7 +144,7 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
-- Le curseur de Prisma est juste avec des valeurs vides dans le tri, mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.
+- Le curseur de Prisma est juste avec des valeurs vides dans le tri (sans `LIMIT`, voir plus haut), mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.
 - SQLite ignore la casse des lettres ASCII seulement, et `equals` la respecte. Pour répondre comme le navigateur, un texte comparé en entier (`title:login`) ou contenant une lettre accentuée est comparé en mémoire. La base réduit d'abord les lignes à lire avec `LIKE` sur le début de la valeur quand il est en ASCII ; sinon (`été`), toutes les lignes visibles sont lues. Sur PostgreSQL, `mode: "insensitive"` laisse la base répondre seule.
 - Prisma n'échappe pas `%` et `_` : une condition de texte qui en contient est résolue en lisant les lignes visibles et en les comparant comme le navigateur.
 - Une comparaison avec une valeur vide n'est ni vraie ni fausse en SQL : une négation ajoute les lignes vides.
@@ -154,7 +154,7 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 ## Risques
 
 - Un filtre comparé en mémoire (`%`, `_`, accent, casse stricte, plus de 10 conditions) lit les lignes à chaque requête : la page, les comptes et les groupes sont alors faits sur le serveur. À éviter au-delà de quelques dizaines de milliers de lignes sur SQLite ; PostgreSQL avec `mode: "insensitive"` laisse la base répondre.
-- Plusieurs requêtes par réponse pour le résumé ; les comptes d'un champ qui n'est pas un choix, et les comptes par date, lisent une ligne par résultat.
+- Plusieurs requêtes par réponse pour le résumé ; les comptes à travers une relation, et par jour sur un `DateTime`, lisent une ligne par résultat.
 - Une réponse groupée compte chaque groupe : un champ à très nombreuses valeurs coûte autant de requêtes.
 - La parité client / serveur du langage `q` repose sur une même liste de requêtes jouée par les deux (`src/server/source.test.ts`) : une syntaxe nouvelle doit y être ajoutée.
 
@@ -183,6 +183,36 @@ new PrismaPg({ connectionString: process.env.DATABASE_URL, options: "-c TimeZone
 
 - **Ordre du texte** : celui de la collation de la base. Le navigateur ordonne par code de caractère ; une colonne ou une base en `C.UTF-8` donne le même ordre, et c'est la base de test. Avec une collation linguistique, l'ordre est celui de la base.
 - **Octet NUL** : refusé (`RequestError`), aucune base ne le garde.
+
+## Volumes et index
+
+`src/server/volume.postgres.test.ts` éprouve 200 000 lignes (4 locataires) : plans `EXPLAIN` des premières pages sans tri ni balayage, pages suivantes sans ligne de trop, 60 pages sur des égalités sans perte ni doublon, comptes et sommes faits par la base.
+
+**Index recommandés** : la portée d'abord (`project`), puis la colonne triée, puis `id`.
+
+```prisma
+@@index([project, id])
+@@index([project, title, id])     // un par colonne triée ou groupée
+```
+
+Un tri descendant demande son propre index, que le schéma Prisma ne sait pas écrire pour une colonne à vides ; dans une migration :
+
+```sql
+CREATE INDEX ON "Ticket" (project, estimate DESC NULLS LAST, id);
+```
+
+La recherche libre (`ILIKE '%mot%'`) n'a pas d'index utile sans `pg_trgm` :
+
+```sql
+CREATE EXTENSION pg_trgm;
+CREATE INDEX ON "Ticket" USING gin (title gin_trgm_ops);
+```
+
+**Ce qui croît avec le résultat** (à surveiller au-delà de quelques centaines de milliers de lignes par portée) : un graphique, une roadmap et un ordre que la base ne sait pas faire tiennent en mémoire une ligne par résultat ; un filtre comparé en mémoire lit les lignes que `LIKE` n'a pas écartées ; un décalage parcourt l'index jusqu'à la page. Le compte total lit toute la portée filtrée.
+
+**Borne** : `maxGroups` (200) vaut pour les groupes, les colonnes et les tranches.
+
+Une colonne déclarée obligatoire dans le schéma zod doit l'être dans la base (`NOT NULL`) : c'est ce qui choisit la façon de paginer.
 
 ## Reporté
 

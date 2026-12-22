@@ -40,6 +40,10 @@ createPrismaSource({ model: db.issue, schema, scope, mode: "insensitive" /* requ
 - `Json` columns and scalar lists (`String[]`) can't be exposed: use a column or a relation.
 - Text is ordered by the database's collation; `C.UTF-8` (or `COLLATE "C"`) gives the browser's order.
 
+## Volume and indexes
+
+Index the scope column first, then each sorted or grouped column, then `id` (`@@index([projectId, title, id])`). Descending sorts on nullable columns need `CREATE INDEX ... (projectId, estimate DESC NULLS LAST, id)` in a migration; free-text search needs a `pg_trgm` GIN index. A column required in the zod schema must be `NOT NULL` in the database. Charts and roadmaps hold one row per result in memory. `maxGroups` (200) bounds groups, board columns and slices.
+
 ## The source and the read route
 
 ```ts

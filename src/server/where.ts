@@ -96,7 +96,16 @@ export function narrowWhere(cond: Cond, described: Described, options: FilterOpt
   ) as Column
   // Nothing starts a uuid.
   if (column.strict === "uuid") return ALL
-  return or(cond.values.map((v) => held(meant(v, options), "startsWith", [column])))
+  return or(
+    cond.values.map((written) => {
+      // Its start, and every part it holds between two stars or what `\` would escape.
+      const [first = "", ...inside] = meant(written, options).split(/[*\\]/)
+      return and([
+        held(first, "startsWith", [column]),
+        ...inside.map((part) => held(part, "contains", [column])),
+      ])
+    }),
+  )
 }
 
 /** The columns the free text looks in: a uuid of PostgreSQL has no part to look in. */
