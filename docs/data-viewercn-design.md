@@ -192,6 +192,8 @@ Rejetées : B pollue `q` et ne sauvegarde pas l'état propre du slice ; C retire
 
 Rejetées : B appauvrit l'UX ; C promet à l'UI un tri que le back ne sait peut-être pas faire.
 
+Précisions du 2026-12-23 (le fuzz les a imposées, serveur et navigateur d'accord) : une borne qui n'est pas un jour réel (`due:<bientot`, `2026-02-31`) ne garde rien ; le texte libre cherche dans chaque valeur d'une liste, jamais à cheval sur deux ; un nom de champ n'est que ce que les champs déclarent (`constructor` est un champ inconnu).
+
 ### Q21. Opérateurs logiques dans `q` (durable)
 
 **Décision : A.** ET implicite entre conditions (ou `AND` explicite), `OR` entre groupes de conditions, `-` ou Exclude pour exclure ; pas de parenthèses en v1 ; l'AST est un arbre dès le départ pour pouvoir les ajouter sans changer le format des URL. La popup d'aide propose, après la liste des champs, AND, OR et Exclude. Chaque condition s'affiche comme un petit badge discret avec une croix au survol et une croix à droite pour tout effacer.

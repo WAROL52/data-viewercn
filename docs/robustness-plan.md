@@ -97,3 +97,8 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 - **D10. La base fait les chiffres quand elle le peut** : `aggregate` pour les sommes, moyennes, minima et maxima d'une colonne du modèle, `groupBy` pour compter ses valeurs ; sinon les lignes sont lues par paquets et oubliées au fur et à mesure.
 - **D11. `maxGroups` vaut aussi pour les tranches** (slice) : une réponse ne porte jamais un nombre de valeurs sans borne.
 - **D12. Les tests de volume prouvent des propriétés** (plan `EXPLAIN` sans tri ni balayage, lignes rapatriées bornées, pagination complète), avec des budgets de temps larges.
+
+### R3 (2026-12-23)
+
+- **D13. Fuzz à graine fixe** (`src/test/fuzz.ts`) : `FUZZ_SEED` et `FUZZ_RUNS` la changent ; un échec imprime la graine, le numéro du cas et l'entrée. Trois propriétés : aucune erreur autre que `RequestError` sur une requête quelconque ; même réponse que le navigateur sur un filtre et un tri quelconques ; la réponse d'un locataire est la même que les données de l'autre existent ou non.
+- **D14. Un nom de champ n'est que ce que les champs déclarent** (`Object.hasOwn`), dans le modèle comme sur le serveur.

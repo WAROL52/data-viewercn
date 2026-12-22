@@ -184,6 +184,15 @@ export function optionLabel(def: FieldDef | undefined, value: string): string {
 }
 
 /** Order of `a` and `b` for this field type. Empty cells are the caller's concern. */
+/** Whether a text is a day of the calendar, or a month or a year, as a date is bounded by. */
+export function isDateBound(text: string): boolean {
+  if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(text)) return false
+  const day = `${text}${text.length === 4 ? "-01-01" : text.length === 7 ? "-01" : ""}`
+  const read = new Date(`${day}T00:00:00Z`)
+  // The 31st of February is read as a day of March: it is none.
+  return !Number.isNaN(read.getTime()) && read.toISOString().startsWith(day)
+}
+
 export function compareValues(def: FieldDef | undefined, a: string, b: string): number {
   if (def?.type === "number") return Number(a) - Number(b)
   if (def?.type === "select" && def.options) {

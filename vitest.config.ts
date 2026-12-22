@@ -16,6 +16,8 @@ export default defineConfig({
           exclude: ["src/server/**/*.postgres.test.ts"],
           environment: "node",
           globalSetup: ["src/test/prisma-setup.ts"],
+          // The files share one database, and each seeds its own rows.
+          fileParallelism: false,
         },
       },
       {

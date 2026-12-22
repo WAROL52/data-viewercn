@@ -57,3 +57,17 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 **Vérifications** : `pnpm run test:postgres` (412 tests, 100 %), projet `server` SQLite (277 tests, 100 % de `src/server`), `pnpm run check` avant le commit.
 
 **Limites** : la pagination par décalage parcourt l'index jusqu'à la page, et une insertion avant la page peut répéter un élément ; un filtre en mémoire sur un motif sans partie fixe lit toute la portée ; graphique, roadmap et ordre mixte gardent une ligne par résultat ; le compte total lit toute la portée ; la mémoire n'est bornée par un test que largement (300 Mo).
+
+## R3 — sécurité et fuzz
+
+**Fait** : `src/test/fuzz.ts` (générateur à graine), `src/model/fuzz.test.ts` (liens partagés), `src/server/fuzz.test.ts` (requêtes quelconques, deux locataires, différentiel avec le navigateur ; deux bases), `src/server/security.test.ts` (colonnes non exposées, portée contournée, motifs longs, limites).
+
+**Défauts trouvés et corrigés** (chacun vu en échec d'abord) :
+
+- navigateur : un lien `?q=urgent:__proto__` faisait tomber la page ; `has:constructor` gardait tout ; limite d'une colonne nommée comme une propriété d'objet ;
+- serveur : `estimate:>x` gardait toutes les valeurs ; une plage ou `a*b` sur une liste était satisfait par deux valeurs différentes ; `log*gin` trouvait « login » ; `assignee:**` gardait les non-assignés ; `count` avec un champ comptait les valeurs (régression de R2) ; 100 termes en mémoire dépassaient les 64 jointures de SQLite (500) ;
+- les deux : bornes de date invalides comparées comme du texte par le navigateur ; texte libre trouvant le séparateur d'une liste.
+
+**Vérifications** : mutation (portée retirée du filtre : 9 tests rouges, puis restaurée) ; fuzz à plus de graines que la CI (SQLite : 5 graines × 800, Postgres : 4 × 500) sans échec.
+
+**Limites** : le différentiel porte sur 40 lignes et un schéma ; l'écart documenté du texte libre après un signe rare (`_`, `+`, `#`…) n'est pas levé ; une ligne supprimée entre deux lectures raccourcit la page.

@@ -198,6 +198,8 @@ test.each([
   ["count:<-1e12", nothing],
   ["count:-1e12", nothing],
   ["views:<1e30", "{}"],
+  // All of them: their negation is none.
+  ["-views:<1e30", nothing],
   ["seats:>1e12", nothing],
   [`code:${UUID}`, `{"equals":"${UUID}"}`],
   ["code:abc", nothing],
@@ -260,4 +262,15 @@ test("a slice and an instant ask what the column holds too", async () => {
   // A cursor past what a BigInt key can be in JSON is not one of this source's.
   const cursor = btoa(encodeURIComponent(JSON.stringify({ s: 0, n: 1, a: 1e300 })))
   await assert.rejects(made.query({ cursor }, undefined), /the cursor is not one/)
+})
+
+test("a wildcard with a letter of no ASCII is compared here when the case matters", async () => {
+  assert.equal(await asked({ q: "title:é*" }), "{}")
+  assert.match(await asked({ q: "title:é*" }, "insensitive"), /"startsWith":"é"/)
+})
+
+test("one part beside a star is the database's to find", async () => {
+  assert.match(await asked({ q: "title:2026*" }), /"startsWith":"2026"/)
+  assert.doesNotMatch(await asked({ q: "title:2026*" }), /endsWith/)
+  assert.match(await asked({ q: "title:*2026" }), /"endsWith":"2026"/)
 })

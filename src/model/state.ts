@@ -252,6 +252,10 @@ const groupParam = (key: string): string => key.replaceAll("%", "%25").replaceAl
 const groupKey = (param: string): string =>
   param === "%" ? "" : param.replaceAll("%2C", ",").replaceAll("%25", "%")
 
+/** The limit of a board column, which is named after a value of the data. */
+export const limitOf = (state: Pick<ViewState, "limits">, column: string): number | undefined =>
+  state.limits && Object.hasOwn(state.limits, column) ? state.limits[column] : undefined
+
 const list = (s: string | undefined): string[] => (s ? s.split(",").filter(Boolean) : [])
 const oneOf = <T extends string>(all: readonly T[], s: string | undefined): T | undefined =>
   all.find((a) => a === s)
@@ -261,11 +265,11 @@ function parseAggregate(s: string | undefined, fields: Fields): Aggregate | unde
   const known = oneOf(AGG_OPS, op)
   if (!known) return undefined
   if (known === "count") return { op: "count" }
-  return field && field in fields ? { op: known, field } : undefined
+  return field && Object.hasOwn(fields, field) ? { op: known, field } : undefined
 }
 
 const known = (key: string | undefined, fields: Fields): string | undefined =>
-  key && key in fields ? key : undefined
+  key && Object.hasOwn(fields, key) ? key : undefined
 
 /** Reads a view state from URL params. Anything unknown or invalid falls back to the default. */
 export function parseState(input: ParamsInput, fields: Fields): ViewState {
@@ -299,7 +303,7 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
   if (columnOrder.length) state.columnOrder = columnOrder
   const hidden = list(get("hidden")).map(groupKey)
   if (hidden.length) state.hidden = hidden
-  const cardFields = list(get("card")).filter((k) => k in fields)
+  const cardFields = list(get("card")).filter((k) => Object.hasOwn(fields, k))
   if (cardFields.length) state.cardFields = cardFields
   const slice = known(get("slice"), fields)
   if (slice) {
@@ -308,12 +312,12 @@ export function parseState(input: ParamsInput, fields: Fields): ViewState {
     if (value !== undefined) state.sliceValue = value
   }
   state.aggregate = parseAggregate(get("agg"), fields) ?? { op: "count" }
-  const shown = list(get("fields")).filter((k) => k in fields)
+  const shown = list(get("fields")).filter((k) => Object.hasOwn(fields, k))
   if (shown.length) state.fields = shown
   state.zoom = oneOf(ZOOMS, get("zoom")) ?? "month"
   const lines = oneOf(TABLE_LINES, get("lines"))
   if (lines && lines !== "rows") state.lines = lines
-  const markers = list(get("markers")).filter((k) => k in fields)
+  const markers = list(get("markers")).filter((k) => Object.hasOwn(fields, k))
   if (markers.length) state.markers = markers
   // A dash is a date the view goes without.
   const start = get("start") === "-" ? "" : known(get("start"), fields)

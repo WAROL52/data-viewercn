@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import type { BoardColumn } from "../model/board"
+import { limitOf } from "../model/state"
 import type { ColumnMove } from "../model/table"
 import { useViewer } from "./viewer"
 
@@ -75,7 +76,7 @@ export function ColumnHead({
   last: boolean
 }): ReactNode {
   const { state, api, t } = useViewer()
-  const limit = state.limits?.[column.key]
+  const limit = limitOf(state, column.key)
   const over = limit !== undefined && count > limit
   const Head = head
   return (
@@ -167,7 +168,7 @@ export function AddColumn({ columns }: { columns: { key: string; name: string }[
 
 function LimitForm({ column, onClose }: { column: string; onClose: () => void }): ReactNode {
   const { state, api, t } = useViewer()
-  const [draft, setDraft] = useState(String(state.limits?.[column] ?? ""))
+  const [draft, setDraft] = useState(String(limitOf(state, column) ?? ""))
   return (
     <form
       onSubmit={(event) => {

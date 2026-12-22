@@ -318,17 +318,23 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
   /**
    * The conditions of a filter the database can't say, and a filter too long for it, are matched
    * as the browser matches them: the rows are read here. Where each group of the filter is
-   * narrowed, `LIKE` leaves some of them in the database.
+   * narrowed, `LIKE` leaves some of them in the database. A few narrowings are enough, and all a
+   * database takes: each one through a relation is a join, and SQLite joins 64 tables at most.
    */
   function narrowed(query: Query, filter: FilterOptions): Where {
+    // Fewer rows are read for one group only if they are for all of them.
+    if (query.groups.length > SQL_TERMS) return ALL
+    let left = SQL_TERMS
     return or(
       query.groups.map((group) =>
         and(
-          group.map((cond) =>
-            !cond.negate && needsExact(cond, described, filter)
-              ? narrowWhere(cond, described, filter)
-              : ALL,
-          ),
+          group.map((cond) => {
+            const size = cond.type === "field" ? cond.values.length : 1
+            if (cond.negate || size > left || !needsExact(cond, described, filter)) return ALL
+            const clause = narrowWhere(cond, described, filter)
+            if (clause !== ALL) left -= size
+            return clause
+          }),
         ),
       ),
     )
@@ -399,12 +405,13 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const from = at >= 0 ? at + 1 : start.a === undefined ? start.n : Math.max(start.n - 1, 0)
     const wanted = ids.slice(from, from + limit)
     const found = (await model.findMany({
-      where: { id: { in: wanted } },
+      where: and([where, { id: { in: wanted } }]),
       select: select([...columns.values()]),
     })) as Row[]
     const byId = new Map(found.map((row) => [plain(row.id), row]))
-    const rows = wanted.map((id) => byId.get(id) as Row)
-    const to = from + rows.length
+    // A row may be gone since the ids were read: the page then holds one less.
+    const rows = wanted.flatMap<Row>((id) => byId.get(id) ?? [])
+    const to = from + wanted.length
     return to < ids.length
       ? { rows, next: { s: 0, n: to, a: wanted.at(-1) as string | number } }
       : { rows }
@@ -510,6 +517,8 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     column: Column,
     wanted: Aggregate,
   ): Promise<number | string | null> {
+    // The items, not the values of the field.
+    if (wanted.op === "count") return data.count(where)
     const { type } = column.def
     const known =
       type === "number" || (column.datetime && (wanted.op === "min" || wanted.op === "max"))

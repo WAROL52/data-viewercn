@@ -2,7 +2,7 @@
  * A view's filter and sort as Prisma arguments, meaning what they mean in the browser
  * (`model/query.ts`). Pure: nothing is read.
  */
-import { dateBucket, type SelectOption, unitOfBucket } from "../model/fields"
+import { dateBucket, isDateBound, type SelectOption, unitOfBucket } from "../model/fields"
 import {
   type Cond,
   type MatchContext,
@@ -54,9 +54,14 @@ export function needsExact(cond: Cond, described: Described, options: FilterOpti
   const { fields, columns } = described
   const minds = options.mode !== "insensitive"
   if (cond.type === "text")
-    return UNSAFE.test(cond.text) || cond.text.includes("*") || (minds && !ASCII.test(cond.text))
+    // What begins with a space starts no word the way the clauses of `textWhere` say it.
+    return UNSAFE.test(cond.text) || /^\s|\*/.test(cond.text) || (minds && !ASCII.test(cond.text))
   const key = resolveField(cond.field, fields)
-  if (cond.op === "set" || key === undefined || fields[key]?.type !== "text") return false
+  if (cond.op === "set" || key === undefined) return false
+  // The view reads a date as it is written: `2026-03-*` is a month of days, which no database keeps.
+  if (fields[key]?.type === "date")
+    return cond.op === "eq" && cond.values.some((value) => value.includes("*"))
+  if (fields[key]?.type !== "text") return false
   // A field that has a type has its column.
   const uuid = (columns.get(key) as Column).strict === "uuid"
   // A uuid is only equal to a whole one: the rest is compared as text, here.
@@ -64,8 +69,12 @@ export function needsExact(cond: Cond, described: Described, options: FilterOpti
   return cond.values.some((written) => {
     const value = meant(written, options)
     if (value.includes("*"))
+      // A database is asked for one part only: it can't say that two of them don't overlap.
       return (
-        uuid || UNSAFE.test(value) || value.split("*").length > 3 || (minds && !ASCII.test(value))
+        uuid ||
+        UNSAFE.test(value) ||
+        value.split("*").filter(Boolean).length > 1 ||
+        (minds && !ASCII.test(value))
       )
     if (cond.op !== "eq") return false
     // `=` minds the case; told not to (`ILIKE`), it reads wildcards.
@@ -94,16 +103,15 @@ export function narrowWhere(cond: Cond, described: Described, options: FilterOpt
   const column = described.columns.get(
     resolveField(cond.field, described.fields) as string,
   ) as Column
-  // Nothing starts a uuid.
-  if (column.strict === "uuid") return ALL
+  // Nothing starts a uuid, nor a date a database keeps as one.
+  if (column.strict === "uuid" || column.def.type !== "text") return ALL
   return or(
     cond.values.map((written) => {
       // Its start, and every part it holds between two stars or what `\` would escape.
       const [first = "", ...inside] = meant(written, options).split(/[*\\]/)
-      return and([
-        held(first, "startsWith", [column]),
-        ...inside.map((part) => held(part, "contains", [column])),
-      ])
+      // The longest part inside narrows the most.
+      const [longest = ""] = inside.sort((a, b) => b.length - a.length)
+      return and([held(first, "startsWith", [column]), held(longest, "contains", [column])])
     }),
   )
 }
@@ -147,7 +155,6 @@ function not(column: Column | undefined, positive: Where): Where {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const PARTIAL = /^\d{4}(-\d{2})?$/
 const instant = (day: string): Date => new Date(`${day.padEnd(10, "-01")}T00:00:00Z`)
 
 const LAST_INSTANT = Date.parse("9999-12-31T23:59:59.999Z")
@@ -160,8 +167,7 @@ const meant = (written: string, options: FilterOptions): string =>
 
 /** Days compared to a day, or to the start of a month or a year as their text is. */
 function onDate(column: Column, op: Compare, value: string): Where {
-  if (!DAY.test(value) && !PARTIAL.test(value)) return NONE
-  if (Number.isNaN(instant(value).getTime())) return NONE
+  if (!isDateBound(value)) return NONE
   // No day is written as a month is.
   if (op === "eq" && !DAY.test(value)) return NONE
   if (!column.datetime) return place(column, op === "eq" ? { equals: value } : { [op]: value })
@@ -195,6 +201,9 @@ function onText(column: Column, value: string, mode: FilterOptions["mode"]): Whe
   const flags = mode ? { mode } : {}
   if (!value.includes("*")) return place(column, { equals: value, ...flags })
   const parts = value.split("*")
+  // Stars alone ask for a value, any value.
+  // Only a text comes here, and a text can always be empty.
+  if (!parts.some(Boolean)) return { NOT: emptyWhere(column) }
   const first = parts[0] as string
   const last = parts.at(-1) as string
   return and([
@@ -226,6 +235,8 @@ function onValue(column: Column, op: Compare, written: string, options: FilterOp
   }
   if (type === "number") {
     const number = Number(value)
+    // Nothing compares with what is not a number.
+    if (Number.isNaN(number)) return NONE
     // A database has no infinity to compare with.
     if (!Number.isFinite(number)) return onUnwritten(column, op, number)
     if (column.range) return onWhole(column, op, number)
@@ -289,17 +300,21 @@ function fieldWhere(
     const positive = empty === NONE ? ALL : { NOT: empty }
     return cond.negate ? empty : positive
   }
-  let positive: Where
-  if (column.def.type === "select" || column.def.type === "boolean")
-    positive = onChoice(column, cond, options)
+  // A list holds the condition when one of its values does, all of it: the clause is made for one
+  // value, then placed around the relation.
+  const { relation, ...own } = column
+  const one: Column = column.many ? { ...own, many: false, nullable: false } : column
+  let held: Where
+  if (one.def.type === "select" || one.def.type === "boolean") held = onChoice(one, cond, options)
   else if (cond.op === "eq")
-    positive = or(cond.values.map((value) => onValue(column, "eq", value, options)))
+    held = or(cond.values.map((value) => onValue(one, "eq", value, options)))
   else if (cond.op === "range")
-    positive = and([
-      onValue(column, "gte", cond.values[0] as string, options),
-      onValue(column, "lte", cond.values[1] as string, options),
+    held = and([
+      onValue(one, "gte", cond.values[0] as string, options),
+      onValue(one, "lte", cond.values[1] as string, options),
     ])
-  else positive = onValue(column, cond.op, cond.values[0] as string, options)
+  else held = onValue(one, cond.op, cond.values[0] as string, options)
+  const positive = column.many && held !== NONE ? { [relation as string]: { some: held } } : held
   return cond.negate ? not(column, positive) : positive
 }
 

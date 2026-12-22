@@ -136,6 +136,10 @@ Les barres arrivent par pages, au fil du défilement vertical ; l'axe des dates,
 
 Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 
+- **Éprouvé au hasard** (`src/server/fuzz.test.ts`, graine fixe, sur les deux bases) : toute requête est servie ou refusée par `RequestError` ; la réponse d'un locataire est la même que l'autre ait des lignes ou non ; filtre, tri, groupes, sommes et graphiques sont ceux du navigateur. `FUZZ_SEED` et `FUZZ_RUNS` rejouent ou élargissent.
+- **Écart connu** : le texte libre commence un mot après une espace ou l'un des signes `- ( [ / . , : " '` ; le navigateur accepte tout signe qui n'est ni lettre ni chiffre (`done_now` pour « now »).
+- **Pré-sélection bornée** : au plus 10 termes sont donnés à `LIKE` avant la comparaison en mémoire (SQLite joint au plus 64 tables).
+
 - **Le schéma choisit, il ne réécrit pas.** Les groupes, comptes, graphiques et filtres lisent la base : une transformation n'agirait que sur les éléments envoyés. Un champ avec `transform`, `preprocess`, `overwrite` (`trim`, `toLowerCase`…), `catch` ou `coerce` est refusé à la création de la source. Pour masquer une valeur, exposer une autre colonne.
 - **`*` sans retour en arrière.** Les jokers sont comparés sans expression régulière, dans le navigateur comme sur le serveur : le temps suit la longueur du texte.
 - **Travail borné.** Un filtre porte au plus 100 conditions et valeurs ; au-delà de 10, il est comparé en mémoire (SQLite ne prend pas la requête). Un regroupement ou des colonnes de board de plus de 200 valeurs sont refusés (`maxGroups`).

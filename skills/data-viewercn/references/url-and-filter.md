@@ -55,4 +55,6 @@ Same spirit as GitHub Projects. There are no parentheses.
 
 The filter box autocompletes fields, then values; typing replaces history entries rather than pushing them. In URLs, encode spaces and special characters (`%20` or `+`, `:` may stay).
 
+A bound that is no real day (`due:<soon`, `due:>2026-02-31`) keeps nothing. Free text looks into each value of a list on its own. Only declared fields can be named: `constructor:x` is an unknown field.
+
 On the server, the same `q` is parsed by the core into an AST and translated to a Prisma `where` (`prisma-server.md`), with limits (100 conditions).
