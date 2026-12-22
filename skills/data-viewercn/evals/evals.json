@@ -1,0 +1,62 @@
+{
+  "skill_name": "data-viewercn",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have a Vite + React + Tailwind app with a src/ folder and pnpm, no shadcn yet. I want a GitHub Projects style board and table for a list of tasks (title, status Todo/Doing/Done, assignee, due date, estimate). Tell me exactly which commands to run and write the fields file, the component and the CSS import. Do not run anything, write the files under ./out.",
+      "expected_output": "shadcn init with -b ui-sdk, add data-viewercn(-table/-board) command, @/data-viewercn imports without extension, History-API adapter (no router), stylesheet import after Tailwind, defineFields with select options/colors, onItemChange",
+      "files": [],
+      "assertions": [
+        "Uses shadcn init with -b ui-sdk (not base)",
+        "Uses a shadcn add command with WAROL52/data-viewercn/<item>",
+        "Imports from @/data-viewercn/... without .ts/.tsx extensions",
+        "Uses createHistoryAdapter + useAdapterLocation (no router) with useViewState",
+        "Imports data-viewercn.css in the global CSS",
+        "Defines fields with field.select options and passes fields/items/value/onValueChange to DataViewer"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Next.js 16 app router project with Prisma and a Postgres-or-SQLite Issue model (id, title, status enum, assignee relation, dueAt DateTime, estimate Decimal) scoped per project membership. We have 200k rows, so filtering must happen on the server, first paint should be server rendered, and users must be able to edit status. Write the route handlers and the client viewer under ./out and explain the pitfalls.",
+      "expected_output": "createPrismaSource with zod schema (z.date for DateTime, z.number for Decimal), mandatory scope, RequestError->400, write route with same scope, useServerView + QueryClientProvider + Suspense, queryKey tenant, Prisma 7 pin",
+      "files": [],
+      "assertions": [
+        "Uses createPrismaSource with a zod schema using z.date() for DateTime and z.number() for Decimal",
+        "Defines a scope function and applies the same visibility in the write route",
+        "Read route catches RequestError and returns 400 with a message",
+        "Client uses useServerView and passes result and pages to DataViewer",
+        "Wraps in QueryClientProvider and Suspense",
+        "Pins Prisma 7 or mentions Prisma 7",
+        "Mentions queryKey must distinguish tenants/projects or SSR first paint approach"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our company brand is violet, we use dark mode and French. Make the data-viewercn views match: primary violet, square corners, denser rows, chart palette of violet/teal/amber, all texts in French but 'Board' should read 'Kanban', and the default dashboard titles too. Give me the CSS and the component props.",
+      "expected_output": "tokens on :root and dark selector, --radius 0, --dv-* or --dv-row-height, --chart-1.. variables, locale=fr plus messages layout.board, defaultDashboard(t) via createTranslator",
+      "files": [],
+      "assertions": [
+        "Sets shadcn tokens (--primary etc.) for both light and dark selectors",
+        "Sets --radius to 0 or --dv-frame-radius/--dv-card-radius for square corners",
+        "Reduces density with --dv-row-height or --dv-head-height or --dv-card-padding",
+        "Defines --chart-1..8 (at least some) for the palette",
+        "Uses locale=\"fr\" and messages with \"layout.board\": \"Kanban\"",
+        "Starts the dashboard in French with defaultDashboard(t) and createTranslator",
+        "Puts overrides after the data-viewercn stylesheet import"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "The data-viewercn demo is running at https://warol52.github.io/data-viewercn/ . Using a browser tool, show me how you would open the board grouped by status, filtered on priority P0 or P1 and not done, then open the detail of the first card and read its fields. Describe the exact URLs, selectors/accessible names and checks you would use; also tell me how you would make sure you saw all the matching cards.",
+      "expected_output": "deep link with layout=board&q=..., uses region name, combobox Search and filter, N results, progressive reveal/virtualization awareness, ?item=",
+      "files": [],
+      "assertions": [
+        "Uses a deep link with layout=board and a q filter (e.g. priority:P0,P1 -status:Done) instead of only clicking",
+        "Mentions the 'N results' count or the accessible name of the filter (combobox 'Search and filter')",
+        "Mentions that board cards are revealed progressively / virtualized so not all are in the DOM",
+        "Uses item= param or Enter on a card to open the detail",
+        "Verifies the URL/state after acting or checks console errors"
+      ]
+    }
+  ]
+}
