@@ -26,11 +26,30 @@ export default defineConfig({
           testTimeout: 20_000,
         },
       },
+      // The documentation site: what it computes, then what it draws. Its pages are content.
+      {
+        extends: true,
+        test: {
+          name: "site",
+          include: ["site/{lib,builder}/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "site-ui",
+          include: ["site/ui/**/*.test.tsx"],
+          environment: "jsdom",
+          setupFiles: ["src/test/setup.ts"],
+          testTimeout: 20_000,
+        },
+      },
     ],
     coverage: {
       provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+      include: ["src/**/*.{ts,tsx}", "site/{lib,builder,ui}/**/*.{ts,tsx}"],
+      exclude: ["**/*.test.{ts,tsx}", "src/test/**"],
       reporter: ["text"],
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
     },

@@ -1,4 +1,4 @@
-import { Code } from "../code"
+import { Code } from "../../ui/code.tsx"
 
 export const metadata = { title: "Personnaliser · data-viewercn" }
 
@@ -18,7 +18,7 @@ export default function Page() {
         de votre thème shadcn. Changez-les dans votre feuille globale, et tout suit : table, board,
         roadmap, graphiques, menus et panneaux.
       </p>
-      <Code>{`:root {
+      <Code lang="css">{`:root {
   --background: oklch(0.99 0.01 90);
   --foreground: oklch(0.25 0.04 60);
   --muted: oklch(0.95 0.02 90);
@@ -90,7 +90,7 @@ export default function Page() {
         la police de leur conteneur quand ils se dessinent. Les arrondis suivent{" "}
         <code>--radius</code> : à <code>0px</code>, tout devient anguleux.
       </p>
-      <Code>{`:root { --radius: 0.25rem; }
+      <Code lang="css">{`:root { --radius: 0.25rem; }
 body { font-family: "Inter", system-ui, sans-serif; }`}</Code>
 
       <h2>3. La densité</h2>
@@ -98,7 +98,7 @@ body { font-family: "Inter", system-ui, sans-serif; }`}</Code>
         Les hauteurs sont des propriétés CSS posées sur chaque vue. Redéfinissez-les dans votre
         feuille, après l'import de celle de data-viewercn (la vôtre l'emporte) :
       </p>
-      <Code>{`/* Une roadmap plus aérée : lignes de 3,25 rem au lieu de 2,25 rem */
+      <Code lang="css">{`/* Une roadmap plus aérée : lignes de 3,25 rem au lieu de 2,25 rem */
 [data-slot="roadmap"] { --dv-row-height: 3.25rem; }`}</Code>
       <table>
         <thead>
@@ -141,7 +141,7 @@ body { font-family: "Inter", system-ui, sans-serif; }`}</Code>
         Une pastille de la table, un point du board, un groupe de la roadmap prennent la couleur de
         l'option du champ. Donnez-la dans la définition :
       </p>
-      <Code>{`status: field.select([
+      <Code lang="ts">{`status: field.select([
   { value: "Todo", color: "#d97706" },
   { value: "Done", color: "#16a34a" },
 ])`}</Code>
@@ -153,7 +153,7 @@ body { font-family: "Inter", system-ui, sans-serif; }`}</Code>
         Huit couleurs de série, dans l'ordre, et un gris pour « aucune valeur ». Elles ont une
         valeur par défaut, et votre thème peut les définir :
       </p>
-      <Code>{`:root {
+      <Code lang="css">{`:root {
   --chart-1: #7a1f9c;   /* ... jusqu'à --chart-8 */
   --chart-neutral: #8f8d87;
 
@@ -203,7 +203,7 @@ body { font-family: "Inter", system-ui, sans-serif; }`}</Code>
         Écrivez le dictionnaire (toutes les clés, ou seulement ce que vous traduisez : le reste
         reste en anglais) et donnez la langue :
       </p>
-      <Code>{`import type { Messages } from "@/data-viewercn/model/i18n"
+      <Code lang="ts">{`import type { Messages } from "@/data-viewercn/model/i18n"
 
 const de: Partial<Messages> = {
   "layout.table": "Tabelle",
@@ -224,7 +224,7 @@ const de: Partial<Messages> = {
         Pour ne remplacer que ce que vous avez traduit, <code>createTranslator</code> accepte une
         fonction qui renvoie <code>undefined</code> pour retomber sur le dictionnaire :
       </p>
-      <Code>{`const t = createTranslator({
+      <Code lang="ts">{`const t = createTranslator({
   locale,
   t: (key, params) => (i18n.exists(key) ? i18n.t(key, params) : undefined),
 })`}</Code>
@@ -239,7 +239,7 @@ const de: Partial<Messages> = {
           contenu, modifiable par l'utilisateur. Pour qu'ils partent dans la langue choisie :
         </li>
       </ul>
-      <Code>{`const t = createTranslator({ locale })
+      <Code lang="ts">{`const t = createTranslator({ locale })
 const [dashboard, setDashboard] = useStoredDashboard(
   "data-viewercn:dashboard",
   () => defaultDashboard(t),

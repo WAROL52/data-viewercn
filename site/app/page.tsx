@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { Viewer } from "../../playground/app/viewer.tsx"
 import { calendar, fields, items } from "../../playground/lib/demo-data.ts"
-import { Code } from "./code.tsx"
+import { Code } from "../ui/code.tsx"
 
 const LAYOUTS = [
   ["table", "Table"],
@@ -22,7 +22,7 @@ export default function Home() {
           shadcn. La démo ci-dessous tourne dans votre navigateur, sur 240 éléments inventés : rien
           n'est envoyé ni conservé ailleurs.
         </p>
-        <Code>pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn</Code>
+        <Code lang="bash">pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn</Code>
         <nav aria-label="Layouts de la démo" className="layouts">
           <span>Voir la démo en :</span>
           {LAYOUTS.map(([layout, label]) => (

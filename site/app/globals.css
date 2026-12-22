@@ -111,9 +111,25 @@
 .code {
   @apply flex items-start rounded-lg border bg-muted;
 }
+.code-colored {
+  @apply min-w-0 flex-1;
+}
 .code pre {
   @apply min-w-0 flex-1 overflow-x-auto p-4 text-[0.8125rem] leading-6;
   scrollbar-width: thin;
+}
+/* Shiki writes both of its colors on each token: the theme of the page picks one. */
+.shiki span {
+  color: var(--shiki-light);
+}
+@media (prefers-color-scheme: dark) {
+  .shiki span {
+    color: var(--shiki-dark);
+  }
+}
+/* A line set apart, such as one that differs from what the reader has. */
+.shiki .line.marked {
+  @apply inline-block w-full bg-primary/10;
 }
 .code button {
   @apply m-2 flex-none;

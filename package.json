@@ -8,7 +8,7 @@
   "scripts": {
     "test": "vitest run",
     "generate": "pnpm --filter data-viewercn-playground exec prisma generate",
-    "typecheck": "pnpm run generate && tsc -p tsconfig.model.json && tsc -p tsconfig.json",
+    "typecheck": "pnpm run generate && tsc -p tsconfig.model.json && tsc -p tsconfig.json && tsc -p tsconfig.site.json",
     "biome": "biome ci .",
     "coverage": "vitest run --coverage",
     "check": "pnpm run typecheck && pnpm run biome && pnpm run coverage",

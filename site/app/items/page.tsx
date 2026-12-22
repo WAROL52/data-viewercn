@@ -1,5 +1,5 @@
 import registry from "../../../registry.json"
-import { Code } from "../code.tsx"
+import { Code } from "../../ui/code.tsx"
 
 export const metadata = { title: "Items · data-viewercn" }
 
@@ -8,7 +8,7 @@ export default function Page() {
     <main className="prose">
       <h1>Items du registry</h1>
       <p>Chaque item s'installe avec ce qu'il lui faut.</p>
-      <Code>pnpm dlx shadcn@latest add WAROL52/data-viewercn/NOM</Code>
+      <Code lang="bash">pnpm dlx shadcn@latest add WAROL52/data-viewercn/NOM</Code>
       <table>
         <thead>
           <tr>

@@ -1,4 +1,4 @@
-import { Code } from "../code.tsx"
+import { Code } from "../../ui/code.tsx"
 import { Example } from "../example.tsx"
 
 export const metadata = { title: "Serveur · data-viewercn" }
@@ -12,7 +12,7 @@ export default function Page() {
         l'ensemble des résultats. Il ne fait que lire. Testé avec Prisma 7 et SQLite. Ce site est
         statique : cette partie n'a pas de démo en ligne.
       </p>
-      <Code>
+      <Code lang="bash">
         {
           "pnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-prisma\npnpm dlx shadcn@latest add WAROL52/data-viewercn/data-viewercn-query"
         }
@@ -24,7 +24,7 @@ export default function Page() {
         candidate. SQLite passe par un adaptateur, et pnpm demande d'approuver les scripts de
         construction.
       </p>
-      <Code>
+      <Code lang="bash">
         {
           "pnpm add @prisma/client@7 @prisma/adapter-better-sqlite3 @tanstack/react-query zod\npnpm add -D prisma@7\npnpm approve-builds"
         }
@@ -32,7 +32,7 @@ export default function Page() {
       <p>
         Prisma 7 lit l'adresse de la base dans <code>prisma.config.ts</code>, à la racine :
       </p>
-      <Code>
+      <Code lang="ts">
         {
           'import { defineConfig } from "prisma/config"\n\nexport default defineConfig({\n  schema: "prisma/schema.prisma",\n  datasource: { url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" },\n})'
         }

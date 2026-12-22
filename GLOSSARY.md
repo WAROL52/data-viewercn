@@ -50,6 +50,10 @@ _À éviter_ : ligne, row.
 Ce qui remplit un emplacement d'une section : table, board, roadmap, chart, nombre ou note, avec son propre état de vue.
 _À éviter_ : widget, vue (réservé à la vue sauvegardée).
 
+**Réglage**
+Ce qu'une application peut changer dans data-viewercn (une variable CSS, une hauteur, un texte, une prop), décrit une fois dans le registre du builder.
+_À éviter_ : option, paramètre.
+
 **ViewStore**
 L'interface branchable qui persiste les vues sauvegardées (noms, ordre, définitions, vue par défaut) et les dashboards.
 _À éviter_ : storage, repository.

@@ -15,6 +15,7 @@
 - Vocabulaire : `GLOSSARY.md`. Décisions d'architecture : `docs/adr/`. Spécification de départ : `docs/data-viewercn-design.md` (26 décisions) et son prototype `docs/data-viewercn-visual.html`.
 - Les messages d'erreur du paquet sont en anglais.
 - Développement test-first (skill `tdd`) : un test qui échoue, puis le code minimal.
+- Site (ADR 0012) : la logique du builder est pure (`site/builder`, `site/lib`), ses composants sont dans `site/ui`, les trois sous couverture ; `site/app` ne porte que les routes et leur contenu. Un réglage du paquet (variable CSS, hauteur) s'ajoute au registre `site/builder/registry`.
 - Couches : `src/model` (pur), `src/core/<composant>` (primitives UI SDK), `src/react` (adaptateur `.tsx`), `src/server` (adaptateur Prisma, ADR 0011) ; Biome impose le sens des imports (ADR 0005). Ordre de livraison (Q14) : cœur → Table → Board → Chart → Roadmap → Dashboard.
 - Tout fichier listé dans `registry.json` est copié dans le projet de l'utilisateur : pas d'import qui sort de `src/` hormis `@/components/ui/*` depuis `src/react` (ADR 0009), imports relatifs **sans** extension `.ts` ou `.tsx` (un projet Next n'active pas `allowImportingTsExtensions` ; ADR 0005). Après tout changement de fichier, relancer `pnpm run registry`.
 - Le schéma des paramètres d'URL est versionné (`URL_SCHEMA_VERSION`) : ne jamais changer le sens d'une clé existante sans incrémenter la version.

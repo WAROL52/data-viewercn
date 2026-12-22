@@ -78,6 +78,25 @@
       }
     },
     {
+      "includes": ["site/lib/**", "site/builder/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "The builder's logic is pure: components live in site/ui (ADR 0012).",
+                  "react-dom": "The builder's logic is pure: components live in site/ui (ADR 0012).",
+                  "next/navigation": "The builder's logic is pure (ADR 0012)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/core/**"],
       "linter": {
         "rules": {
