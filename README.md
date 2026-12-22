@@ -63,6 +63,16 @@ const page = await source.query(await request.json(), { userId })
 
 Détails et limites : [`docs/prisma-adapter-design.md`](docs/prisma-adapter-design.md). Testé avec Prisma 7 et SQLite.
 
+## Skill pour agents
+
+Un skill apprend à un agent (Claude Code, Cursor, Codex…) à installer data-viewercn proprement, à l'intégrer à React et à Prisma, à choisir entre SSR, CSR et hybride, à le personnaliser, à régler la performance et à piloter l'interface dans un navigateur. Il s'installe avec [skills.sh](https://www.skills.sh/) :
+
+```sh
+npx skills add WAROL52/data-viewercn --skill data-viewercn
+```
+
+Il est dans [`skills/data-viewercn`](skills/data-viewercn) (`SKILL.md` et ses références, en anglais, lues à la demande).
+
 ## Développer
 
 Node 22.18 ou plus, et pnpm.
