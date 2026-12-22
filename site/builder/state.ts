@@ -3,7 +3,9 @@
  * state to the next; the same text goes to the browser's storage and comes back through `restore`.
  */
 import { en, fr, type MessageKey, type Messages } from "../../src/model/i18n"
-import { type Mode, SETTINGS, setting } from "./registry"
+import { DEFAULT_PROJECT, type Project, readProject } from "./project"
+import { type Mode, SETTINGS, type Setting, setting } from "./registry"
+import { type ImportedTheme, parseTheme } from "./theme-import"
 import { isSafeValue } from "./values"
 
 export const STATE_VERSION = 1
@@ -19,6 +21,9 @@ export interface BuilderState {
   locale: string
   /** The changed texts of each locale, so that switching loses nothing. */
   messages: Record<string, Overrides>
+  /** The stylesheet the application already has, as it was pasted. */
+  theme: string
+  project: Project
 }
 
 export const INITIAL: BuilderState = {
@@ -26,6 +31,8 @@ export const INITIAL: BuilderState = {
   values: { light: {}, dark: {} },
   locale: "en",
   messages: {},
+  theme: "",
+  project: DEFAULT_PROJECT,
 }
 
 const defaultsOf = (mode: Mode): Values =>
@@ -33,14 +40,39 @@ const defaultsOf = (mode: Mode): Values =>
 
 export const DEFAULTS: Theme = { light: defaultsOf("light"), dark: defaultsOf("dark") }
 
+/** A large paste is kept in the browser with the rest: a theme is far under this. */
+const THEME_LIMIT = 100_000
+
+let read: { css: string; theme: ImportedTheme; base: Theme } | undefined
+
+/** The pasted stylesheet, read once for each text. */
+function reading(state: BuilderState): { theme: ImportedTheme; base: Theme } {
+  if (read?.css !== state.theme) {
+    const theme = parseTheme(state.theme)
+    const from = (s: Setting, mode: Mode): string => {
+      const property = (s.variable ?? s.property) as string
+      if (s.selector) return theme.rules[s.selector]?.[property] ?? s.defaults[mode]
+      // As the cascade does: what the dark theme doesn't say, it takes from the light one.
+      const said =
+        mode === "dark" ? (theme.dark[property] ?? theme.light[property]) : theme.light[property]
+      return said ?? s.defaults[mode]
+    }
+    const values = (mode: Mode) =>
+      Object.fromEntries(SETTINGS.map((s) => [s.id, from(s, s.themed ? mode : "light")]))
+    read = { css: state.theme, theme, base: { light: values("light"), dark: values("dark") } }
+  }
+  return read
+}
+
+export const importedTheme = (state: BuilderState): ImportedTheme => reading(state).theme
+
+/** Where each setting starts: what the application has, else the package's default. */
+export const baseOf = (state: BuilderState): Theme => reading(state).base
+
 const slot = (id: string, mode: Mode): Mode => (setting(id)?.themed ? mode : "light")
 
-export const effective = (
-  state: BuilderState,
-  id: string,
-  mode: Mode,
-  base: Theme = DEFAULTS,
-): string => state.values[slot(id, mode)][id] ?? base[slot(id, mode)][id] ?? ""
+export const effective = (state: BuilderState, id: string, mode: Mode): string =>
+  state.values[slot(id, mode)][id] ?? baseOf(state)[slot(id, mode)][id] ?? ""
 
 export const isChanged = (state: BuilderState, id: string, mode: Mode): boolean =>
   id in state.values[slot(id, mode)]
@@ -55,19 +87,27 @@ export function resetValue(state: BuilderState, id: string, mode: Mode): Builder
   return { ...state, values: { ...state.values, [at]: rest } }
 }
 
-export function setValue(
-  state: BuilderState,
-  id: string,
-  mode: Mode,
-  value: string,
-  base: Theme = DEFAULTS,
-): BuilderState {
+export function setValue(state: BuilderState, id: string, mode: Mode, value: string): BuilderState {
   if (!setting(id) || !isSafeValue(value)) return state
   const at = slot(id, mode)
   const text = value.trim()
-  if (text === "" || text === base[at][id]) return resetValue(state, id, mode)
+  if (text === "" || text === baseOf(state)[at][id]) return resetValue(state, id, mode)
   return { ...state, values: { ...state.values, [at]: { ...state.values[at], [id]: text } } }
 }
+
+/** Takes the application's stylesheet as the start: a change it already has is one no more. */
+export function setTheme(state: BuilderState, css: string): BuilderState {
+  let next: BuilderState = { ...state, theme: css.slice(0, THEME_LIMIT), values: INITIAL.values }
+  for (const mode of ["light", "dark"] as const)
+    for (const [id, value] of Object.entries(state.values[mode]))
+      next = setValue(next, id, mode, value)
+  return next
+}
+
+export const setProject = (state: BuilderState, patch: Partial<Project>): BuilderState => ({
+  ...state,
+  project: readProject({ ...state.project, ...patch }),
+})
 
 export const resetAll = (state: BuilderState): BuilderState => ({
   ...state,
@@ -125,7 +165,8 @@ const json = (text: string): unknown => {
 export function restore(text: string | null): BuilderState {
   const stored = json(text ?? "")
   if (!isRecord(stored) || stored.version !== STATE_VERSION) return INITIAL
-  let state = INITIAL
+  let state = setTheme(INITIAL, typeof stored.theme === "string" ? stored.theme : "")
+  state = setProject(state, isRecord(stored.project) ? stored.project : {})
   for (const mode of ["light", "dark"] as const)
     for (const [id, value] of entries(isRecord(stored.values) ? stored.values[mode] : {}))
       if (typeof value === "string") state = setValue(state, id, mode, value)

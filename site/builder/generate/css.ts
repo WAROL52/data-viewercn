@@ -1,6 +1,6 @@
 /** The stylesheet of a state: what to add to a project, and what the preview paints with. */
 import { type Mode, SETTINGS, type Setting } from "../registry"
-import { type BuilderState, DEFAULTS, effective, INITIAL, type Theme } from "../state"
+import { type BuilderState, changedIds, DEFAULTS, effective, importedTheme } from "../state"
 
 export interface CssOptions {
   /** How the project turns dark: the `.dark` class of shadcn, or the system's preference. */
@@ -25,29 +25,18 @@ const rules = (declarations: Declaration[]): string[] => {
 const propertyOf = (s: Setting): string => (s.variable ?? s.property) as string
 
 /**
- * Only what differs from the base. A themed setting changed in one mode is written for both: a
- * `:root` rule added after a theme also beats its `.dark` rule.
+ * Only what differs from what the application has. A themed setting changed in one mode is written
+ * for both: a `:root` rule added after a theme also beats its `.dark` rule.
  */
-export function toCss(
-  state: BuilderState,
-  { dark = "class" }: CssOptions = {},
-  base: Theme = DEFAULTS,
-): string {
-  const changed = SETTINGS.filter((s) =>
-    (["light", "dark"] as const).some(
-      (mode) => effective(state, s.id, mode, base) !== effective(INITIAL, s.id, mode, base),
-    ),
-  )
+export function toCss(state: BuilderState, { dark = "class" }: CssOptions = {}): string {
+  const ids = new Set(changedIds(state))
+  const changed = SETTINGS.filter((s) => ids.has(s.id))
   const light = rules(
-    changed.map((s) => [
-      s.selector ?? ":root",
-      propertyOf(s),
-      effective(state, s.id, "light", base),
-    ]),
+    changed.map((s) => [s.selector ?? ":root", propertyOf(s), effective(state, s.id, "light")]),
   )
   const themed = changed
     .filter((s) => s.themed)
-    .map((s) => `${propertyOf(s)}: ${effective(state, s.id, "dark", base)}`)
+    .map((s) => `${propertyOf(s)}: ${effective(state, s.id, "dark")}`)
   const darkRule =
     themed.length === 0
       ? []
@@ -60,16 +49,20 @@ export function toCss(
 
 /**
  * The whole theme of one mode, for the preview: its own page has a theme, which this one must beat.
- * The heights and the font are only said once changed, so that the package's own rules show.
+ * The heights and the font are only said when they aren't the package's, so that its rules show.
  */
-export function previewCss(state: BuilderState, mode: Mode, base: Theme = DEFAULTS): string {
-  const root: string[] = [`color-scheme: ${mode}`]
+export function previewCss(state: BuilderState, mode: Mode): string {
+  const imported = importedTheme(state)
+  // The application's own variables, which its theme may refer to.
+  const own = mode === "dark" ? { ...imported.light, ...imported.dark } : imported.light
+  const root = new Map(Object.entries(own))
   const others: Declaration[] = []
   for (const s of SETTINGS) {
-    const value = effective(state, s.id, mode, base)
-    if (!s.selector && s.variable) root.push(`${s.variable}: ${value}`)
-    else if (value !== effective(INITIAL, s.id, mode, base))
+    const value = effective(state, s.id, mode)
+    if (!s.selector && s.variable) root.set(s.variable, value)
+    else if (value !== DEFAULTS[mode][s.id])
       others.push([s.selector as string, propertyOf(s), value])
   }
-  return [block(":root:root", root), ...rules(others)].join("\n")
+  const lines = [`color-scheme: ${mode}`, ...[...root].map(([name, value]) => `${name}: ${value}`)]
+  return [block(":root:root", lines), ...rules(others)].join("\n")
 }

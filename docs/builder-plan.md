@@ -145,3 +145,9 @@ Chaque tranche : test d'abord, `pnpm run check` vert, site construit, vérifiée
 - 2026-12-22 — L'aperçu reçoit le CSS tout fait plutôt que les réglages : une seule fonction génère ce qu'on voit et ce qu'on copie. La vue, le mode et la largeur ne sont pas des réglages : ils ne sortent jamais dans le résultat.
 - 2026-12-22 — Le `dark:` de Tailwind, sur le site, suit le système sauf si la racine porte `.light` ou `.dark` (l'aperçu).
 - 2026-12-22 — Les polices proposées sont celles du système : le site ne charge aucune police externe.
+- 2026-12-22 — Tranche 2. Le CSS collé est gardé tel quel dans l'état (`theme`) ; le point de départ s'en déduit (`baseOf`), avec la cascade : ce que `.dark` ne dit pas vient de `:root`. Une modification que le thème collé contient déjà disparaît.
+- 2026-12-22 — Une valeur collée que le builder ne sait pas lire comme couleur est gardée et signalée, sans contraste calculé. Une valeur qu'on ne peut pas remettre dans une feuille de style (`url()`, accolades) est refusée et nommée. Les règles hors sujet sont listées.
+- 2026-12-22 — Les items à installer se déduisent de `registry.json` : `data-viewercn` si les cinq layouts sont voulus, sinon le plus petit ensemble qui les apporte, plus la feuille de style. Le menu « Vue » propose toujours les cinq layouts : le guide le dit.
+- 2026-12-22 — Le code écrit pour les réponses par défaut est, à la lettre, celui de `site/examples` (test). Toutes les autres combinaisons sont compilées par `tsc` contre le paquet (test), et n'importent que des fichiers livrés par les items nommés.
+- 2026-12-22 — Le mode sombre (`.dark` ou préférence du système) est une réponse sur le projet : il vaut pour le CSS seul et pour le guide.
+- 2026-12-22 — « Tout copier » donne du Markdown (titres, explications, blocs), par étape à plusieurs blocs et pour le guide entier : commandes et fichiers ne se collent pas au même endroit.

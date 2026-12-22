@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { en, fr } from "../../src/model/i18n"
+import { readProject } from "./project"
 import {
   builtinMessages,
   canonicalLocale,
@@ -15,6 +16,8 @@ import {
   serialize,
   setLocale,
   setMessage,
+  setProject,
+  setTheme,
   setValue,
 } from "./state"
 
@@ -55,10 +58,39 @@ describe("values", () => {
     expect(setValue(blue, "primary", "light", "red; } body { x: y")).toBe(blue)
   })
 
-  it("starts from another base when given one", () => {
-    const base = { ...DEFAULTS, light: { ...DEFAULTS.light, primary: "red" } }
-    expect(effective(INITIAL, "primary", "light", base)).toBe("red")
-    expect(changedIds(setValue(INITIAL, "primary", "light", "red", base))).toEqual([])
+  it("starts from the application's theme when it has one", () => {
+    const own = setTheme(
+      INITIAL,
+      ":root { --primary: red; --radius: 0px } .dark { --ring: blue } body { font-family: serif }",
+    )
+    expect(effective(own, "primary", "light")).toBe("red")
+    // As the cascade does, the dark theme takes what it doesn't say from the light one.
+    expect(effective(own, "primary", "dark")).toBe("red")
+    expect(effective(own, "ring", "dark")).toBe("blue")
+    expect(effective(own, "font", "light")).toBe("serif")
+    expect(changedIds(setValue(own, "radius", "light", "0px"))).toEqual([])
+  })
+
+  it("keeps the changes that the pasted theme doesn't already have", () => {
+    const changed = setValue(
+      setValue(INITIAL, "primary", "light", "red"),
+      "radius",
+      "light",
+      "1rem",
+    )
+    expect(changedIds(setTheme(changed, ":root { --primary: red }"))).toEqual(["radius"])
+  })
+
+  it("keeps only answers it knows about the project", () => {
+    const answered = setProject(INITIAL, {
+      framework: "vite",
+      layouts: ["chart", "table", "chart"],
+    })
+    expect(answered.project).toMatchObject({ framework: "vite", layouts: ["table", "chart"] })
+    expect(setProject(INITIAL, { layouts: [] }).project.layouts).toHaveLength(5)
+    expect(readProject(null)).toEqual(INITIAL.project)
+    expect(restore(serialize(answered))).toEqual(answered)
+    expect(restore('{"version":1,"theme":3,"project":"x"}')).toEqual(INITIAL)
   })
 
   it("can put every value back", () => {

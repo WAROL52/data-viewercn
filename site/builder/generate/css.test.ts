@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DEFAULTS, INITIAL, setValue } from "../state"
+import { DEFAULTS, INITIAL, setTheme, setValue } from "../state"
 import { previewCss, toCss } from "./css"
 
 const set = (state = INITIAL, id: string, value: string, mode: "light" | "dark" = "light") =>
@@ -36,9 +36,8 @@ describe("toCss", () => {
     )
   })
 
-  it("leaves out what the base already has", () => {
-    const base = { ...DEFAULTS, light: { ...DEFAULTS.light, radius: "0px" } }
-    expect(toCss(set(INITIAL, "radius", "0px"), {}, base)).toBe("")
+  it("leaves out what the application already has", () => {
+    expect(toCss(set(setTheme(INITIAL, ":root { --radius: 0px }"), "radius", "0px"))).toBe("")
   })
 })
 
@@ -50,6 +49,18 @@ describe("previewCss", () => {
     expect(css).toContain(`--background: ${DEFAULTS.dark.background};`)
     expect(css).not.toContain("data-slot")
     expect(css).not.toContain("font-family")
+  })
+
+  it("carries the application's theme, its own variables included", () => {
+    const state = setTheme(
+      INITIAL,
+      ':root { --brand: red; --primary: var(--brand) } .dark { --brand: blue } [data-slot="board"] { --dv-head-height: 5rem }',
+    )
+    const dark = previewCss(state, "dark")
+    expect(dark).toContain("--brand: blue;")
+    expect(dark).toContain("--primary: var(--brand);")
+    expect(dark).toContain("--dv-head-height: 5rem;")
+    expect(previewCss(state, "light")).toContain("--brand: red;")
   })
 
   it("adds the other rules only once changed", () => {

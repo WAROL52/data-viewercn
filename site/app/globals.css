@@ -201,6 +201,9 @@
 .segmented {
   @apply flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5;
 }
+.segmented-title {
+  @apply float-left me-1 self-center px-2 text-sm font-medium;
+}
 .segmented label {
   @apply cursor-pointer;
 }
@@ -270,6 +273,37 @@
 .builder-result .code pre {
   @apply max-h-[28rem] overflow-auto;
 }
+.builder-guide .code pre {
+  @apply pb-1;
+}
 .builder-result .code button {
   @apply self-end;
+}
+
+.builder-choices {
+  @apply my-2 flex flex-col items-start gap-2;
+}
+.builder-group {
+  @apply my-2 flex flex-wrap gap-x-4;
+}
+.builder-group legend {
+  @apply font-medium;
+}
+.builder-paste {
+  @apply w-full rounded-lg border border-input bg-background p-2 font-mono text-xs;
+}
+.builder-guide {
+  @apply list-decimal ps-5;
+}
+.builder-guide > li {
+  @apply mb-5;
+}
+.builder-guide h3 {
+  @apply font-semibold;
+}
+.builder-guide figcaption {
+  @apply mb-1 font-mono text-xs text-muted-foreground;
+}
+.builder-guide figure {
+  @apply m-0 min-w-0;
 }

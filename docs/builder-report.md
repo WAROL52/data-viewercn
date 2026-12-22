@@ -41,3 +41,22 @@
 - Mutations sur la génération CSS, le filtre des valeurs, l'état, les contrastes et l'origine des messages : chacune fait échouer des tests.
 
 **Reste** : tranches 2 à 4. Le lien de partage et l'export JSON sont à la tranche 4.
+
+## Tranche 2 : guide sur mesure et import d'un thème (2026-12-22)
+
+**Fait**
+
+- Onglet « Projet » : framework, `src/`, gestionnaire, shadcn, données, layouts, ajouts, bibliothèque de traduction, et collage de la feuille de style existante.
+- Onglet « Guide » : étapes numérotées (shadcn, Prisma, installation, feuille de style, thème, champs, vue, lint, vérification), chemins et commandes exacts, « Copier » par bloc, « Tout copier » en Markdown.
+- Le builder part du thème collé et n'écrit que la différence.
+
+**Vérifications**
+
+- `pnpm run check` et `pnpm run site:build` : verts, couverture 100 %. `registry.json` inchangé.
+- Le code généré est compilé pour toutes les combinaisons ; une prop renommée exprès dans le générateur fait échouer ce test.
+- Navigateur : thème collé repris par l'aperçu, guide avec et sans Prisma, page à 390 px sans débordement, aucune erreur.
+- Mutations sur le lecteur de CSS, la cascade, le choix des items, le guide et les fichiers serveur : chacune fait échouer des tests.
+
+**Non vérifié** : le guide n'a pas été suivi à la main dans un projet vide (la compilation se fait dans ce dépôt).
+
+**Reste** : tranches 3 et 4.

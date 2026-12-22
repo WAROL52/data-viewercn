@@ -5,16 +5,19 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  titled,
 }: {
   label: string
   name: string
   value: T
   options: readonly (readonly [T, string])[]
   onChange: (value: T) => void
+  /** Shows the label, for a choice that its options don't explain. */
+  titled?: boolean
 }) {
   return (
     <fieldset className="segmented">
-      <legend className="sr-only">{label}</legend>
+      <legend className={titled ? "segmented-title" : "sr-only"}>{label}</legend>
       {options.map(([option, text]) => (
         <label key={option}>
           <input

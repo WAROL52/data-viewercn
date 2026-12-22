@@ -29,7 +29,16 @@ export function CodeBlock({ code, children, label }: CodeBlockProps) {
   )
 }
 
-export function CopyButton({ text, label }: { text: string; label?: string | undefined }) {
+export function CopyButton({
+  text,
+  label,
+  children,
+}: {
+  text: string
+  label?: string | undefined
+  /** What the button says until it is pressed. */
+  children?: string
+}) {
   const [state, setState] = useState<keyof typeof SAID>("idle")
   return (
     <Button
@@ -45,7 +54,7 @@ export function CopyButton({ text, label }: { text: string; label?: string | und
         setTimeout(() => setState("idle"), 2000)
       }}
     >
-      <span aria-live="polite">{SAID[state]}</span>
+      <span aria-live="polite">{state === "idle" && children ? children : SAID[state]}</span>
     </Button>
   )
 }

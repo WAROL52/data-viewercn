@@ -1,7 +1,7 @@
 /** The themes that don't pass WCAG 2.2: 4.5:1 for text, 3:1 for what shows a control. */
 import { type Color, contrastRatio, over, parseColor } from "../lib/color"
 import { type Mode, SETTINGS } from "./registry"
-import { type BuilderState, DEFAULTS, effective, type Theme } from "./state"
+import { type BuilderState, effective, importedTheme } from "./state"
 
 export interface ContrastWarning {
   id: string
@@ -25,21 +25,22 @@ export function resolveColor(
   state: BuilderState,
   value: string,
   mode: Mode,
-  base: Theme = DEFAULTS,
   depth = 0,
 ): Color | undefined {
   const call = /^var\(\s*(--[\w-]+)\s*(?:,(.*))?\)$/.exec(value.trim())
   if (!call) return parseColor(value)
   const id = byVariable.get(call[1] as string)
-  const next = id ? effective(state, id, mode, base) : call[2]
-  return next === undefined || depth > 8
-    ? undefined
-    : resolveColor(state, next, mode, base, depth + 1)
+  const imported = importedTheme(state)
+  const name = call[1] as string
+  // A setting's variable, else one of the application's own, else the fallback.
+  const next = id
+    ? effective(state, id, mode)
+    : ((mode === "dark" ? imported.dark[name] : undefined) ?? imported.light[name] ?? call[2])
+  return next === undefined || depth > 8 ? undefined : resolveColor(state, next, mode, depth + 1)
 }
 
-export function checkContrasts(state: BuilderState, base: Theme = DEFAULTS): ContrastWarning[] {
-  const color = (id: string, mode: Mode) =>
-    resolveColor(state, effective(state, id, mode, base), mode, base)
+export function checkContrasts(state: BuilderState): ContrastWarning[] {
+  const color = (id: string, mode: Mode) => resolveColor(state, effective(state, id, mode), mode)
   return SETTINGS.flatMap((s) =>
     (s.contrast ?? []).flatMap(({ with: against, min }) =>
       (["light", "dark"] as const).flatMap((mode) => {

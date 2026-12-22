@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { checkContrasts, resolveColor } from "./contrast"
-import { INITIAL, setValue } from "./state"
+import { INITIAL, setTheme, setValue } from "./state"
 
 const find = (state: typeof INITIAL, id: string, mode: "light" | "dark") =>
   checkContrasts(state).filter((c) => c.id === id && c.mode === mode)
@@ -28,6 +28,15 @@ describe("checkContrasts", () => {
     const state = setValue(INITIAL, "foreground", "light", "var(--background)")
     expect(find(state, "foreground", "light")[0]?.ratio).toBeCloseTo(1)
     expect(resolveColor(state, "var(--unknown, #000)", "light")).toEqual({ r: 0, g: 0, b: 0, a: 1 })
+  })
+
+  it("follows the application's own variables", () => {
+    const state = setTheme(
+      INITIAL,
+      ":root { --brand: #fff; --foreground: var(--brand) } .dark { --brand: #000 }",
+    )
+    expect(find(state, "foreground", "light")[0]?.ratio).toBeCloseTo(1)
+    expect(resolveColor(state, "var(--brand)", "dark")).toEqual({ r: 0, g: 0, b: 0, a: 1 })
   })
 
   it("says nothing of a color it can't read, or that names itself", () => {

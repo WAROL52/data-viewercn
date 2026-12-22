@@ -5,7 +5,7 @@
 import { z } from "zod"
 import { previewCss } from "./generate/css"
 import type { Mode } from "./registry"
-import { type BuilderState, DEFAULTS, overrides, type Theme } from "./state"
+import { type BuilderState, overrides } from "./state"
 
 export const PROTOCOL = 1
 export const VIEWS = ["table", "board", "roadmap", "chart", "dashboard"] as const
@@ -24,17 +24,12 @@ export type Config = z.infer<typeof config>
 
 const ready = z.object({ source: z.literal("dv-preview"), version: z.literal(PROTOCOL) })
 
-export const configMessage = (
-  state: BuilderState,
-  mode: Mode,
-  view: View,
-  base: Theme = DEFAULTS,
-): Config => ({
+export const configMessage = (state: BuilderState, mode: Mode, view: View): Config => ({
   source: "dv-builder",
   version: PROTOCOL,
   mode,
   view,
-  css: previewCss(state, mode, base),
+  css: previewCss(state, mode),
   locale: state.locale,
   messages: { ...overrides(state) },
 })
