@@ -13,7 +13,7 @@ import { formatNumber, type Translator } from "../model/i18n"
 import { PANEL } from "./chart-layout"
 import { chartHeight, chartOption, markKeys, nameOf, targetOf } from "./chart-option"
 import { hasLevels, levelMarks } from "./chart-shapes"
-import { radarPanels } from "./chart-variants"
+import { radarPanels, readScale } from "./chart-variants"
 
 /**
  * ECharts is loaded apart, so that the other layouts don't carry it. Not with `lazy`: a suspended
@@ -129,6 +129,7 @@ export function ChartGraphic({
       width,
       animate,
       font: getComputedStyle(drawing.getDom()).fontFamily,
+      scale: readScale(drawing.getDom()),
       focused,
     })
     // Merged rather than started again, so that a change moves from one drawing to the next.

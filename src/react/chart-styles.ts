@@ -263,7 +263,7 @@ function around(option: Loose, chosen: ChartFlag[], look: Look): Loose {
   if (green || chosen.includes("warm"))
     next.visualMap = {
       ...option.visualMap,
-      inRange: { color: green ? ["#9be9a8", "#216e39"] : ["#fde6c8", "#8a3b00"] },
+      inRange: { color: green ? look.scale.green : look.scale.warm },
     }
   return next
 }

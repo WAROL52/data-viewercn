@@ -10,10 +10,50 @@ import { monthsOf, PANEL, panelColumns, panelRows, waffleCells } from "./chart-l
 // biome-ignore lint/suspicious/noExplicitAny: see above
 export type Loose = any
 
+/** The colors that are graded or in zones, which a stylesheet sets with these properties. */
+export interface Scale {
+  /** `--chart-heat-low`, `--chart-heat-high`: heatmaps and calendars. */
+  heat: [string, string]
+  /** `--chart-green-low`, `--chart-green-high`: the "green" style. */
+  green: [string, string]
+  /** `--chart-warm-low`, `--chart-warm-high`: the "warm" style. */
+  warm: [string, string]
+  /** `--chart-bad`, `--chart-warn`, `--chart-good`: the zones of a dial. */
+  zones: [string, string, string]
+}
+
+export const SCALE: Scale = {
+  heat: ["#cde2fb", "#104281"],
+  green: ["#9be9a8", "#216e39"],
+  warm: ["#fde6c8", "#8a3b00"],
+  zones: ["#d03b3b", "#d28e05", "#0c8f3c"],
+}
+
+/**
+ * The scale a stylesheet sets on an element. A colour that is graded must be a real colour, as a
+ * `var()` can't be graded from, so it is read here.
+ */
+export function readScale(element: Element): Scale {
+  const style = getComputedStyle(element)
+  const get = (name: string, fallback: string): string =>
+    style.getPropertyValue(name).trim() || fallback
+  return {
+    heat: [get("--chart-heat-low", SCALE.heat[0]), get("--chart-heat-high", SCALE.heat[1])],
+    green: [get("--chart-green-low", SCALE.green[0]), get("--chart-green-high", SCALE.green[1])],
+    warm: [get("--chart-warm-low", SCALE.warm[0]), get("--chart-warm-high", SCALE.warm[1])],
+    zones: [
+      get("--chart-bad", SCALE.zones[0]),
+      get("--chart-warn", SCALE.zones[1]),
+      get("--chart-good", SCALE.zones[2]),
+    ],
+  }
+}
+
 /** What a variant or a style is made with. */
 export interface Look {
   model: ChartModel
   width: number
+  scale: Scale
   colors: { text: string; muted: string; grid: string; surface: string }
   fmt: (value: unknown) => string
   locale: string

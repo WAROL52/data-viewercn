@@ -9,7 +9,7 @@ Des vues de données dans l'esprit de GitHub Projects (Table, Board, Roadmap, Ch
 - Tout se fait au clavier et peut être piloté par un agent (primitives UI SDK).
 - Les données sont traitées dans le navigateur, ou par le serveur avec l'adaptateur Prisma.
 
-**[Documentation et démo en ligne](https://warol52.github.io/data-viewercn/)**
+**[Documentation et démo en ligne](https://warol52.github.io/data-viewercn/)** · [thème, couleurs et langue](https://warol52.github.io/data-viewercn/personnaliser/)
 
 Le projet est jeune (version 0) : les API peuvent encore changer.
 

@@ -1,5 +1,6 @@
 /** Dashboard definition (Q23): a page of sections, each cut into places by a layout that hold blocks. */
 import type { Fields } from "./fields"
+import type { Translator } from "./i18n"
 import { defaultState, parseState, type ViewState } from "./state"
 import { viewParams } from "./store"
 
@@ -210,10 +211,13 @@ export function newBlock(
   kind: BlockKind,
   section: string,
   slot: number,
+  t?: Translator,
 ): DashBlock {
   const base = { id: nextId("s", def.blocks), kind, section, slot }
-  if (kind === "text") return { ...base, title: "Note", text: "" }
-  const title = `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`
+  if (kind === "text") return { ...base, title: t?.("dashboard.note") ?? "Note", text: "" }
+  const title = t
+    ? t(kind === "stat" ? "dashboard.stat" : `layout.${kind}`)
+    : `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`
   return { ...base, title, view: kind === "stat" ? "" : blockView({ layout: kind }) }
 }
 
@@ -235,9 +239,10 @@ export function addBlock(
   section: string,
   slot: number,
   kind: BlockKind,
+  t?: Translator,
 ): DashboardDef {
   if (!hasSlot(def, section, slot) || blockAt(def, section, slot)) return def
-  return { ...def, blocks: [...def.blocks, newBlock(def, kind, section, slot)] }
+  return { ...def, blocks: [...def.blocks, newBlock(def, kind, section, slot, t)] }
 }
 
 export function updateBlock(
@@ -306,18 +311,21 @@ export function slotLists(def: DashboardDef): Record<string, string[]> {
   )
 }
 
-export function defaultDashboard(): DashboardDef {
+/** The dashboard to start from; its titles are in the language of `t` when one is given. */
+export function defaultDashboard(t?: Translator): DashboardDef {
+  const say = (key: "items" | "byStatus" | "latest" | "share", fallback: string): string =>
+    t?.(`dashboard.${key}`) ?? fallback
   return {
     sections: [
       { id: "r1", layout: "wide-end", height: "m" },
       { id: "r2", layout: "wide-start", height: "m" },
     ],
     blocks: [
-      { id: "s1", kind: "stat", title: "Items", section: "r1", slot: 0, view: "" },
+      { id: "s1", kind: "stat", title: say("items", "Items"), section: "r1", slot: 0, view: "" },
       {
         id: "s2",
         kind: "chart",
-        title: "By status",
+        title: say("byStatus", "By status"),
         section: "r1",
         slot: 1,
         view: blockView({
@@ -328,7 +336,7 @@ export function defaultDashboard(): DashboardDef {
       {
         id: "s3",
         kind: "table",
-        title: "Latest items",
+        title: say("latest", "Latest items"),
         section: "r2",
         slot: 0,
         view: blockView({ layout: "table" }),
@@ -336,7 +344,7 @@ export function defaultDashboard(): DashboardDef {
       {
         id: "s4",
         kind: "chart",
-        title: "Share",
+        title: say("share", "Share"),
         section: "r2",
         slot: 1,
         view: blockView({

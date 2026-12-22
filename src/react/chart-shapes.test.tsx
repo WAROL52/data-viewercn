@@ -201,6 +201,23 @@ test("a gauge says how far the whole is from its target", () => {
   expect(options().series[1].data[0]).toMatchObject({ name: "done", value: 2 })
 })
 
+test("the graded colors and the zones follow the stylesheet's properties", () => {
+  const root = document.documentElement.style
+  root.setProperty("--chart-heat-low", "#010101")
+  root.setProperty("--chart-bad", "#020202")
+  try {
+    const { rerender } = render(block(config("calendar")))
+    expect(options().visualMap[0].inRange.color[0]).toBe("#010101")
+    // The other end is the default one.
+    expect(options().visualMap[0].inRange.color[1]).toBe("#104281")
+    rerender(block(config("gauge", ["zones"])))
+    expect(options().series[0].axisLine.lineStyle.color[0]).toEqual([1 / 3, "#020202"])
+  } finally {
+    root.removeProperty("--chart-heat-low")
+    root.removeProperty("--chart-bad")
+  }
+})
+
 test("a gauge of nothing ends at a hundred", () => {
   const zero = buildChartModel(
     items.map((i) => ({ ...i, points: 0 })),

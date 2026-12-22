@@ -18,7 +18,7 @@ import {
   years,
 } from "./chart-shapes"
 import { withStyle } from "./chart-styles"
-import { type Look, variantHeight, withVariant } from "./chart-variants"
+import { type Look, SCALE, type Scale, variantHeight, withVariant } from "./chart-variants"
 
 /** Theme colours, as CSS variables: the drawing follows a change of theme by itself. */
 const TEXT = "var(--foreground, CanvasText)"
@@ -116,6 +116,8 @@ export interface ChartOptionInput {
   animate: boolean
   /** The page's font, which ECharts measures labels with. */
   font: string
+  /** The graded colors and the zones, as the stylesheet sets them: `readScale`. */
+  scale?: Scale
   /** The mark that has the focus. */
   focused?: number | undefined
 }
@@ -125,6 +127,7 @@ export function chartOption(input: ChartOptionInput): EChartsCoreOption {
     model: input.model,
     width: input.width,
     locale: input.locale,
+    scale: input.scale ?? SCALE,
     colors: { text: TEXT, muted: MUTED, grid: LINE, surface: SURFACE },
     fmt: (v) => formatNumber(Number(v), input.locale),
     name: (label, key) => nameOf(input.t, label, key),
@@ -155,7 +158,8 @@ function plain(input: ChartOptionInput): EChartsCoreOption {
   })
   const listed = flags.includes("legend")
 
-  if (type === "heatmap") return heatmap(model, t, fmt, { ...common, tooltip }, values)
+  if (type === "heatmap")
+    return heatmap(model, t, fmt, { ...common, tooltip }, values, input.scale ?? SCALE)
   if (type === "treemap") return treemap(model, t, fmt, { ...common, tooltip }, values)
   const shaped = { sunburst, sankey, calendar, radar, gauge }
   if (type in shaped)
@@ -168,6 +172,7 @@ function plain(input: ChartOptionInput): EChartsCoreOption {
       fmt,
       name: (label, key) => nameOf(t, label, key),
       colors: { text: TEXT, muted: MUTED, grid: LINE, surface: SURFACE },
+      scale: input.scale ?? SCALE,
     })
 
   if (type === "pie") {
@@ -365,8 +370,6 @@ type Common = Record<string, unknown> & { tooltip: Record<string, unknown> }
 type Format = (value: unknown) => string
 
 /** The two ends of the colours of a heatmap, and the value from which its text turns light. */
-const COLD = "#cde2fb"
-const HOT = "#104281"
 const DARK_FROM = 0.55
 
 /** Categories across, series down, each cell as dark as its value is high. */
@@ -376,6 +379,7 @@ function heatmap(
   fmt: Format,
   common: Common,
   values: boolean,
+  scale: Scale,
 ): EChartsCoreOption {
   const across = model.categories.map((c) => nameOf(t, c.label, c.key))
   const down = model.series.map((s) => nameOf(t, s.label, s.key))
@@ -407,7 +411,7 @@ function heatmap(
     },
     xAxis: axis(across),
     yAxis: { ...axis(down), inverse: true },
-    visualMap: { show: false, min: 0, max, inRange: { color: [COLD, HOT] } },
+    visualMap: { show: false, min: 0, max, inRange: { color: scale.heat } },
     series: [
       {
         id: "cells",
