@@ -1,10 +1,12 @@
 /** The guide: what to run and what to write, in order, for one project and its settings. */
+
+import type { Fields } from "../../../src/model/fields"
 import type { Language } from "../../lib/highlight"
-import type { Project } from "../project"
-import { type BuilderState, importedTheme, overrides } from "../state"
+import type { Layout, Project } from "../project"
+import { type BuilderState, importedTheme, overrides, projectFields, startOf } from "../state"
 import { COMMANDS, type Commands } from "./commands"
 import { toCss } from "./css"
-import { DEFAULT_FIELDS, fieldsFile } from "./fields"
+import { fieldsFile } from "./fields"
 import { itemsFor, PREFIX } from "./items"
 import { serverFiles } from "./server"
 import { viewerFile } from "./viewer"
@@ -145,14 +147,14 @@ function theme(state: BuilderState): Step[] {
   ]
 }
 
-function fields(project: Project): Step {
+function fields(project: Project, described: Fields): Step {
   if (!project.prisma) {
     const file = `${paths(project).src}lib/fields.ts`
     return {
       id: "fields",
       title: "Décrire les champs",
       text: ["Cinq types : text, number, date, select et boolean. Chaque élément a un id."],
-      blocks: [{ code: fieldsFile(DEFAULT_FIELDS), lang: "ts", label: "Copier les champs", file }],
+      blocks: [{ code: fieldsFile(described), lang: "ts", label: "Copier les champs", file }],
     }
   }
   return {
@@ -164,7 +166,7 @@ function fields(project: Project): Step {
         ? []
         : ["Sans Next, branchez les deux gestionnaires derrière votre serveur."]),
     ],
-    blocks: serverFiles(project, DEFAULT_FIELDS).map(({ path, code }) => ({
+    blocks: serverFiles(project, described).map(({ path, code }) => ({
       code,
       lang: path.endsWith(".tsx") ? "tsx" : "ts",
       label: `Copier ${path}`,
@@ -175,6 +177,7 @@ function fields(project: Project): Step {
 
 function view(state: BuilderState): Step {
   const { project } = state
+  const opened = new URLSearchParams(startOf(state).query).get("layout") as Layout | null
   const file = `${paths(project).src}components/issues.tsx`
   return {
     id: "view",
@@ -183,6 +186,11 @@ function view(state: BuilderState): Step {
       project.prisma && project.framework === "next"
         ? "La page app/issues/page.tsx donne les champs au composant."
         : "Utilisez <Issues data={…} /> dans une page, avec vos éléments.",
+      ...(opened && !project.layouts.includes(opened)
+        ? [
+            `La vue de départ demande ${opened}, mais ${opened} n'est pas parmi les layouts choisis.`,
+          ]
+        : []),
       ...(project.i18n === "none"
         ? []
         : [
@@ -238,7 +246,7 @@ export function guide(state: BuilderState): Step[] {
     install(project, run),
     styles(state),
     ...theme(state),
-    fields(project),
+    fields(project, projectFields(state)),
     view(state),
     lint(project),
     check(state, run),

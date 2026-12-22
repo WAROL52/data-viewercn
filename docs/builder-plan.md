@@ -151,3 +151,8 @@ Chaque tranche : test d'abord, `pnpm run check` vert, site construit, vérifiée
 - 2026-12-22 — Le code écrit pour les réponses par défaut est, à la lettre, celui de `site/examples` (test). Toutes les autres combinaisons sont compilées par `tsc` contre le paquet (test), et n'importent que des fichiers livrés par les items nommés.
 - 2026-12-22 — Le mode sombre (`.dark` ou préférence du système) est une réponse sur le projet : il vaut pour le CSS seul et pour le guide.
 - 2026-12-22 — « Tout copier » donne du Markdown (titres, explications, blocs), par étape à plusieurs blocs et pour le guide entier : commandes et fichiers ne se collent pas au même endroit.
+- 2026-12-22 — Tranche 3. La configuration de départ ne refait pas les menus du viewer : on règle l'aperçu avec les siens, puis « Partir de cette vue » garde les paramètres d'URL. Toutes les options du paquet sont ainsi disponibles, sans interface à maintenir.
+- 2026-12-22 — La vue de départ n'ajoute rien au paquet : le code généré l'écrit dans l'adresse quand la visite n'en demande aucune (`router.replace`, ou l'adaptateur d'URL avant le premier rendu). Une vue par défaut enregistrée par le lecteur l'emporte.
+- 2026-12-22 — `inferFields` est ajouté au paquet (`model/fields`), à côté de `fieldsFromSchema`.
+- 2026-12-22 — Les lignes d'exemple restent dans le navigateur : elles nourrissent l'aperçu et ne sortent dans aucun résultat. Le lien de partage ne les emportera pas.
+- 2026-12-22 — Les couleurs des choix passent par la pipette seulement : un texte à moitié saisi serait refusé par le filtre des valeurs à chaque frappe.

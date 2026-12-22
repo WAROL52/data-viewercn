@@ -7,7 +7,11 @@ export function useBuilder(): [BuilderState, (next: BuilderState) => void] {
   // Read while first rendering: the builder is only drawn in the browser.
   const [state, setState] = useState(() => restore(localStorage.getItem(STORAGE_KEY)))
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, serialize(state))
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(state))
+    } catch {
+      // No room, or a browser that refuses: the builder works, and forgets on leaving.
+    }
   }, [state])
   return [state, setState]
 }

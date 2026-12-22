@@ -3,7 +3,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { fields as exampleFields } from "../../examples/fields"
 import { DEFAULT_PROJECT } from "../project"
-import { INITIAL, setLocale, setMessage } from "../state"
+import { INITIAL, setLocale, setMessage, setStart } from "../state"
 import { DEFAULT_FIELDS, fieldsFile } from "./fields"
 import { serverFiles } from "./server"
 import { viewerFile } from "./viewer"
@@ -111,6 +111,30 @@ describe("what the answers change", () => {
     )
     expect(sliced).toContain("<SlicePanel />")
     expect(sliced).not.toContain("DashboardMenu")
+  })
+})
+
+describe("a view to start on", () => {
+  const started = setStart(INITIAL, "layout=board&columns=status")
+
+  it("is applied to a visit that asks for none, with Next", () => {
+    const code = viewerFile(DEFAULT_PROJECT, started)
+    expect(code).toContain('const START = "layout=board&columns=status"')
+    expect(code).toContain("const [arrived] = useState(search)")
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text of the generated code
+    expect(code).toContain("if (!arrived) router.replace(`${pathname}?${START}`)")
+    expect(viewerFile({ ...DEFAULT_PROJECT, prisma: true }, started)).toContain("if (!arrived)")
+  })
+
+  it("is written to the address before the first render, with Vite", () => {
+    const code = viewerFile({ ...DEFAULT_PROJECT, framework: "vite" }, started)
+    expect(code).toContain(
+      'if (!adapter.read().toString()) adapter.write(new URLSearchParams(START), "replace")',
+    )
+  })
+
+  it("is nothing when it is the package's own", () => {
+    expect(viewerFile(DEFAULT_PROJECT, setStart(INITIAL, "layout=table"))).not.toContain("START")
   })
 })
 

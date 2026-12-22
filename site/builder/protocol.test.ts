@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { configMessage, readConfig, readReady, readyMessage } from "./protocol"
-import { INITIAL, setLocale, setMessage } from "./state"
+import {
+  configMessage,
+  readConfig,
+  readReady,
+  readView,
+  readyMessage,
+  viewMessage,
+} from "./protocol"
+import { INITIAL, setData, setLocale, setMessage, setStart } from "./state"
 
 describe("the preview's protocol", () => {
   it("sends the preview what it draws with", () => {
@@ -14,6 +21,25 @@ describe("the preview's protocol", () => {
     })
     expect(message.css).toContain("color-scheme: dark")
     expect(readConfig(structuredClone(message))).toEqual(message)
+  })
+
+  it("carries the application's fields, rows and start view", () => {
+    expect(configMessage(INITIAL, "light", "table")).toMatchObject({ data: null, start: "" })
+    const state = setStart(
+      setData(INITIAL, { fields: { title: { type: "text" }, n: { type: "number" } }, sample: [] }),
+      "layout=board",
+    )
+    const message = configMessage(state, "light", "table")
+    expect(message.data?.items).toHaveLength(24)
+    expect(message.start).toBe("layout=board")
+    expect(readConfig(structuredClone(message))).toEqual(message)
+    expect(readConfig({ ...message, data: { fields: {}, items: [] } })).toBeUndefined()
+  })
+
+  it("reads the view the preview is showing", () => {
+    expect(readView(viewMessage("layout=board"))).toBe("layout=board")
+    expect(readView(readyMessage())).toBeUndefined()
+    expect(readReady(viewMessage(""))).toBe(false)
   })
 
   it("reads nothing else", () => {

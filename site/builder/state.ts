@@ -3,6 +3,9 @@
  * state to the next; the same text goes to the browser's storage and comes back through `restore`.
  */
 import { en, fr, type MessageKey, type Messages } from "../../src/model/i18n"
+import { parseState, serializeState } from "../../src/model/state"
+import { type BuilderData, readData } from "./data"
+import { DEFAULT_FIELDS } from "./generate/fields"
 import { DEFAULT_PROJECT, type Project, readProject } from "./project"
 import { type Mode, SETTINGS, type Setting, setting } from "./registry"
 import { type ImportedTheme, parseTheme } from "./theme-import"
@@ -24,6 +27,10 @@ export interface BuilderState {
   /** The stylesheet the application already has, as it was pasted. */
   theme: string
   project: Project
+  /** The application's fields and sample rows; `null` for the example's. */
+  data: BuilderData | null
+  /** The view a visit opens on, as URL params; `""` for the package's. */
+  start: string
 }
 
 export const INITIAL: BuilderState = {
@@ -33,6 +40,8 @@ export const INITIAL: BuilderState = {
   messages: {},
   theme: "",
   project: DEFAULT_PROJECT,
+  data: null,
+  start: "",
 }
 
 const defaultsOf = (mode: Mode): Values =>
@@ -109,6 +118,36 @@ export const setProject = (state: BuilderState, patch: Partial<Project>): Builde
   project: readProject({ ...state.project, ...patch }),
 })
 
+export const projectFields = (state: BuilderState) => state.data?.fields ?? DEFAULT_FIELDS
+
+export const setData = (state: BuilderState, data: BuilderData | null): BuilderState => ({
+  ...state,
+  data: data && (readData(data) ?? null),
+})
+
+const START_LIMIT = 4000
+
+export const setStart = (state: BuilderState, query: string): BuilderState => ({
+  ...state,
+  start: query.length > START_LIMIT ? "" : query,
+})
+
+/**
+ * The start view as these fields can show it, and the params they can't. The open item and saved
+ * view are how someone was reading, not where a view starts.
+ */
+export function startOf(state: BuilderState): { query: string; dropped: string[] } {
+  const asked = new URLSearchParams(state.start)
+  asked.delete("item")
+  asked.delete("view")
+  const { item: _, view: __, ...shown } = parseState(asked, projectFields(state))
+  const kept = serializeState(shown)
+  return {
+    query: kept.toString(),
+    dropped: [...asked.keys()].filter((key) => kept.get(key) !== asked.get(key)),
+  }
+}
+
 export const resetAll = (state: BuilderState): BuilderState => ({
   ...state,
   values: INITIAL.values,
@@ -167,6 +206,8 @@ export function restore(text: string | null): BuilderState {
   if (!isRecord(stored) || stored.version !== STATE_VERSION) return INITIAL
   let state = setTheme(INITIAL, typeof stored.theme === "string" ? stored.theme : "")
   state = setProject(state, isRecord(stored.project) ? stored.project : {})
+  state = setData(state, readData(stored.data) ?? null)
+  state = setStart(state, typeof stored.start === "string" ? stored.start : "")
   for (const mode of ["light", "dark"] as const)
     for (const [id, value] of entries(isRecord(stored.values) ? stored.values[mode] : {}))
       if (typeof value === "string") state = setValue(state, id, mode, value)

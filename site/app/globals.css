@@ -307,3 +307,36 @@
 .builder-guide figure {
   @apply m-0 min-w-0;
 }
+.builder-title {
+  @apply mt-4 font-semibold;
+}
+.builder-fields {
+  @apply my-2 flex w-full list-none flex-col gap-2 p-0;
+}
+.builder-field {
+  @apply flex flex-col gap-1 rounded-lg border p-2;
+}
+.builder-field-head {
+  @apply flex items-center gap-2;
+}
+.builder-field-head .builder-check {
+  @apply my-0;
+}
+.builder-field-actions {
+  @apply my-2 ms-auto flex flex-wrap gap-1;
+}
+.builder-options {
+  @apply flex flex-col gap-1 border-s ps-2;
+}
+.builder-option {
+  @apply flex flex-wrap items-center gap-1;
+}
+.builder-option input[type="color"] {
+  @apply size-7 flex-none cursor-pointer rounded border border-input bg-transparent p-0.5;
+}
+.builder-option input[type="color"][data-unset] {
+  @apply opacity-30;
+}
+.builder-option input:not([type="color"]) {
+  @apply min-w-0 flex-1;
+}

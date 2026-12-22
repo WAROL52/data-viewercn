@@ -7,14 +7,30 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_PROJECT, type Layout, type Project } from "../project"
-import { INITIAL, setLocale, setMessage } from "../state"
+import { INITIAL, setData, setLocale, setMessage, setStart } from "../state"
 import { DEFAULT_FIELDS, fieldsFile } from "./fields"
+import { guide } from "./guide"
 import { itemsFor, shippedBy } from "./items"
 import { serverFiles } from "./server"
 import { viewerFile } from "./viewer"
 
 const root = path.resolve(import.meta.dirname, "../../..")
 const french = setMessage(setLocale(INITIAL, "fr"), "layout.board", "Colonnes")
+/** Fields that are awkward to write, and a view to start on. */
+const own = setStart(
+  setData(INITIAL, {
+    fields: {
+      "full name": { type: "text", label: 'The "name"' },
+      état: { type: "select", options: [{ value: "à faire", color: "#123456" }] },
+      "2nd": { type: "number", editable: false },
+      when: { type: "date" },
+      ok: { type: "boolean" },
+      empty: { type: "select" },
+    },
+    sample: [],
+  }),
+  "layout=board&columns=%C3%A9tat&q=%22quoted%22",
+)
 
 const LAYOUTS: Layout[][] = [
   ["table"],
@@ -82,6 +98,22 @@ describe("the generated code", () => {
       ))
         write(file.path.replace(/^src\//, ""), file.code)
     write("components/issues.tsx", viewerFile({ ...DEFAULT_PROJECT, prisma: true }, INITIAL))
+    // Every file of a guide for other fields and a start view, in each framework, with and without a server.
+    for (const [i, patch] of [
+      {},
+      { framework: "vite" as const },
+      { prisma: true },
+      { framework: "vite" as const, prisma: true },
+    ].entries()) {
+      const state = { ...own, project: { ...DEFAULT_PROJECT, savedViews: true, ...patch } }
+      for (const { file, code } of guide(state).flatMap((step) => step.blocks)) {
+        if (!file || !/\.tsx?$/.test(file) || file === "prisma.config.ts") continue
+        const target = file.replace(/^src\//, "")
+        // Each of these keeps its own `lib` and component: relative paths, from where the file is.
+        const up = "../".repeat(target.split("/").length - 1)
+        write(`own/${i}/${target}`, code.replace(/"@\/(lib|components)\/(?!ui\/)/g, `"${up}$1/`))
+      }
+    }
     // Libraries the reader brings, which this repository does not have.
     write(
       "ambient.d.ts",

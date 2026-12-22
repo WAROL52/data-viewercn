@@ -4,11 +4,13 @@
 import { useEffect, useMemo, useState } from "react"
 import {
   calendar as demoCalendar,
+  fields as demoFields,
   items as demoItems,
-  fields,
 } from "../../playground/lib/demo-data"
 import { type DashboardDef, defaultDashboard } from "../../src/model/dashboard"
+import type { Item } from "../../src/model/fields"
 import { createTranslator, type Messages } from "../../src/model/i18n"
+import { serializeState } from "../../src/model/state"
 import { createStorageViewStore } from "../../src/model/store"
 import { createMemoryUrlAdapter } from "../../src/model/url-adapter"
 import { ChartOptionsContext } from "../../src/react/chart"
@@ -19,7 +21,15 @@ import { useAdapterLocation, useViewState } from "../../src/react/use-view-state
 import { ViewHeader } from "../../src/react/view-header"
 import { ViewTabs } from "../../src/react/view-tabs"
 import { DataViewer } from "../../src/react/viewer"
-import { type Config, configMessage, readConfig, readyMessage, VIEWS } from "../builder/protocol"
+import { todayOf } from "../builder/data"
+import {
+  type Config,
+  configMessage,
+  readConfig,
+  readyMessage,
+  VIEWS,
+  viewMessage,
+} from "../builder/protocol"
 import { restore } from "../builder/state"
 import { STORAGE_KEY } from "../builder/storage"
 
@@ -66,7 +76,8 @@ export function Preview() {
   return (
     <>
       <style data-preview="">{config.css}</style>
-      <PreviewViewer config={config} />
+      {/* Other fields are another view altogether. */}
+      <PreviewViewer key={JSON.stringify(config.data)} config={config} />
     </>
   )
 }
@@ -80,14 +91,37 @@ function memoryStorage() {
   }
 }
 
+/** A query on a layout. */
+const onLayout = (query: string, layout: string): URLSearchParams => {
+  const params = new URLSearchParams(query)
+  params.set("layout", layout)
+  return params
+}
+
 function PreviewViewer({ config }: { config: Config }) {
-  const { view, locale, css } = config
+  const { view, locale, css, start, data } = config
+  const fields = data?.fields ?? demoFields
   const messages = config.messages as Partial<Messages>
-  const [adapter] = useState(() => createMemoryUrlAdapter(`layout=${view}`))
+  const [adapter] = useState(() => createMemoryUrlAdapter(onLayout(start, view).toString()))
   // Writing tells the adapter's readers: after the render, not during it.
-  useEffect(() => adapter.write(new URLSearchParams(`layout=${view}`), "replace"), [adapter, view])
+  // Another view keeps how this one was arranged.
+  useEffect(() => {
+    adapter.write(onLayout(adapter.read().toString(), view), "replace")
+  }, [adapter, view])
+  const [opened, setOpened] = useState(start)
+  useEffect(() => {
+    if (opened === start) return
+    setOpened(start)
+    adapter.write(onLayout(start, view), "replace")
+  }, [adapter, opened, start, view])
   const [value, onValueChange] = useViewState(fields, useAdapterLocation(adapter))
-  const [items, setItems] = useState(demoItems)
+  // The builder offers to start from what is shown here.
+  const shown = serializeState(value).toString()
+  useEffect(() => {
+    if (window.parent !== window) window.parent.postMessage(viewMessage(shown), location.origin)
+  }, [shown])
+  const [items, setItems] = useState<Item[]>(data?.items ?? demoItems)
+  const today = data ? todayOf(data.items, data.fields) : "2026-03-10"
   const [calendar, setCalendar] = useState(demoCalendar)
   const [edited, setDashboard] = useState<DashboardDef>()
   const [store] = useState(() => createStorageViewStore(memoryStorage()))
@@ -114,7 +148,7 @@ function PreviewViewer({ config }: { config: Config }) {
         onValueChange={onValueChange}
         locale={locale}
         messages={messages}
-        today="2026-03-10"
+        {...(today ? { today } : {})}
         calendar={calendar}
         onCalendarChange={setCalendar}
         onItemChange={(item, patch) =>

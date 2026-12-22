@@ -1,7 +1,7 @@
 /** The component that shows the view, written for the answers and the language. */
 import { en, type MessageKey } from "../../../src/model/i18n"
 import type { Layout, Project } from "../project"
-import { type BuilderState, overrides } from "../state"
+import { type BuilderState, overrides, startOf } from "../state"
 import { itemsFor, shippedBy } from "./items"
 
 const VIEW: Record<Exclude<Layout, "dashboard">, [component: string, module: string]> = {
@@ -48,6 +48,7 @@ export function viewerFile(project: Project, state: BuilderState): string {
   const server = project.prisma
   const shipped = shippedBy(itemsFor(project))
   const dashboard = project.layouts.includes("dashboard")
+  const start = startOf(state).query
   const add = imports()
 
   add.ours("react/detail", "ItemDetail")
@@ -224,9 +225,21 @@ export function viewerFile(project: Project, state: BuilderState): string {
     search,
     navigate: (next, mode) => router[mode](next ? \`\${pathname}?\${next}\` : pathname),
   })`
+  if (start && next) add.add("react", "useEffect", "useState")
+  const arrive = `  // A visit that asks for no view opens on this one.
+  const [arrived] = useState(search)
+  useEffect(() => {
+    if (!arrived) router.replace(\`\${pathname}?\${START}\`)
+  }, [arrived, pathname, router])`
   const location = next
-    ? router
+    ? lines(router, start !== "" && arrive)
     : "  const [value, onValueChange] = useViewState(fields, useAdapterLocation(adapter))"
+  const startLine = start !== "" && `const START = ${JSON.stringify(start)}`
+  // Without a router, the address is set before anything reads it.
+  const opened =
+    start !== "" &&
+    !next &&
+    'if (!adapter.read().toString()) adapter.write(new URLSearchParams(START), "replace")'
 
   const data = {
     next: "  const [items, setItems] = useState(data)\n",
@@ -299,7 +312,7 @@ export function Issues({ data }: { data: Item[] }) {
 }`,
     vite: `// Without a router, the state of the view is in the URL through the History API.
 const adapter = createHistoryAdapter(window)
-
+${opened ? `${startLine}\n${opened}\n` : ""}
 const KEY = "issues"
 const stored = (fallback: Item[]): Item[] =>
   JSON.parse(localStorage.getItem(KEY) ?? "null") ?? fallback`,
@@ -314,7 +327,7 @@ const stored = (fallback: Item[]): Item[] =>
   return (await response.json()) as ViewResponse
 }
 `,
-      !next && "const adapter = createHistoryAdapter(window)\n",
+      !next && lines("const adapter = createHistoryAdapter(window)", startLine, opened, ""),
       `// \`fields\` comes from ${next ? "the page, a server component: <Issues fields={source.fields} />" : "your server: `source.fields`"}
 export function Issues({ fields }: { fields: Fields }) {
   const [client] = useState(() => new QueryClient())
@@ -332,6 +345,7 @@ export function Issues({ fields }: { fields: Fields }) {
     add.print(),
     "",
     messages,
+    next && startLine !== false && `${startLine}\n`,
     before,
     "",
     viewer,

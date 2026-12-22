@@ -36,6 +36,8 @@ Rejetées : B multiplie 5 layouts par N frameworks et les tests ; C ferme la por
 
 **Décision : C** (choisie par l'utilisateur, la recommandation était A). Champs explicites (`defineFields({ status: field.select({options}), due: field.date() })`) avec un helper `fieldsFromSchema(schema)` qui pré-remplit depuis le JSON Schema quand il est disponible. Inspiration : autoform. Le Standard Schema sert à valider et typer.
 
+Ajout : `inferFields(items)` propose des champs à partir d'éléments d'exemple, pour qui n'a pas de schéma (le builder s'en sert). `id`, les objets et les listes sont laissés de côté ; un texte dont les valeurs se répètent (douze au plus, quarante caractères au plus) devient un choix ; le résultat est un point de départ à relire.
+
 | Option | UX | Correct | Risk | Cost |
 |---|---|---|---|---|
 | A. Définition explicite, Standard Schema pour valider/typer | good | good | good | good |

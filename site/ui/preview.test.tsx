@@ -5,7 +5,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { items } from "../../playground/lib/demo-data"
 import { chartReady } from "../../src/test/chart-ready"
 import { configMessage, type View } from "../builder/protocol"
-import { INITIAL, serialize, setLocale, setMessage, setValue } from "../builder/state"
+import {
+  INITIAL,
+  serialize,
+  setData,
+  setLocale,
+  setMessage,
+  setStart,
+  setValue,
+} from "../builder/state"
 import { STORAGE_KEY } from "../builder/storage"
 import { Preview } from "./preview"
 
@@ -89,6 +97,36 @@ describe("framed by the builder", () => {
     )
     await post(config("chart", "dark"))
     expect(screen.getByRole("group", { name: "Column" }) === null).toBe(false)
+  })
+
+  it("draws the application's fields, from its start view, and says what is shown", async () => {
+    const state = setStart(
+      setData(INITIAL, {
+        fields: {
+          name: { type: "text", label: "Name" },
+          stage: { type: "select", label: "Stage", options: [{ value: "New" }, { value: "Won" }] },
+        },
+        sample: [{ id: 1, name: "Acme", stage: "Won" }],
+      }),
+      "group=stage",
+    )
+    render(<Preview />)
+    await post(config("table", "light", state))
+    expect(screen.getByRole("grid").textContent).toContain("Acme")
+    const shown = () =>
+      vi
+        .mocked(parent.postMessage)
+        .mock.calls.map(([data]) => (data as { query?: string }).query)
+        .filter((query) => query !== undefined)
+        .at(-1)
+    expect(shown()).toBe("group=stage")
+    // Another view keeps how this one was arranged.
+    await post(config("board", "light", state))
+    expect(shown()).toBe("layout=board&group=stage")
+    expect(screen.getByRole("group", { name: "Board" }).textContent).toContain("Won")
+    // Back to the package's own.
+    await post(config("table", "light", setStart(state, "")))
+    expect(shown()).toBe("")
   })
 
   it("listens to the page that frames it, and to it only", async () => {

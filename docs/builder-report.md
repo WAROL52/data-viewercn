@@ -60,3 +60,22 @@
 **Non vérifié** : le guide n'a pas été suivi à la main dans un projet vide (la compilation se fait dans ce dépôt).
 
 **Reste** : tranches 3 et 4.
+
+## Tranche 3 : champs, données et vue de départ (2026-12-22)
+
+**Fait**
+
+- Onglet « Données » : champs (nom, type, libellé, modifiable, ordre), choix avec couleurs, déduction depuis un extrait JSON.
+- L'aperçu montre ces champs avec les lignes collées, ou des lignes fabriquées.
+- « Partir de cette vue » : la configuration réglée dans l'aperçu devient la vue d'arrivée du code généré.
+- `fields.ts`, le schéma Prisma, ses surcharges et la route d'écriture suivent ces champs.
+- Paquet : `inferFields`.
+
+**Vérifications**
+
+- `pnpm run check` : vert, couverture 100 %. `pnpm run site:build` : vert. `pnpm run test:install` : réussi.
+- Le code du guide, pour des champs aux noms difficiles et une vue de départ, compile avec `tsc` (Next et Vite, avec et sans Prisma).
+- Navigateur : champs déduits, board, roadmap et graphique sur les lignes collées, vue reprise puis écrite dans le guide, aucune ligne d'exemple dans le résultat, 390 px sans débordement.
+- Mutations sur l'inférence, la lecture des données, la vue de départ, l'aperçu et le composant généré : chacune fait échouer des tests.
+
+**Reste** : tranche 4.

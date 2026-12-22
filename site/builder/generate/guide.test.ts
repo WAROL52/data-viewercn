@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_PROJECT, type Project } from "../project"
-import { INITIAL, setLocale, setProject, setTheme, setValue } from "../state"
+import { INITIAL, setData, setLocale, setProject, setStart, setTheme, setValue } from "../state"
 import { guide, guideMarkdown } from "./guide"
 
 const answers = (patch: Partial<Project>) => setProject(INITIAL, { ...DEFAULT_PROJECT, ...patch })
@@ -122,6 +122,31 @@ describe("guide", () => {
 
   it("says what to check in the language chosen", () => {
     expect(all(setLocale(INITIAL, "fr"))).toContain("fr")
+  })
+})
+
+describe("the application's fields", () => {
+  const own = setData(INITIAL, { fields: { name: { type: "text" } }, sample: [] })
+
+  it("are the ones written, on both sides", () => {
+    expect(all(own)).toContain("name: field.text(),")
+    expect(all(own)).not.toContain("urgent")
+    expect(all({ ...own, project: { ...own.project, prisma: true } })).toContain(
+      "name: z.string(),",
+    )
+  })
+
+  it("are never followed by the sample's rows", () => {
+    const secret = setData(INITIAL, {
+      fields: { name: { type: "text" } },
+      sample: [{ id: 1, name: "Ada Lovelace" }],
+    })
+    expect(all(secret)).not.toContain("Ada")
+  })
+
+  it("warns of a start view on a layout that isn't installed", () => {
+    const started = setStart(answers({ layouts: ["table"] }), "layout=board")
+    expect(all(started)).toContain("board n'est pas parmi les layouts")
   })
 })
 
