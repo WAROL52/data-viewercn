@@ -36,6 +36,8 @@ import {
 
 /** A Prisma model, as `prisma.issue`: what the source reads with. */
 export interface PrismaModel {
+  /** What Prisma says of the columns of the model: which are enums of the database. */
+  fields?: object
   // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
   findMany(args: any): PromiseLike<unknown[]>
   // biome-ignore lint/suspicious/noExplicitAny: the arguments of every model differ
@@ -52,6 +54,11 @@ export interface PrismaSourceOptions<Context> {
    */
   scope: (context: Context) => Where | Promise<Where>
   columns?: ColumnMap
+  /**
+   * The fields read through a relation that are enums of the database: those of the model itself
+   * are found by themselves.
+   */
+  enums?: string[]
   /** What a schema can't say of a field: its label, the colors of its options. */
   fields?: Record<string, Partial<FieldDef>>
   /** Who `@me` is in a filter. */
@@ -148,7 +155,7 @@ const otherWhere = (described: Described, column: Column): Where =>
   column.def.type === "boolean"
     ? NONE
     : and(
-        [...optionsOf(column), ""].map((value) => ({
+        [...optionsOf(column), ...(column.enum ? [] : [""])].map((value) => ({
           NOT: valueWhere(described, column.key, value),
         })),
       )
@@ -157,6 +164,16 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
   const { model, schema, scope } = options
   const described = describe(schema, options.columns, options.fields)
   const { fields, columns } = described
+  const native = (model.fields ?? {}) as Record<string, { isEnum?: boolean } | undefined>
+  for (const column of columns.values()) {
+    column.enum = column.relation
+      ? (options.enums?.includes(column.key) ?? false)
+      : (native[column.name]?.isEnum ?? false)
+    if (column.enum && column.def.type !== "select")
+      throw new Error(
+        `data-viewercn: field "${column.key}" is an enum of the database: declare it with z.enum`,
+      )
+  }
   // A page is one run at most: one row more is read to know whether another follows.
   const maxLimit = Math.min(options.maxLimit ?? 200, IDS - 1)
   const maxGroups = options.maxGroups ?? GROUPS

@@ -1,0 +1,55 @@
+// The adapter's tests on PostgreSQL (docs/prisma-adapter-design.md). The models and fields of
+// ../schema.prisma, so the same suite runs on both, with the types PostgreSQL has of its own.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../../generated/prisma-postgres"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Status {
+  todo
+  doing
+  done
+}
+
+enum Priority {
+  p0
+  p1
+  p2
+}
+
+model Issue {
+  id         Int       @id
+  title      String
+  status     Status
+  priority   Priority?
+  estimate   Decimal?  @db.Decimal(10, 2)
+  due        DateTime? @db.Timestamptz(3)
+  startAt    DateTime?
+  endAt      DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+  planned    String?
+  urgent     Boolean   @default(false)
+  assignee   User?     @relation(fields: [assigneeId], references: [id])
+  assigneeId Int?
+  labels     Label[]
+}
+
+model User {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  issues Issue[]
+}
+
+model Label {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  issues Issue[]
+}

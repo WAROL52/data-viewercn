@@ -3,9 +3,8 @@
  * filter and order must give the same items.
  */
 import assert from "node:assert/strict"
-import { afterAll, beforeAll, inject, test } from "vitest"
+import { afterAll, beforeAll, test } from "vitest"
 import { z } from "zod"
-import { createClient } from "../../playground/prisma/client"
 import { buildChartModel } from "../model/chart"
 import {
   aggregate as aggregateOf,
@@ -25,11 +24,11 @@ import {
   resolveChart,
   type ViewState,
 } from "../model/state"
+import { db, dialect } from "../test/database"
 import { describe } from "./columns"
 import { createPrismaSource, RequestError } from "./source"
 import { orderByOf, queryWhere } from "./where"
 
-const db = createClient(inject("databaseUrl"))
 const TODAY = "2026-03-10"
 const day = z.date().nullable()
 
@@ -47,6 +46,7 @@ const schema = z.object({
 })
 
 const source = createPrismaSource<{ me?: string; most?: number }>({
+  ...dialect,
   model: db.issue,
   schema,
   scope: ({ most }) => (most ? { id: { lte: most } } : {}),
@@ -474,6 +474,7 @@ test("what is not a request is refused, and a page has a most", async () => {
   for (const request of [null, { limit: -1 }, { sort: [{ field: "title" }] }, { cursor: "%%" }])
     await assert.rejects(() => source.query(request, {}), RequestError, JSON.stringify(request))
   const small = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema: z.object({ id: z.number(), title: z.string() }),
     scope: () => ({}),
@@ -503,6 +504,7 @@ test("what is not a request is refused, and a page has a most", async () => {
 test("without anyone to be, @me is only a word", async () => {
   assert.equal((await source.query({ q: "assignee:@me" }, {})).total, 0)
   const anonymous = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema: z.object({ id: z.number(), title: z.string() }),
     scope: () => ({}),
@@ -512,6 +514,7 @@ test("without anyone to be, @me is only a word", async () => {
 
 test("a relation every item has can't be empty, and no other choice means no spread", async () => {
   const assigned = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema: z.object({ id: z.number(), title: z.string(), assignee: z.string() }),
     columns: { assignee: "assignee.name" },
@@ -720,7 +723,13 @@ test("a database that minds the case is told not to", async () => {
 
 test("a schema the view can't show is refused, and says why", () => {
   const make = (shape: z.ZodRawShape, columns?: Record<string, string>) => () =>
-    createPrismaSource({ model: db.issue, schema: z.object(shape), scope: () => ({}), columns })
+    createPrismaSource({
+      ...dialect,
+      model: db.issue,
+      schema: z.object(shape),
+      scope: () => ({}),
+      columns,
+    })
   assert.throws(make({ title: z.string() }), /needs an `id`/)
   assert.throws(make({ id: z.number(), meta: z.object({ a: z.string() }) }), /can't be shown/)
   assert.throws(make({ id: z.number(), tags: z.array(z.string()) }), /needs a column of a relation/)
@@ -877,6 +886,7 @@ test.each([
   assert.throws(
     () =>
       createPrismaSource({
+        ...dialect,
         model: db.issue,
         schema: z.object({ id: z.number(), title }),
         scope: () => ({}),
@@ -889,6 +899,7 @@ test("a schema that rewrites the whole item is refused", () => {
   assert.throws(
     () =>
       createPrismaSource({
+        ...dialect,
         model: db.issue,
         schema: z.object({ id: z.number(), title: z.string() }).overwrite((item) => item),
         scope: () => ({}),
@@ -932,6 +943,7 @@ test("a search of few words is the database's, within another too", async () => 
 
 test("a page is never more than one query takes", async () => {
   const wide = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema,
     scope: () => ({}),
@@ -944,6 +956,7 @@ test("a page is never more than one query takes", async () => {
 test("conditions matched here share what they read", async () => {
   let reads = 0
   const counted = createPrismaSource({
+    ...dialect,
     model: {
       count: (args) => db.issue.count(args),
       findMany: (args) => {
@@ -962,6 +975,7 @@ test("conditions matched here share what they read", async () => {
 
 test("a field of too many values is not grouped by", async () => {
   const few = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema,
     scope: () => ({}),

@@ -15,3 +15,4 @@ Un fichier par décision, numéroté, avec : contexte, décision, conséquences.
 - [0011 — Une couche serveur](0011-une-couche-serveur.md)
 - [0012 — Le builder du site](0012-le-builder-du-site.md)
 - [0013 — Le builder à la manière de shadcn](0013-le-builder-a-la-maniere-de-shadcn.md)
+- [0014 — La couche serveur est éprouvée sur SQLite et sur PostgreSQL](0014-deux-bases-de-test.md)

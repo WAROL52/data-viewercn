@@ -158,6 +158,13 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 - Une réponse groupée compte chaque groupe : un champ à très nombreuses valeurs coûte autant de requêtes.
 - La parité client / serveur du langage `q` repose sur une même liste de requêtes jouée par les deux (`src/server/source.test.ts`) : une syntaxe nouvelle doit y être ajoutée.
 
+## PostgreSQL
+
+Les suites de `src/server` tournent sur SQLite et sur PostgreSQL 18 (`pnpm run test:postgres`, ADR 0014). La source se crée avec `mode: "insensitive"`.
+
+- **Enums natifs** : déclarés `z.enum`. Ceux du modèle lui-même sont reconnus (`prisma.issue.fields`) ; ceux lus à travers une relation se nomment dans `enums`. Un enum n'est jamais comparé à `""` ni à une valeur qu'il n'a pas (la base refuserait la requête).
+- **Ordre du texte** : celui de la collation de la base. Le navigateur ordonne par code de caractère ; une colonne ou une base en `C.UTF-8` donne le même ordre, et c'est la base de test. Avec une collation linguistique, l'ordre est celui de la base.
+
 ## Reporté
 
 Aucune question reportée.

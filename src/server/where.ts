@@ -68,14 +68,16 @@ export function needsExact(
 
 /**
  * A wider clause than the condition, to read fewer rows for it: `LIKE` on what starts a value,
- * when it has no letter it would mind the case of. Everything, when there is none.
+ * when the database leaves its case aside as the browser does (`mode`, or ASCII letters).
+ * Everything, when there is none.
  */
 export function narrowWhere(cond: Cond, described: Described, options: FilterOptions): Where {
   const columns = [...described.columns.values()].filter((c) => c.def.type === "text")
   const held = (text: string, clause: "startsWith" | "contains", among: Column[]): Where => {
     const head = text.split("*")[0] as string
-    return head && ASCII.test(head)
-      ? or(among.map((column) => place(column, { [clause]: head })))
+    const flags = options.mode ? { mode: options.mode } : {}
+    return head && (options.mode || ASCII.test(head))
+      ? or(among.map((column) => place(column, { [clause]: head, ...flags })))
       : ALL
   }
   if (cond.type === "text") return held(cond.text, "contains", columns)
@@ -100,7 +102,7 @@ export const place = (column: Column, clause: unknown): Where => {
 /** The rows with no value for this column. */
 export function emptyWhere(column: Column): Where {
   if (column.many) return { [column.relation as string]: { none: {} } }
-  const text = column.def.type === "text" || column.def.type === "select"
+  const text = !column.enum && (column.def.type === "text" || column.def.type === "select")
   const blank = text ? [{ [column.name]: "" }] : []
   if (column.relation)
     return or([
@@ -299,6 +301,9 @@ export function valueWhere(described: Described, key: string, value: string): Wh
   if (type === "boolean") return place(column, { equals: value === "true" })
   if (type === "number")
     return Number.isFinite(Number(value)) ? place(column, { equals: Number(value) }) : NONE
+  // A request names any value: an enum of the database refuses the ones it doesn't have.
+  if (column.enum && !(column.def.options as SelectOption[]).some((o) => o.value === value))
+    return NONE
   if (type !== "date") return place(column, { equals: value })
   const unit = unitOfBucket(value)
   if (unit === "day") return onDate(column, "eq", value)

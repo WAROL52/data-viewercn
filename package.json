@@ -7,10 +7,11 @@
   "description": "Vues de données (Table, Board, Roadmap, Chart, Dashboard) distribuées comme code source via un registry shadcn.",
   "scripts": {
     "test": "vitest run",
-    "generate": "pnpm --filter data-viewercn-playground exec prisma generate",
+    "generate": "pnpm --filter data-viewercn-playground run generate",
     "typecheck": "pnpm run generate && tsc -p tsconfig.model.json && tsc -p tsconfig.json && tsc -p tsconfig.site.json",
     "biome": "biome ci .",
     "coverage": "vitest run --coverage",
+    "test:postgres": "node scripts/test-postgres.mjs --coverage",
     "check": "pnpm run typecheck && pnpm run biome && pnpm run coverage",
     "registry": "node scripts/build-registry.mjs",
     "test:install": "node scripts/check-install.mjs",

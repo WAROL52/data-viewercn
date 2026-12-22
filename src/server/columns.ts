@@ -24,6 +24,8 @@ export interface Column {
   nullable: boolean
   /** A date stored as a date and time, not as `YYYY-MM-DD` text. */
   datetime: boolean
+  /** An enum of the database, which can only be compared with its own values. */
+  enum: boolean
   def: FieldDef
 }
 
@@ -126,6 +128,7 @@ export function describe(
       many,
       nullable: outer.nullable || !json.required?.includes(key),
       datetime: inner.format === "date-time",
+      enum: false,
       def: fields[key] as FieldDef,
     })
   }
