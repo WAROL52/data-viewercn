@@ -146,6 +146,10 @@ Une requête vient d'un navigateur qui peut envoyer n'importe quoi.
 - **SQLite prend 998 valeurs par requête.** Aucune liste d'`id` trouvés n'est redonnée à la base, et les lignes sont lues par paquets de 900 ; une page est plafonnée à 899.
 - Une requête refusée lève `RequestError` (réponse 400 dans l'exemple) : curseur étranger, limites dépassées.
 
+## Hôtes
+
+La source ne connaît pas HTTP : `query(corps, contexte, { signal })`. L'hôte authentifie, répond 400 à une `RequestError` et passe le signal de la requête ; une requête abandonnée ne lit plus rien après la requête SQL en cours. Éprouvé sur les deux bases avec Hono 4 et 5 et un routeur oRPC 1 (`src/server/hosts.test.ts`), avec un vrai aller-retour `Request`/`Response`.
+
 ## Constaté à l'implémentation (Prisma 7.10.1, SQLite)
 
 - Le curseur de Prisma est juste avec des valeurs vides dans le tri (sans `LIMIT`, voir plus haut), mais s'arrête après les premières lignes quand le tri passe par une relation. Sur un élément supprimé il ne renvoie rien ; sur un élément sorti du filtre il continue.

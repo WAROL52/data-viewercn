@@ -181,6 +181,23 @@ const otherWhere = (described: Described, column: Column): Where =>
         })),
       )
 
+/** What a request given up no longer does: ask the database anything. */
+function until(model: PrismaModel, signal: AbortSignal): PrismaModel {
+  const ask =
+    <Arguments extends unknown[], Answer>(run: (...args: Arguments) => Answer) =>
+    (...args: Arguments): Answer => {
+      signal.throwIfAborted()
+      return run(...args)
+    }
+  const { aggregate, groupBy } = model
+  return {
+    findMany: ask((args) => model.findMany(args)),
+    count: ask((args) => model.count(args)),
+    ...(aggregate ? { aggregate: ask((args) => aggregate.call(model, args)) } : {}),
+    ...(groupBy ? { groupBy: ask((args) => groupBy.call(model, args)) } : {}),
+  }
+}
+
 export function createPrismaSource<Context = void>(options: PrismaSourceOptions<Context>) {
   const { model, schema, scope } = options
   const described = describe(schema, options.columns, options.fields)
@@ -272,6 +289,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
    * is kept of it.
    */
   async function scan(
+    db: PrismaModel,
     where: Where,
     wanted: Column[],
     each: (items: Item[]) => void,
@@ -279,7 +297,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     if (where === NONE) return
     let last: unknown
     do {
-      const run = (await model.findMany({
+      const run = (await db.findMany({
         where: last === undefined ? where : and([where, { id: { gt: last } }]),
         select: select(wanted),
         orderBy: [{ id: "asc" }],
@@ -290,9 +308,9 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     } while (last !== undefined)
   }
 
-  async function read(where: Where, wanted: Column[]): Promise<Item[]> {
+  async function read(db: PrismaModel, where: Where, wanted: Column[]): Promise<Item[]> {
     const items: Item[] = []
-    await scan(where, wanted, (run) => items.push(...run))
+    await scan(db, where, wanted, (run) => items.push(...run))
     return items
   }
 
@@ -300,18 +318,18 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
    * The rows a request reads from: those of a clause, and among them those matched here. They are
    * not given back to the database as a list of ids: SQLite takes 998 values in a query.
    */
-  function reader(kept: Set<unknown> | undefined) {
+  function reader(db: PrismaModel, kept: Set<unknown> | undefined) {
     const among = (items: Item[]): Item[] =>
       kept ? items.filter((item) => kept.has(item.id)) : items
     const held = async (where: Where, wanted: Column[]): Promise<Item[]> =>
-      among(await read(where, wanted))
+      among(await read(db, where, wanted))
     const count = async (where: Where): Promise<number> => {
       if (where === NONE) return 0
-      return kept ? (await held(where, [])).length : await model.count({ where })
+      return kept ? (await held(where, [])).length : await db.count({ where })
     }
     const each = (where: Where, wanted: Column[], done: (items: Item[]) => void): Promise<void> =>
-      scan(where, wanted, (items) => done(among(items)))
-    return { kept, read: held, each, count }
+      scan(db, where, wanted, (items) => done(among(items)))
+    return { db, kept, read: held, each, count }
   }
   type Reader = ReturnType<typeof reader>
 
@@ -404,7 +422,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const at = start.a === undefined ? -1 : ids.indexOf(start.a)
     const from = at >= 0 ? at + 1 : start.a === undefined ? start.n : Math.max(start.n - 1, 0)
     const wanted = ids.slice(from, from + limit)
-    const found = (await model.findMany({
+    const found = (await data.db.findMany({
       where: and([where, { id: { in: wanted } }]),
       select: select([...columns.values()]),
     })) as Row[]
@@ -445,7 +463,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
         if (!(await data.count(and([within, { id: a }])))) from = { skip: n - 1 }
         else if (cursorable) from = { cursor: { id: a }, skip: 1 }
       }
-      const read = (await model.findMany({
+      const read = (await data.db.findMany({
         where: within,
         select: wanted,
         orderBy,
@@ -492,10 +510,10 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     }
     // The database counts the values of a column of the model. It can't go through a relation, nor
     // by day where it keeps the time; and counting each option would read matched rows again.
-    if (model.groupBy && !data.kept && !column.relation && !column.datetime && where !== NONE) {
+    if (data.db.groupBy && !data.kept && !column.relation && !column.datetime && where !== NONE) {
       // Empty values are two at most (null and ""): two more rows say there are too many.
       const take = maxGroups + 2
-      const rows = (await model.groupBy({
+      const rows = (await data.db.groupBy({
         by: [column.name],
         where,
         _count: { _all: true },
@@ -522,9 +540,9 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const { type } = column.def
     const known =
       type === "number" || (column.datetime && (wanted.op === "min" || wanted.op === "max"))
-    if (model.aggregate && !data.kept && !column.relation && known && where !== NONE) {
+    if (data.db.aggregate && !data.kept && !column.relation && known && where !== NONE) {
       const key = `_${wanted.op}`
-      const answer = (await model.aggregate({ where, [key]: { [column.name]: true } })) as Row
+      const answer = (await data.db.aggregate({ where, [key]: { [column.name]: true } })) as Row
       const value = (answer[key] as Row)[column.name]
       return value instanceof Date
         ? value.toISOString().slice(0, 10)
@@ -572,8 +590,17 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     return groups
   }
 
-  /** `request` is what the browser sent: a `ViewRequest`, which is checked here. */
-  async function query(request: unknown, context: Context): Promise<ViewResponse> {
+  /**
+   * `request` is what the browser sent: a `ViewRequest`, which is checked here. A `signal`, that of
+   * the HTTP request, stops the reading once nobody waits for the answer.
+   */
+  async function query(
+    request: unknown,
+    context: Context,
+    { signal }: { signal?: AbortSignal } = {},
+  ): Promise<ViewResponse> {
+    signal?.throwIfAborted()
+    const db = signal ? until(model, signal) : model
     const parsed = requestSchema.safeParse(request)
     if (!parsed.success) throw new RequestError(`data-viewercn: ${z.prettifyError(parsed.error)}`)
     const asked = parsed.data
@@ -603,7 +630,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
         return queryWhere(parsedQuery, described, filter)
       const where = and([allowed, narrowed(parsedQuery, filter)])
       const key = JSON.stringify(where)
-      const items = reads.get(key) ?? (await read(where, [...columns.values()]))
+      const items = reads.get(key) ?? (await read(db, where, [...columns.values()]))
       reads.set(key, items)
       const found = items.filter((item) => matchQuery(parsedQuery, item, fields, filter))
       // A few are named to the database, which then counts, orders and adds up by itself.
@@ -619,7 +646,7 @@ export function createPrismaSource<Context = void>(options: PrismaSourceOptions<
     const filtered = and([allowed, bounds, await matching(asked.q)])
     const sliced = and([filtered, holding(asked.slice)])
     const listed = and([sliced, holding(asked.only)])
-    const data = reader(kept)
+    const data = reader(db, kept)
 
     const groupColumn = asked.group ? columns.get(asked.group) : undefined
     const grouped = groupColumn && !groupColumn.many ? groupColumn : undefined

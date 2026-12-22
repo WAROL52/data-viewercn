@@ -79,6 +79,18 @@ export default function Page() {
       </p>
       <Example file="server.ts" />
 
+      <h2>Derrière Hono ou oRPC</h2>
+      <p>
+        La source ne dépend d'aucun serveur : elle prend le corps reçu, ce que votre
+        authentification sait du lecteur, et rend la réponse. Trois choses restent à l'hôte :
+        répondre 400 à une <code>RequestError</code>, ne jamais prendre le lecteur dans le corps, et
+        passer le <code>signal</code> de la requête pour arrêter la lecture quand le navigateur
+        abandonne (la requête SQL déjà partie, elle, se termine). Les deux exemples sont éprouvés
+        sur PostgreSQL, avec Hono 4 et 5 et oRPC 1.
+      </p>
+      <Example file="server-hono.ts" />
+      <Example file="server-orpc.ts" />
+
       <h2>La route d'écriture</h2>
       <p>
         La source ne fait que lire : l'écriture est la vôtre, avec la même portée. Un message

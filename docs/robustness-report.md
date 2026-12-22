@@ -71,3 +71,11 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 **Vérifications** : mutation (portée retirée du filtre : 9 tests rouges, puis restaurée) ; fuzz à plus de graines que la CI (SQLite : 5 graines × 800, Postgres : 4 × 500) sans échec.
 
 **Limites** : le différentiel porte sur 40 lignes et un schéma ; l'écart documenté du texte libre après un signe rare (`_`, `+`, `#`…) n'est pas levé ; une ligne supprimée entre deux lectures raccourcit la page.
+
+## R4 — hôtes Hono et oRPC
+
+**Fait** : `source.query(request, context, { signal })` ; `src/server/hosts.test.ts` (Hono 4.13.26, Hono 5.0.3, oRPC 1.17.4 avec son client : vue du lecteur, pagination, corps invalide → 400, non authentifié sans aucune lecture, requête abandonnée) sur les deux bases ; exemples typés `site/examples/server-hono.ts` et `server-orpc.ts`, page « Serveur », référence du skill, conception.
+
+**Décisions** : D15 (signal), D16 (versions d'hôtes). Hono 5 est paru le mois de ces travaux : les deux majeures sont testées, dans des versions qui respectent l'âge minimal de publication de pnpm (aucune exception).
+
+**Limites** : l'annulation ne coupe pas la requête SQL partie (Prisma ne le permet pas) ; aucun serveur n'écoute un port dans ces tests (`app.request`, `handler.handle`) : le trajet réseau est couvert par le scénario R5.

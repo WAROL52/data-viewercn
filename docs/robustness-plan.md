@@ -102,3 +102,8 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 
 - **D13. Fuzz à graine fixe** (`src/test/fuzz.ts`) : `FUZZ_SEED` et `FUZZ_RUNS` la changent ; un échec imprime la graine, le numéro du cas et l'entrée. Trois propriétés : aucune erreur autre que `RequestError` sur une requête quelconque ; même réponse que le navigateur sur un filtre et un tri quelconques ; la réponse d'un locataire est la même que les données de l'autre existent ou non.
 - **D14. Un nom de champ n'est que ce que les champs déclarent** (`Object.hasOwn`), dans le modèle comme sur le serveur.
+
+### R4 (2026-12-23)
+
+- **D15. `source.query(request, context, { signal })`** : une requête abandonnée par le client ne lit plus rien de la base après la requête en cours (les lectures longues se font par paquets). Prisma ne sait pas annuler la requête SQL déjà partie.
+- **D16. Hôtes éprouvés** : Hono 4 (la version en place dans la plupart des projets) et Hono 5 (la dernière) par les mêmes tests, et un routeur oRPC 1.x, avec un vrai aller-retour (client, `Request`, `Response`) sur les deux bases.

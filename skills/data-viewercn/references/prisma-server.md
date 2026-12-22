@@ -89,6 +89,35 @@ Guarantees to keep intact: the schema *chooses* fields, it does not rewrite them
 
 Prisma type mapping: `DateTime` → `z.date()` (the field is a `YYYY-MM-DD` date) or `z.iso.date()` for a text date; `Decimal`/`BigInt` → `z.number()` (precision beyond 2^53 is lost); `Boolean/String/Int/Float` → the same-named zod type; fixed values → `z.enum()`. `z.string()` on a DateTime column throws an error that says so.
 
+## Behind Hono or oRPC
+
+The source depends on no server: give it the received body, what your authentication knows of the reader, and the request's `signal` (it stops reading once the client gives up; the SQL query already sent still ends). `RequestError` is a 400; the reader never comes from the body.
+
+```ts
+// Hono
+app.post("/issues/query", async (c) => {
+  const body = await c.req.json().catch(() => null)
+  return c.json(await source.query(body, { userId: c.get("userId") }, { signal: c.req.raw.signal }))
+})
+app.onError((error, c) =>
+  error instanceof RequestError
+    ? c.json({ message: error.message }, 400)
+    : c.json({ message: "Something broke" }, 500),
+)
+
+// oRPC
+const query = signedIn.input(z.unknown()).handler(async ({ input, context, signal }) => {
+  try {
+    return await source.query(input, { userId: context.userId }, signal ? { signal } : {})
+  } catch (error) {
+    if (error instanceof RequestError) throw new ORPCError("BAD_REQUEST", { message: error.message })
+    throw error
+  }
+})
+```
+
+On the client, `load` calls the procedure instead of `fetch`: `const load = (request, { signal }) => client.issues.query(request, { signal })`. A `Date`-free, plain JSON answer crosses both.
+
 ## The write route (yours)
 
 The source never writes. Apply the same visibility as the reads, and return a message to refuse:
