@@ -10,6 +10,10 @@ import {
   type JsonSchemaProperty,
 } from "../model/fields"
 
+/** The bounds of an `Int` column, and of what a number of JSON holds exactly. */
+export const INT = [-2147483648, 2147483647] as const
+export const BIG = [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER] as const
+
 /** Where a field is read: a column (`"estimate"`), or a column of a relation (`"assignee.name"`). */
 export type ColumnMap = Record<string, string>
 
@@ -24,6 +28,13 @@ export interface Column {
   nullable: boolean
   /** A date stored as a date and time, not as `YYYY-MM-DD` text. */
   datetime: boolean
+  /**
+   * A type of the database that is only compared with what it can hold: an enum with its own
+   * values, a uuid with a whole one. Neither holds an empty text.
+   */
+  strict?: "enum" | "uuid"
+  /** The bounds of a column of whole numbers: nothing else is asked of it. */
+  range?: readonly [number, number]
   def: FieldDef
 }
 
@@ -57,6 +68,8 @@ function rewrites(schema: z.core.$ZodType): boolean {
 }
 
 interface Node extends JsonSchemaProperty {
+  minimum?: number
+  maximum?: number
   anyOf?: Node[]
   items?: Node
 }
@@ -115,7 +128,7 @@ export function describe(
     if (path.length > 2 || (many && path.length !== 2))
       throw new Error(
         many
-          ? `data-viewercn: list "${key}" needs a column of a relation, as "relation.column"`
+          ? `data-viewercn: list "${key}" needs a column of a relation, as "relation.column": a list is read through a relation, not from a column of its own`
           : `data-viewercn: field "${key}" can go through one relation at most`,
       )
     fields[key] = many ? { ...def, sortable: false } : def
@@ -126,6 +139,11 @@ export function describe(
       many,
       nullable: outer.nullable || !json.required?.includes(key),
       datetime: inner.format === "date-time",
+      ...(inner.format === "uuid" || inner.format === "guid" ? { strict: "uuid" as const } : {}),
+      // What zod writes for `z.int32()`: how a column of a relation says it is one.
+      ...(inner.type === "integer" && inner.minimum === INT[0] && inner.maximum === INT[1]
+        ? { range: INT }
+        : {}),
       def: fields[key] as FieldDef,
     })
   }

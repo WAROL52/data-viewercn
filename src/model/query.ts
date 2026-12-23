@@ -4,6 +4,7 @@ import {
   type FieldDef,
   type Fields,
   type Item,
+  isDateBound,
   optionLabel,
   valueKey,
 } from "./fields"
@@ -186,7 +187,8 @@ const slug = (s: string): string => lower(s).replaceAll(" ", "-")
 
 /** The key of the field `name` means: its key, or its label written with dashes, in any case. */
 export function resolveField(name: string, fields: Fields): string | undefined {
-  if (name in fields) return name
+  // Only what was declared: an object also answers to `constructor` and `__proto__`.
+  if (Object.hasOwn(fields, name)) return name
   const wanted = lower(name)
   return Object.entries(fields).find(
     ([key, def]) => lower(key) === wanted || slug(def.label ?? key) === wanted,
@@ -233,8 +235,10 @@ function iteration(def: FieldDef, value: string, today: string): string | undefi
 function meaning(def: FieldDef | undefined, wanted: string, ctx: Context): string {
   if (wanted === "@me") return ctx.me ?? wanted
   if (def?.type === "date") return resolveRelativeDate(wanted, ctx.today)
-  if (def?.type === "boolean")
-    return { yes: "true", no: "false" }[lower(wanted) as "yes" | "no"] ?? wanted
+  if (def?.type === "boolean") {
+    const word = lower(wanted)
+    return word === "yes" ? "true" : word === "no" ? "false" : wanted
+  }
   if (def?.type === "select")
     return (
       iteration(def, wanted, ctx.today) ??
@@ -253,8 +257,10 @@ function equals(def: FieldDef | undefined, cell: string, wanted: string, ctx: Co
   return like(cell, value) || like(optionLabel(def, cell), value)
 }
 
+/** `NaN`, which is neither before nor after, for what bounds no date. */
 function order(def: FieldDef | undefined, cell: string, wanted: string, ctx: Context): number {
-  return compareValues(def, cell, meaning(def, wanted, ctx))
+  const bound = meaning(def, wanted, ctx)
+  return def?.type === "date" && !isDateBound(bound) ? Number.NaN : compareValues(def, cell, bound)
 }
 
 function compare(
@@ -302,7 +308,8 @@ function matchField(
     resolveField(c.field, fields) ??
     (lower(c.field) === "last-updated" ? resolveField("updated", fields) : undefined)
   const def = key ? fields[key] : undefined
-  const values = cells(def, item[key ?? c.field])
+  const name = key ?? c.field
+  const values = cells(def, Object.hasOwn(item, name) ? item[name] : undefined)
   if (c.op === "set") return values.length > 0
   return values.some((cell) => compare(c, def, cell, ctx))
 }
@@ -336,8 +343,10 @@ function matchText(text: string, item: Item, fields: Fields): boolean {
   // Stars side by side, or at the end, ask for nothing more.
   const [first = "", ...rest] = folded(text).split("*")
   const parts = [first, ...rest.filter(Boolean)]
+  // A list is looked into value by value: what joins them on screen is in none.
   return Object.entries(fields).some(
-    ([key, def]) => def.type === "text" && startsAWord(folded(valueKey(def, item[key])), parts),
+    ([key, def]) =>
+      def.type === "text" && cells(def, item[key]).some((cell) => startsAWord(folded(cell), parts)),
   )
 }
 

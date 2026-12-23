@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Status {
+  todo
+  doing
+  done
+}
+
+model Issue {
+  id       Int    @id @default(autoincrement())
+  tenant   String
+  title    String
+  status   Status
+  estimate Int
+
+  @@index([tenant, id])
+  @@index([tenant, title, id])
+}

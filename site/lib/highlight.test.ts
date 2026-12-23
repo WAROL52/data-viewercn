@@ -18,6 +18,7 @@ describe("highlight", () => {
       bash: "pnpm dlx shadcn@latest add x",
       css: ":root { --a: #fff; }",
       json: '{ "a": 1 }',
+      sql: 'CREATE INDEX ON "Ticket" (project, id);',
       ts: "const a: number = 1",
       tsx: '<DataViewer locale="fr" />',
     }

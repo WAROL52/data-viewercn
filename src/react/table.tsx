@@ -206,7 +206,9 @@ export function TableView(): ReactNode {
             </parts.Header>
           ))}
           {/* biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useSemanticElements: the grid primitive owns focus; this header only names the Open column */}
-          <div role="columnheader" aria-label={t("common.actions")} />
+          <div role="columnheader">
+            <span className="sr-only">{t("common.actions")}</span>
+          </div>
         </parts.Row>
         {virtual.shown.map(({ index, gap }) => {
           const row = model.rows[index] as TableRow

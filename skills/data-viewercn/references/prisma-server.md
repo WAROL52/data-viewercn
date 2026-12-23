@@ -1,6 +1,6 @@
 # Server-side views with Prisma
 
-The server adapter answers a view's requests (filter, sort, pages, counts over the whole result, chart data) from Prisma. It only **reads**. Tested with Prisma 7 and SQLite; PostgreSQL is not tested yet.
+The server adapter answers a view's requests (filter, sort, pages, counts over the whole result, chart data) from Prisma. It only **reads**. Tested with Prisma 7 on SQLite and PostgreSQL 18.
 
 ## Install
 
@@ -21,6 +21,28 @@ export default defineConfig({
   datasource: { url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" },
 })
 ```
+
+## PostgreSQL
+
+```bash
+pnpm add @prisma/client@7 @prisma/adapter-pg @tanstack/react-query zod
+```
+
+```ts
+// The session MUST be in UTC: @prisma/adapter-pg 7.10.1 shifts every timestamptz otherwise.
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL, options: "-c TimeZone=UTC" })
+createPrismaSource({ model: db.issue, schema, scope, mode: "insensitive" /* required on PostgreSQL */ })
+```
+
+- Native enums: declare `z.enum`. The model's own are detected; name those read through a relation in `enums: ["role"]`.
+- `@db.Uuid` columns: declare `z.uuid()`, never `z.string()`. They are not part of the free text.
+- `Int`/`BigInt` read through a relation: declare `z.int32()`.
+- `Json` columns and scalar lists (`String[]`) can't be exposed: use a column or a relation.
+- Text is ordered by the database's collation; `C.UTF-8` (or `COLLATE "C"`) gives the browser's order.
+
+## Volume and indexes
+
+Index the scope column first, then each sorted or grouped column, then `id` (`@@index([projectId, title, id])`). Descending sorts on nullable columns need `CREATE INDEX ... (projectId, estimate DESC NULLS LAST, id)` in a migration; free-text search needs a `pg_trgm` GIN index. A column required in the zod schema must be `NOT NULL` in the database. Charts and roadmaps hold one row per result in memory. `maxGroups` (200) bounds groups, board columns and slices.
 
 ## The source and the read route
 
@@ -66,6 +88,35 @@ export async function POST(request: Request) {
 Guarantees to keep intact: the schema *chooses* fields, it does not rewrite them (a `transform` is rejected; to hide a value expose another column); `scope` is mandatory and is ANDed into every read; a filter holds at most 100 conditions and a grouping at most 200 values.
 
 Prisma type mapping: `DateTime` → `z.date()` (the field is a `YYYY-MM-DD` date) or `z.iso.date()` for a text date; `Decimal`/`BigInt` → `z.number()` (precision beyond 2^53 is lost); `Boolean/String/Int/Float` → the same-named zod type; fixed values → `z.enum()`. `z.string()` on a DateTime column throws an error that says so.
+
+## Behind Hono or oRPC
+
+The source depends on no server: give it the received body, what your authentication knows of the reader, and the request's `signal` (it stops reading once the client gives up; the SQL query already sent still ends). `RequestError` is a 400; the reader never comes from the body.
+
+```ts
+// Hono
+app.post("/issues/query", async (c) => {
+  const body = await c.req.json().catch(() => null)
+  return c.json(await source.query(body, { userId: c.get("userId") }, { signal: c.req.raw.signal }))
+})
+app.onError((error, c) =>
+  error instanceof RequestError
+    ? c.json({ message: error.message }, 400)
+    : c.json({ message: "Something broke" }, 500),
+)
+
+// oRPC
+const query = signedIn.input(z.unknown()).handler(async ({ input, context, signal }) => {
+  try {
+    return await source.query(input, { userId: context.userId }, signal ? { signal } : {})
+  } catch (error) {
+    if (error instanceof RequestError) throw new ORPCError("BAD_REQUEST", { message: error.message })
+    throw error
+  }
+})
+```
+
+On the client, `load` calls the procedure instead of `fetch`: `const load = (request, { signal }) => client.issues.query(request, { signal })`. A `Date`-free, plain JSON answer crosses both.
 
 ## The write route (yours)
 

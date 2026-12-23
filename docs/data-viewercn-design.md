@@ -192,6 +192,8 @@ Rejetées : B pollue `q` et ne sauvegarde pas l'état propre du slice ; C retire
 
 Rejetées : B appauvrit l'UX ; C promet à l'UI un tri que le back ne sait peut-être pas faire.
 
+Précisions du 2026-12-23 (le fuzz les a imposées, serveur et navigateur d'accord) : une borne qui n'est pas un jour réel (`due:<bientot`, `2026-02-31`) ne garde rien ; le texte libre cherche dans chaque valeur d'une liste, jamais à cheval sur deux ; un nom de champ n'est que ce que les champs déclarent (`constructor` est un champ inconnu).
+
 ### Q21. Opérateurs logiques dans `q` (durable)
 
 **Décision : A.** ET implicite entre conditions (ou `AND` explicite), `OR` entre groupes de conditions, `-` ou Exclude pour exclure ; pas de parenthèses en v1 ; l'AST est un arbre dès le départ pour pouvoir les ajouter sans changer le format des URL. La popup d'aide propose, après la liste des champs, AND, OR et Exclude. Chaque condition s'affiche comme un petit badge discret avec une croix au survol et une croix à droite pour tout effacer.
@@ -338,7 +340,10 @@ Rejetées : B oblige chaque projet à refaire un conteneur accessible ; C ne per
 - **SSR / CSR** : `useViewState` reçoit `search` et `navigate` du routeur ; le serveur rend la page pour la `search` reçue et le client reprend la main (ADR 0007). Le dossier `playground/` (Next 16, App Router) expose `/ssr`, `/csr` et `/hybrid`.
 - **Syntaxe de tri dans l'URL** : `sort=<champ>:<asc|desc>`, plusieurs règles séparées par une virgule.
 - **Tests (ADR 0006)** : Vitest, jsdom, Testing Library ; chaque primitive a un test `mount`, `checkServer` et `createAgent`, et a passé une vérification par mutation.
-- **Navigateur réel** : `pnpm run test:browser` (agent-browser) rejoue les parcours clavier et souris et mesure les contrastes.
+- **Navigateur réel** : `pnpm run test:browser` (agent-browser) rejoue les parcours clavier et souris, mesure les contrastes, passe axe (WCAG 2.1 A et AA, et ses bonnes pratiques) sur chaque layout et vérifie que des données hostiles (`playground/app/edge`) n'élargissent pas la page, de gauche à droite comme de droite à gauche.
+- **Accessibilité** : une liste d'onglets ne contient que des onglets et une carte (`option`) aucun contrôle. Le « … » d'un onglet et celui d'une carte servent au pointeur et sont cachés aux lecteurs d'écran ; au clavier, les options de la vue ouverte sont un bouton après les onglets, visible quand il a le focus, et le menu d'une carte s'ouvre par Maj+F10. Deux règles d'axe sont écartées : `heading-order` (les titres autour de la vue sont à la page) et `label-content-name-mismatch` (expérimentale : une carte est nommée par son titre, pas par tous les champs qu'elle montre).
+- **Erreurs d'un serveur** : ce qui échoue le dit avec « Retry » (la vue, une colonne, un bloc, les chiffres d'un dashboard) ; un bloc « stat » en échec n'affiche aucun nombre. Une requête que la vue n'attend plus est abandonnée (`signal`), sans message.
+- **Données** : un `id` est un item ; donné deux fois, la dernière valeur gagne, à la première place (`uniqueItems`), comme entre deux pages d'un serveur. Une cellule de texte ou de nombre suit la direction de sa valeur et se coupe à sa fin.
 - **Reste à faire** : rendre le focus après la suppression d'une section ou d'un bloc ;  éditeur à liste pour les champs `select` dans la table.
 
 ## Le builder

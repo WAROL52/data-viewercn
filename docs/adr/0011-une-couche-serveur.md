@@ -17,3 +17,4 @@ L'adaptateur Prisma (`docs/prisma-adapter-design.md`) s'exécute sur le serveur 
 - `pnpm run test` et `pnpm run typecheck` génèrent le client Prisma du playground.
 - Le curseur de Prisma n'est utilisé que pour les ordres qui ne passent pas par une relation, où il perd des lignes (constaté sur Prisma 7.10.1 et SQLite) ; le jeton opaque porte aussi un décalage pour les autres cas, et quand l'élément repère a quitté le filtre.
 - `%` et `_` ne sont pas échappés par Prisma : les conditions qui en contiennent sont résolues en lisant les lignes, comme le navigateur les compare.
+- Les mêmes suites tournent sur PostgreSQL (ADR 0014).

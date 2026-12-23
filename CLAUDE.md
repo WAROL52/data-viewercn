@@ -5,7 +5,10 @@
 - Le gestionnaire de paquets est **pnpm**. N'utilisez pas npm (pas de `package-lock.json`).
 - `pnpm install` : installer les dépendances (`--frozen-lockfile` en CI).
 - `pnpm run check` : typecheck, biome, tests et couverture. À lancer avant tout commit.
+- `pnpm run test:postgres` : les suites de `src/server` sur PostgreSQL (démarre son conteneur `data-viewercn-test-pg`, port 54329 ; `TEST_DATABASE_URL` désigne un autre serveur), avec 100 % de couverture (ADR 0014).
 - `pnpm run test:browser` : parcours clavier, souris et contrastes dans un vrai navigateur (`agent-browser` installé ; construit le playground, voir `PLAYGROUND_PORT`).
+- `pnpm run test:monorepo` : data-viewercn dans un paquet d'un monorepo (CLI shadcn, typecheck, `next build`, PostgreSQL, navigateur ; ADR 0015).
+- `pnpm run test:latest` : les dépendances surveillées à leur dernière version, dans une copie (`docs/update-policy.md`).
 - `pnpm run test:install` : installe chaque item de `registry.json` dans un projet vide avec le CLI shadcn, puis compile (accès réseau npm requis).
 
 ## Règles du dépôt
@@ -22,7 +25,7 @@
 
 ## Tests
 
-- Vitest (ADR 0006) : `pnpm run test` ; projet `model` en node, projet `ui` en jsdom (`src/test/setup.ts`), projet `server` sur une vraie base SQLite (`src/test/prisma-setup.ts`). Les composants React sont en `.tsx` et se testent avec Testing Library, `@testing-library/user-event` et le `Harness` de `src/react/harness.tsx`.
+- Vitest (ADR 0006) : `pnpm run test` ; projet `model` en node, projet `ui` en jsdom (`src/test/setup.ts`), projet `server` sur une vraie base SQLite (`src/test/prisma-setup.ts`) ; `vitest.postgres.config.ts` rejoue ces suites sur PostgreSQL (`src/test/database.ts` porte la seule différence). Les composants React sont en `.tsx` et se testent avec Testing Library, `@testing-library/user-event` et le `Harness` de `src/react/harness.tsx`.
 - Ne jamais comparer un élément DOM avec `assert.equal`/`toEqual` : un échec fait formater tout l'arbre jsdom et fige la machine. Utiliser `expect(element === null).toBe(true)`.
 - Lancer un fichier à la fois avec des limites : `nice -n 19 timeout -s KILL 90 npx vitest run --project ui <fichier>`.
 - Après une exécution avec `--coverage`, supprimer `coverage/` si on l'a produit à la main.

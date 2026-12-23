@@ -14,7 +14,7 @@ import {
 import { type ViewerChangeDetails, viewer } from "../core/viewer/viewer"
 /** The data viewer root: the view state, the visible items, translations and the item commit, for every layout below it. */
 import { type Calendar, closedDate } from "../model/calendar"
-import { runView, type ViewResult } from "../model/engine"
+import { runView, uniqueItems, type ViewResult } from "../model/engine"
 import type { Fields, Item } from "../model/fields"
 import {
   createTranslator,
@@ -160,7 +160,7 @@ export interface DataViewerProps extends Omit<PartProps<"section">, "children" |
 
 export function DataViewer({
   fields,
-  items = NO_ITEMS,
+  items: given = NO_ITEMS,
   result,
   pages,
   value,
@@ -177,6 +177,8 @@ export function DataViewer({
   children,
   ...props
 }: DataViewerProps): ReactNode {
+  // What the layouts and the editor look up by id (`uniqueItems`).
+  const items = useMemo(() => uniqueItems(given), [given])
   const handle = usePrimitive(viewer, { value, onValueChange, label: props["aria-label"] })
   const [openView, setOpenView] = useState<OpenView>()
   const translate = useMemo(

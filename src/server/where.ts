@@ -2,7 +2,7 @@
  * A view's filter and sort as Prisma arguments, meaning what they mean in the browser
  * (`model/query.ts`). Pure: nothing is read.
  */
-import { dateBucket, type SelectOption, unitOfBucket } from "../model/fields"
+import { dateBucket, isDateBound, type SelectOption, unitOfBucket } from "../model/fields"
 import {
   type Cond,
   type MatchContext,
@@ -36,8 +36,11 @@ export interface FilterOptions extends MatchContext {
   mode?: "insensitive"
 }
 
-/** `%` and `_` are wildcards to `LIKE` and Prisma does not escape them; `*` is one of the view's. */
-const UNSAFE = /[%_]/
+/**
+ * `%` and `_` are wildcards to `LIKE`, `\` escapes them on PostgreSQL, and Prisma escapes none;
+ * `*` is a wildcard of the view's.
+ */
+const UNSAFE = /[%_\\]/
 /** What `LIKE` matches whatever the case: SQLite leaves it aside for ASCII only. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the whole of ASCII
 const ASCII = /^[\x00-\x7f]*$/
@@ -47,35 +50,51 @@ const cased = (text: string): boolean => text.toLowerCase() !== text.toUpperCase
  * Whether the database can't answer a condition as the browser does. One that leaves the case
  * aside (`mode`) only has the wildcards to worry about.
  */
-export function needsExact(
-  cond: Cond,
-  fields: Described["fields"],
-  options: FilterOptions,
-): boolean {
+export function needsExact(cond: Cond, described: Described, options: FilterOptions): boolean {
+  const { fields, columns } = described
   const minds = options.mode !== "insensitive"
   if (cond.type === "text")
-    return UNSAFE.test(cond.text) || cond.text.includes("*") || (minds && !ASCII.test(cond.text))
+    // What begins with a space starts no word the way the clauses of `textWhere` say it.
+    return UNSAFE.test(cond.text) || /^\s|\*/.test(cond.text) || (minds && !ASCII.test(cond.text))
   const key = resolveField(cond.field, fields)
-  if (cond.op === "set" || key === undefined || fields[key]?.type !== "text") return false
+  if (cond.op === "set" || key === undefined) return false
+  // The view reads a date as it is written: `2026-03-*` is a month of days, which no database keeps.
+  if (fields[key]?.type === "date")
+    return cond.op === "eq" && cond.values.some((value) => value.includes("*"))
+  if (fields[key]?.type !== "text") return false
+  // A field that has a type has its column.
+  const uuid = (columns.get(key) as Column).strict === "uuid"
+  // A uuid is only equal to a whole one: the rest is compared as text, here.
+  if (uuid && cond.op !== "eq") return true
   return cond.values.some((written) => {
     const value = meant(written, options)
     if (value.includes("*"))
-      return UNSAFE.test(value) || value.split("*").length > 3 || (minds && !ASCII.test(value))
-    // `=` minds the case.
-    return minds && cond.op === "eq" && cased(value)
+      // A database is asked for one part only: it can't say that two of them don't overlap.
+      return (
+        uuid ||
+        UNSAFE.test(value) ||
+        value.split("*").filter(Boolean).length > 1 ||
+        (minds && !ASCII.test(value))
+      )
+    if (cond.op !== "eq") return false
+    // `=` minds the case; told not to (`ILIKE`), it reads wildcards.
+    return !uuid && (minds ? cased(value) : UNSAFE.test(value))
   })
 }
 
 /**
  * A wider clause than the condition, to read fewer rows for it: `LIKE` on what starts a value,
- * when it has no letter it would mind the case of. Everything, when there is none.
+ * when the database leaves its case aside as the browser does (`mode`, or ASCII letters).
+ * Everything, when there is none.
  */
 export function narrowWhere(cond: Cond, described: Described, options: FilterOptions): Where {
-  const columns = [...described.columns.values()].filter((c) => c.def.type === "text")
+  const columns = searched(described, options)
   const held = (text: string, clause: "startsWith" | "contains", among: Column[]): Where => {
-    const head = text.split("*")[0] as string
-    return head && ASCII.test(head)
-      ? or(among.map((column) => place(column, { [clause]: head })))
+    // What follows a `\` would be read as escaped.
+    const head = text.split(/[*\\]/)[0] as string
+    const flags = options.mode ? { mode: options.mode } : {}
+    return head && (options.mode || ASCII.test(head))
+      ? or(among.map((column) => place(column, { [clause]: head, ...flags })))
       : ALL
   }
   if (cond.type === "text") return held(cond.text, "contains", columns)
@@ -84,8 +103,24 @@ export function narrowWhere(cond: Cond, described: Described, options: FilterOpt
   const column = described.columns.get(
     resolveField(cond.field, described.fields) as string,
   ) as Column
-  return or(cond.values.map((v) => held(meant(v, options), "startsWith", [column])))
+  // Nothing starts a uuid, nor a date a database keeps as one.
+  if (column.strict === "uuid" || column.def.type !== "text") return ALL
+  return or(
+    cond.values.map((written) => {
+      // Its start, and every part it holds between two stars or what `\` would escape.
+      const [first = "", ...inside] = meant(written, options).split(/[*\\]/)
+      // The longest part inside narrows the most.
+      const [longest = ""] = inside.sort((a, b) => b.length - a.length)
+      return and([held(first, "startsWith", [column]), held(longest, "contains", [column])])
+    }),
+  )
 }
+
+/** The columns the free text looks in: a uuid of PostgreSQL has no part to look in. */
+const searched = (described: Described, { mode }: FilterOptions): Column[] =>
+  [...described.columns.values()].filter(
+    (c) => c.def.type === "text" && !(mode && c.strict === "uuid"),
+  )
 
 /** What a word can follow, for the free text to find the start of a word. */
 const BEFORE = [" ", "-", "(", "[", "/", ".", ",", ":", '"', "'"]
@@ -100,7 +135,7 @@ export const place = (column: Column, clause: unknown): Where => {
 /** The rows with no value for this column. */
 export function emptyWhere(column: Column): Where {
   if (column.many) return { [column.relation as string]: { none: {} } }
-  const text = column.def.type === "text" || column.def.type === "select"
+  const text = !column.strict && (column.def.type === "text" || column.def.type === "select")
   const blank = text ? [{ [column.name]: "" }] : []
   if (column.relation)
     return or([
@@ -120,7 +155,6 @@ function not(column: Column | undefined, positive: Where): Where {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const PARTIAL = /^\d{4}(-\d{2})?$/
 const instant = (day: string): Date => new Date(`${day.padEnd(10, "-01")}T00:00:00Z`)
 
 const LAST_INSTANT = Date.parse("9999-12-31T23:59:59.999Z")
@@ -133,11 +167,12 @@ const meant = (written: string, options: FilterOptions): string =>
 
 /** Days compared to a day, or to the start of a month or a year as their text is. */
 function onDate(column: Column, op: Compare, value: string): Where {
-  if (!DAY.test(value) && !PARTIAL.test(value)) return NONE
-  if (Number.isNaN(instant(value).getTime())) return NONE
+  if (!isDateBound(value)) return NONE
   // No day is written as a month is.
   if (op === "eq" && !DAY.test(value)) return NONE
   if (!column.datetime) return place(column, op === "eq" ? { equals: value } : { [op]: value })
+  // No database keeps an instant of the year 0: all it holds come after.
+  if (value.startsWith("0000")) return onUnwritten(column, op, Number.NEGATIVE_INFINITY)
   // A day holds every instant of it.
   const from = instant(value)
   if (!DAY.test(value))
@@ -154,11 +189,21 @@ function onDate(column: Column, op: Compare, value: string): Where {
   return place(column, range)
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A whole uuid, or nothing. A database that leaves the case aside writes them in lower case. */
+function onUuid(column: Column, value: string, mode: FilterOptions["mode"]): Where {
+  return UUID.test(value) ? place(column, { equals: mode ? value.toLowerCase() : value }) : NONE
+}
+
 /** Text as a whole, where `*` stands for anything. */
 function onText(column: Column, value: string, mode: FilterOptions["mode"]): Where {
   const flags = mode ? { mode } : {}
   if (!value.includes("*")) return place(column, { equals: value, ...flags })
   const parts = value.split("*")
+  // Stars alone ask for a value, any value.
+  // Only a text comes here, and a text can always be empty.
+  if (!parts.some(Boolean)) return { NOT: emptyWhere(column) }
   const first = parts[0] as string
   const last = parts.at(-1) as string
   return and([
@@ -171,7 +216,7 @@ function onText(column: Column, value: string, mode: FilterOptions["mode"]): Whe
   ])
 }
 
-/** What compares to an infinite number, or to none. */
+/** What compares to a number the column can't hold: an infinite one, or one past its bounds. */
 function onUnwritten(column: Column, op: Compare, number: number): Where {
   const all = number > 0 ? op === "lt" || op === "lte" : op === "gt" || op === "gte"
   if (!all) return NONE
@@ -190,12 +235,36 @@ function onValue(column: Column, op: Compare, written: string, options: FilterOp
   }
   if (type === "number") {
     const number = Number(value)
+    // Nothing compares with what is not a number.
+    if (Number.isNaN(number)) return NONE
     // A database has no infinity to compare with.
     if (!Number.isFinite(number)) return onUnwritten(column, op, number)
+    if (column.range) return onWhole(column, op, number)
     return place(column, op === "eq" ? { equals: number } : { [op]: number })
   }
+  if (column.strict === "uuid" && op === "eq" && !value.includes("*"))
+    return onUuid(column, value, options.mode)
   if (op === "eq") return onText(column, value, options.mode)
   return place(column, { [op]: value })
+}
+
+/**
+ * A comparison as a column of whole numbers can be asked it: the whole number that keeps the same
+ * rows, and nothing past its bounds.
+ */
+function onWhole(column: Column, op: Compare, number: number): Where {
+  if (op === "eq" && !Number.isInteger(number)) return NONE
+  const bound = op === "gt" || op === "lte" ? Math.floor(number) : Math.ceil(number)
+  const [least, most] = column.range as readonly [number, number]
+  if (bound > most || bound < least) {
+    if (op === "eq") return NONE
+    return onUnwritten(
+      column,
+      op,
+      bound > most ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY,
+    )
+  }
+  return place(column, op === "eq" ? { equals: bound } : { [op]: bound })
 }
 
 /** A choice is matched as the browser matches it, against each option of the field. */
@@ -231,17 +300,21 @@ function fieldWhere(
     const positive = empty === NONE ? ALL : { NOT: empty }
     return cond.negate ? empty : positive
   }
-  let positive: Where
-  if (column.def.type === "select" || column.def.type === "boolean")
-    positive = onChoice(column, cond, options)
+  // A list holds the condition when one of its values does, all of it: the clause is made for one
+  // value, then placed around the relation.
+  const { relation, ...own } = column
+  const one: Column = column.many ? { ...own, many: false, nullable: false } : column
+  let held: Where
+  if (one.def.type === "select" || one.def.type === "boolean") held = onChoice(one, cond, options)
   else if (cond.op === "eq")
-    positive = or(cond.values.map((value) => onValue(column, "eq", value, options)))
+    held = or(cond.values.map((value) => onValue(one, "eq", value, options)))
   else if (cond.op === "range")
-    positive = and([
-      onValue(column, "gte", cond.values[0] as string, options),
-      onValue(column, "lte", cond.values[1] as string, options),
+    held = and([
+      onValue(one, "gte", cond.values[0] as string, options),
+      onValue(one, "lte", cond.values[1] as string, options),
     ])
-  else positive = onValue(column, cond.op, cond.values[0] as string, options)
+  else held = onValue(one, cond.op, cond.values[0] as string, options)
+  const positive = column.many && held !== NONE ? { [relation as string]: { some: held } } : held
   return cond.negate ? not(column, positive) : positive
 }
 
@@ -252,7 +325,7 @@ function textWhere(
   options: FilterOptions,
 ): Where {
   const flags = options.mode ? { mode: options.mode } : {}
-  const columns = [...described.columns.values()].filter((c) => c.def.type === "text")
+  const columns = searched(described, options)
   const clauses = [
     { startsWith: cond.text, ...flags },
     ...BEFORE.map((before) => ({ contains: before + cond.text, ...flags })),
@@ -297,8 +370,15 @@ export function valueWhere(described: Described, key: string, value: string): Wh
   if (value === "") return emptyWhere(column)
   const type = column.def.type
   if (type === "boolean") return place(column, { equals: value === "true" })
-  if (type === "number")
-    return Number.isFinite(Number(value)) ? place(column, { equals: Number(value) }) : NONE
+  if (type === "number") {
+    const number = Number(value)
+    if (!Number.isFinite(number)) return NONE
+    return column.range ? onWhole(column, "eq", number) : place(column, { equals: number })
+  }
+  // A request names any value: the database refuses one its type can't hold.
+  if (column.strict === "uuid") return onUuid(column, value, "insensitive")
+  if (column.strict && !(column.def.options as SelectOption[]).some((o) => o.value === value))
+    return NONE
   if (type !== "date") return place(column, { equals: value })
   const unit = unitOfBucket(value)
   if (unit === "day") return onDate(column, "eq", value)

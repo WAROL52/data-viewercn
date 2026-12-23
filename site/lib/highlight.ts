@@ -8,12 +8,13 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript"
 import bash from "shiki/langs/bash.mjs"
 import css from "shiki/langs/css.mjs"
 import json from "shiki/langs/json.mjs"
+import sql from "shiki/langs/sql.mjs"
 import tsx from "shiki/langs/tsx.mjs"
 import ts from "shiki/langs/typescript.mjs"
 import dark from "shiki/themes/github-dark-default.mjs"
 import light from "shiki/themes/github-light-default.mjs"
 
-export const LANGUAGES = ["bash", "css", "json", "ts", "tsx"] as const
+export const LANGUAGES = ["bash", "css", "json", "sql", "ts", "tsx"] as const
 export type Language = (typeof LANGUAGES)[number]
 
 export interface HighlightOptions {
@@ -33,7 +34,7 @@ export async function highlight(
 ): Promise<string> {
   highlighter ??= createHighlighterCore({
     themes: [light, dark],
-    langs: [bash, css, json, tsx, ts],
+    langs: [bash, css, json, sql, tsx, ts],
     engine: createJavaScriptRegexEngine(),
   })
   return (await highlighter).codeToHtml(code, {

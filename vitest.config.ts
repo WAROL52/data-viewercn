@@ -8,12 +8,20 @@ export default defineConfig({
       {
         test: { name: "model", include: ["src/model/**/*.test.ts"], environment: "node" },
       },
+      // What the scripts compute before they run anything.
+      {
+        test: { name: "scripts", include: ["scripts/**/*.test.mjs"], environment: "node" },
+      },
       {
         test: {
           name: "server",
           include: ["src/server/**/*.test.ts"],
+          // Those of PostgreSQL alone run with `vitest.postgres.config.ts`.
+          exclude: ["src/server/**/*.postgres.test.ts"],
           environment: "node",
           globalSetup: ["src/test/prisma-setup.ts"],
+          // The files share one database, and each seeds its own rows.
+          fileParallelism: false,
         },
       },
       {

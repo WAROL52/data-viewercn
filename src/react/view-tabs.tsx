@@ -278,8 +278,10 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
                                 controller={menu}
                                 payload={id}
                                 data-no-drag=""
-                                // One tab stop more, for the open view only.
-                                tabIndex={open ? 0 : -1}
+                                // For the pointer: a list of tabs holds tabs only. The keys have the
+                                // button after the strip.
+                                tabIndex={-1}
+                                aria-hidden="true"
                                 aria-label={t("tabs.optionsFor", { name: view.name })}
                                 render={<Button variant="ghost" size="icon-xs" />}
                                 className="absolute end-0.5 opacity-0 group-focus-within/tab:opacity-100 group-[:hover]/tab:opacity-100 group-data-[editing]/tab:hidden data-[popup-open]:opacity-100 pointer-coarse:opacity-100"
@@ -295,6 +297,18 @@ export function ViewTabs({ store }: ViewTabsProps): ReactNode {
               </div>
               {/* Set apart from a tab cut off by the scroll. */}
               <div className="flex h-9 shrink-0 items-center gap-1 pe-1 shadow-[inset_0_-1px_0_var(--border)] before:hidden before:h-4 before:w-px before:bg-border peer-has-[[role=tab]]:before:block">
+                {/* The options of the open view, for the keys: shown when they are there. */}
+                {current ? (
+                  <DropdownMenuTrigger
+                    controller={menu}
+                    payload={current.id}
+                    aria-label={t("tabs.optionsFor", { name: current.name })}
+                    render={<Button variant="ghost" size="icon-xs" />}
+                    className="overflow-hidden opacity-0 not-focus-visible:not-data-[popup-open]:-mx-0.5 not-focus-visible:not-data-[popup-open]:w-0 focus-visible:opacity-100 data-[popup-open]:opacity-100"
+                  >
+                    <EllipsisIcon aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                ) : null}
                 <DropdownMenu
                   onAction={(value) => {
                     if (value === "duplicate") void duplicate(current as SavedView)

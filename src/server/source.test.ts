@@ -3,9 +3,8 @@
  * filter and order must give the same items.
  */
 import assert from "node:assert/strict"
-import { afterAll, beforeAll, inject, test } from "vitest"
+import { afterAll, beforeAll, test } from "vitest"
 import { z } from "zod"
-import { createClient } from "../../playground/prisma/client"
 import { buildChartModel } from "../model/chart"
 import {
   aggregate as aggregateOf,
@@ -25,11 +24,11 @@ import {
   resolveChart,
   type ViewState,
 } from "../model/state"
+import { db, dialect } from "../test/database"
 import { describe } from "./columns"
 import { createPrismaSource, RequestError } from "./source"
 import { orderByOf, queryWhere } from "./where"
 
-const db = createClient(inject("databaseUrl"))
 const TODAY = "2026-03-10"
 const day = z.date().nullable()
 
@@ -47,6 +46,7 @@ const schema = z.object({
 })
 
 const source = createPrismaSource<{ me?: string; most?: number }>({
+  ...dialect,
   model: db.issue,
   schema,
   scope: ({ most }) => (most ? { id: { lte: most } } : {}),
@@ -175,6 +175,29 @@ const QUERIES = [
   "estimate:2..5",
   "-estimate:5",
   "estimate:x",
+  "estimate:>x",
+  "estimate:<=x",
+  "-estimate:>=x",
+  "estimate:x..5",
+  '" "',
+  '-" page"',
+  "assignee:**",
+  "-assignee:*",
+  "due:**",
+  "due:2026-03-*",
+  "-planned:*-03-*",
+  "title:log*gin",
+  "assignee:An*na",
+  "labels:p*y",
+  "labels:d*i",
+  "labels:data..pay",
+  "labels:pay..ui",
+  "-labels:pay..pay",
+  "due:<nope",
+  "planned:<nope",
+  "planned:-1.5..Zoé",
+  "due:>2026-02-31",
+  "planned:<=2026-02-31",
   "-estimate:x",
   "-due:nope",
   "no:estimate",
@@ -474,6 +497,7 @@ test("what is not a request is refused, and a page has a most", async () => {
   for (const request of [null, { limit: -1 }, { sort: [{ field: "title" }] }, { cursor: "%%" }])
     await assert.rejects(() => source.query(request, {}), RequestError, JSON.stringify(request))
   const small = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema: z.object({ id: z.number(), title: z.string() }),
     scope: () => ({}),
@@ -503,6 +527,7 @@ test("what is not a request is refused, and a page has a most", async () => {
 test("without anyone to be, @me is only a word", async () => {
   assert.equal((await source.query({ q: "assignee:@me" }, {})).total, 0)
   const anonymous = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema: z.object({ id: z.number(), title: z.string() }),
     scope: () => ({}),
@@ -512,6 +537,7 @@ test("without anyone to be, @me is only a word", async () => {
 
 test("a relation every item has can't be empty, and no other choice means no spread", async () => {
   const assigned = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema: z.object({ id: z.number(), title: z.string(), assignee: z.string() }),
     columns: { assignee: "assignee.name" },
@@ -720,7 +746,13 @@ test("a database that minds the case is told not to", async () => {
 
 test("a schema the view can't show is refused, and says why", () => {
   const make = (shape: z.ZodRawShape, columns?: Record<string, string>) => () =>
-    createPrismaSource({ model: db.issue, schema: z.object(shape), scope: () => ({}), columns })
+    createPrismaSource({
+      ...dialect,
+      model: db.issue,
+      schema: z.object(shape),
+      scope: () => ({}),
+      columns,
+    })
   assert.throws(make({ title: z.string() }), /needs an `id`/)
   assert.throws(make({ id: z.number(), meta: z.object({ a: z.string() }) }), /can't be shown/)
   assert.throws(make({ id: z.number(), tags: z.array(z.string()) }), /needs a column of a relation/)
@@ -877,6 +909,7 @@ test.each([
   assert.throws(
     () =>
       createPrismaSource({
+        ...dialect,
         model: db.issue,
         schema: z.object({ id: z.number(), title }),
         scope: () => ({}),
@@ -889,6 +922,7 @@ test("a schema that rewrites the whole item is refused", () => {
   assert.throws(
     () =>
       createPrismaSource({
+        ...dialect,
         model: db.issue,
         schema: z.object({ id: z.number(), title: z.string() }).overwrite((item) => item),
         scope: () => ({}),
@@ -932,6 +966,7 @@ test("a search of few words is the database's, within another too", async () => 
 
 test("a page is never more than one query takes", async () => {
   const wide = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema,
     scope: () => ({}),
@@ -944,6 +979,7 @@ test("a page is never more than one query takes", async () => {
 test("conditions matched here share what they read", async () => {
   let reads = 0
   const counted = createPrismaSource({
+    ...dialect,
     model: {
       count: (args) => db.issue.count(args),
       findMany: (args) => {
@@ -956,12 +992,13 @@ test("conditions matched here share what they read", async () => {
     columns: { assignee: "assignee.name", labels: "labels.name" },
   })
   await counted.query({ q: "a% b% c%", within: { q: "d% e%" }, limit: 0 })
-  // Once for each filter, not once for each of its conditions; then the rows that are counted.
-  assert.equal(reads, 3)
+  // Once for each filter, not once for each of its conditions.
+  assert.equal(reads, 2)
 })
 
 test("a field of too many values is not grouped by", async () => {
   const few = createPrismaSource({
+    ...dialect,
     model: db.issue,
     schema,
     scope: () => ({}),
@@ -974,12 +1011,21 @@ test("a field of too many values is not grouped by", async () => {
       (error) => error instanceof RequestError && /more than 5 groups/.test(error.message),
     )
   assert.equal((await few.query({ group: "status" })).groups?.length, 3)
+  // Through a relation, the values are counted as the rows are read.
+  const fewer = createPrismaSource({
+    ...dialect,
+    model: db.issue,
+    schema,
+    scope: () => ({}),
+    columns: { assignee: "assignee.name", labels: "labels.name" },
+    maxGroups: 2,
+  })
+  await assert.rejects(fewer.query({ sliceBy: "assignee" }), /more than 2 groups/)
 })
 
-test.each(["a", 1.5])("a cursor naming %j as an id is refused", async (a) => {
+test.each(["a", 1.5, 1e12])("a cursor naming %j as an id is refused", (a) => {
   const cursor = btoa(encodeURIComponent(JSON.stringify({ s: 0, n: 1, a })))
-  if (a === 1.5) await source.query({ cursor }, {})
-  else await refused({ cursor }, /the cursor is not one/)
+  return refused({ cursor }, /the cursor is not one/)
 })
 
 test("a cursor further than any row is refused", () =>
@@ -1102,5 +1148,49 @@ test.each([
     assert.ok(drawn.roadmap)
   } finally {
     await db.issue.deleteMany({ where: { id: { gte: 1000 } } })
+  }
+})
+
+const BOUNDS: [string, string][] = [
+  ...["min", "max"].flatMap((op) =>
+    ["due", "planned", "estimate"].map((field): [string, string] => [op, field]),
+  ),
+  ["avg", "estimate"],
+  ["sum", "assignee"],
+  // The items, whatever the field named: not those that have a value.
+  ["count", "estimate"],
+]
+
+test.each(BOUNDS)("the %s of %s, over all and by group, is the browser's", async (op, field) => {
+  const aggregate = { op: op as "min", field }
+  for (const q of ["-status:done", "estimate:999"]) {
+    const view = state({ q, group: "urgent", aggregate })
+    const answer = await source.query({ ...toRequest(view), limit: 0 }, {})
+    const browser = runView(items, source.fields, view, { today: TODAY })
+    assert.equal(answer.aggregate, aggregateOf(browser.items, aggregate, source.fields))
+    assert.deepEqual(
+      answer.groups?.map((g) => [g.key, g.aggregate]),
+      browser.groups?.map((g) => [g.key, g.aggregate]),
+    )
+  }
+})
+
+test("many matches of a filter read here are counted as few are", async () => {
+  const bulk = Array.from({ length: 450 }, (_, i) => ({
+    id: 5000 + i,
+    title: `half_${i}`,
+    status: "todo" as const,
+    urgent: false,
+  }))
+  await db.issue.createMany({ data: bulk })
+  try {
+    const answer = await source.query(
+      { q: "half_", group: "status", aggregate: { op: "sum", field: "estimate" }, limit: 2 },
+      {},
+    )
+    assert.equal(answer.total, 450)
+    assert.equal(answer.groups?.[0]?.count, 450)
+  } finally {
+    await db.issue.deleteMany({ where: { id: { gte: 5000 } } })
   }
 })

@@ -1,0 +1,118 @@
+// The adapter's tests on PostgreSQL (docs/prisma-adapter-design.md). The models and fields of
+// ../schema.prisma, so the same suite runs on both, with the types PostgreSQL has of its own.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../../generated/prisma-postgres"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Status {
+  todo
+  doing
+  done
+}
+
+enum Priority {
+  p0
+  p1
+  p2
+}
+
+model Issue {
+  id         Int       @id
+  title      String
+  status     Status
+  priority   Priority?
+  estimate   Decimal?  @db.Decimal(10, 2)
+  due        DateTime? @db.Timestamptz(3)
+  startAt    DateTime?
+  endAt      DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+  planned    String?
+  urgent     Boolean   @default(false)
+  assignee   User?     @relation(fields: [assigneeId], references: [id])
+  assigneeId Int?
+  labels     Label[]
+}
+
+model User {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  issues Issue[]
+}
+
+model Label {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  issues Issue[]
+}
+
+// Only in PostgreSQL: a column of each kind it has, for `src/server/*.postgres.test.ts`.
+enum Role {
+  admin
+  member
+}
+
+model Owner {
+  id      Int      @id
+  name    String
+  role    Role
+  samples Sample[]
+}
+
+model Sample {
+  id      Int       @id
+  title   String
+  code    String?   @db.Uuid
+  count   Int?
+  amount  Decimal?  @db.Decimal(12, 2)
+  views   BigInt?
+  ratio   Float?
+  day     DateTime? @db.Date
+  local   DateTime? @db.Timestamp(3)
+  instant DateTime? @db.Timestamptz(3)
+  meta    Json?
+  tags    String[]
+  owner   Owner?    @relation(fields: [ownerId], references: [id])
+  ownerId Int?
+}
+
+model Ledger {
+  id    BigInt @id
+  title String
+}
+
+// Volume (`src/server/volume.postgres.test.ts`): many rows, with the indexes the documentation
+// recommends. Those Prisma can't write (`NULLS LAST`) are added by the test, as a migration would.
+model Member {
+  id      Int      @id
+  name    String   @unique
+  tickets Ticket[]
+}
+
+model Ticket {
+  id       Int       @id
+  project  Int
+  title    String
+  status   Status
+  priority Priority?
+  estimate Int?
+  due      DateTime? @db.Date
+  owner    Member?   @relation(fields: [ownerId], references: [id])
+  ownerId  Int?
+
+  @@index([project, id])
+  @@index([project, title, id])
+  @@index([project, status, id])
+  @@index([project, priority, id])
+  @@index([project, estimate, id])
+  @@index([project, due, id])
+  @@index([project, ownerId, id])
+}

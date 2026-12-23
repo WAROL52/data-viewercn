@@ -99,9 +99,9 @@ test("a card shows two fields at first, then the ones chosen in the View menu", 
   expect(param("fields")).toBeNull()
 })
 
-test("a card has the menu of its item, by its button or Shift+F10", async () => {
+test("a card has the menu of its item, by the pointer or Shift+F10", async () => {
   const { user, archived, param } = setup()
-  await user.click(screen.getByRole("button", { name: "Actions for item 1" }))
+  await user.click(screen.getByTitle("Actions for item 1"))
   expect(param("item")).toBeNull()
   await user.click(await screen.findByRole("menuitem", { name: "Archive" }))
   expect(archived).toEqual([1])

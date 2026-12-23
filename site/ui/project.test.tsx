@@ -44,6 +44,7 @@ describe("the questions", () => {
     await user.click(screen.getByRole("radio", { name: "Vite" }))
     await user.click(screen.getByRole("radio", { name: "npm" }))
     await user.click(screen.getByRole("radio", { name: "Sans src/" }))
+    await user.click(screen.getByRole("radio", { name: "Paquet isolé (monorepo)" }))
     await user.click(screen.getByRole("radio", { name: "Déjà sur UI SDK" }))
     for (const layout of ["Board", "Roadmap", "Graphiques", "Dashboard"])
       await user.click(screen.getByRole("checkbox", { name: layout }))
@@ -57,6 +58,7 @@ describe("the questions", () => {
       framework: "vite",
       manager: "npm",
       srcDir: false,
+      placement: "package",
       shadcn: "ui-sdk",
       layouts: ["table"],
       slice: true,

@@ -2,23 +2,13 @@
 // can't tell, like real focus, real pointers and the colors that are painted (pnpm run test:browser).
 
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { browserSession } from "./browser.mjs"
+import { axeChecks } from "./browser-axe.mjs"
 import { startPlayground } from "./playground-server.mjs"
 
 const SESSION = "data-viewercn-test"
 
-function browser(...args) {
-  const run = spawnSync("agent-browser", ["--session", SESSION, "--json", ...args], {
-    encoding: "utf8",
-    timeout: 60_000,
-  })
-  if (run.error) throw run.error
-  const reply = JSON.parse(run.stdout)
-  if (!reply.success) throw new Error(`agent-browser ${args.join(" ")}: ${reply.error}`)
-  return reply.data
-}
-
-const js = (code) => browser("eval", code).result
+const { browser, js, script, until, becomes, run } = browserSession(SESSION)
 const press = (...keys) => {
   for (const key of keys) browser("press", key)
 }
@@ -31,19 +21,10 @@ const labels = (selector) =>
   js(
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.getAttribute("aria-label") ?? e.textContent)`,
   )
-
-/** Waits for the page to reach a value, then returns what it last saw. */
-async function until(read, done) {
-  let value = read()
-  for (let i = 0; i < 40 && !done(value); i++) {
-    await new Promise((r) => setTimeout(r, 100))
-    value = read()
-  }
-  return value
-}
-const becomes = async (read, expected) => {
-  const wanted = JSON.stringify(expected)
-  assert.deepEqual(await until(read, (v) => JSON.stringify(v) === wanted), expected)
+/** Clicks an item of the open menu once it is there: a slow machine opens a menu late. */
+const item = async (name) => {
+  await becomes(() => labels("[role=menuitem]").includes(name), true)
+  click("menuitem", name)
 }
 
 /** Text under 4.5:1 and control edges or chart marks under 3:1, as painted (WCAG 1.4.3, 1.4.11). */
@@ -360,10 +341,11 @@ const checks = {
     await open("/hybrid")
     const tabs = () => labels("[role=tab]")
     click("button", "New view")
-    click("menuitem", "Table")
+    await item("Table")
     await becomes(tabs, ["View 1"])
     // The open tab's "…" sits on the tab, and shows up under the pointer.
-    const options = '[aria-label="Options for View 1"]'
+    // The one on the tab is for the pointer; the keys have another, after the strip.
+    const options = '[aria-label="Options for View 1"][aria-hidden]'
     const seen = () => js(`getComputedStyle(document.querySelector('${options}')).opacity`)
     browser("mouse", "move", "0", "0")
     press("Escape")
@@ -379,16 +361,27 @@ const checks = {
       })()`),
       true,
     )
-    click("button", "Options for View 1")
-    click("menuitem", "Rename")
+    browser("click", options)
+    await item("Rename")
     await becomes(() => focused()[1], "Rename")
     press("Control+a")
     browser("keyboard", "type", "Sprint")
     press("Enter")
     await becomes(tabs, ["Sprint"])
     await becomes(focusedRole, "tab")
-    click("button", "Options for Sprint")
-    click("menuitem", "Duplicate")
+    // From its tab, one Tab: the button shows itself, and opens the same menu.
+    press("Tab")
+    await becomes(() => focused()[1], "Options for Sprint")
+    await becomes(
+      () =>
+        js(`(() => {
+          const box = document.activeElement.getBoundingClientRect()
+          return [Math.round(box.width), Math.round(box.height)]
+        })()`),
+      [24, 24],
+    )
+    press("Enter")
+    await item("Duplicate")
     await becomes(tabs, ["Sprint", "Sprint (copy)"])
     // A drag carries the first tab past the second.
     const [from, to] = js(
@@ -409,8 +402,10 @@ const checks = {
     }
     browser("mouse", "up")
     await becomes(tabs, ["Sprint (copy)", "Sprint"])
-    click("button", "Options for Sprint (copy)")
-    click("menuitem", "Delete")
+    // The tabs have just moved: reach the menu by the keyboard, not by where the button was.
+    browser("focus", '[aria-label="Options for Sprint (copy)"]')
+    press("Enter")
+    await item("Delete")
     click("button", "Delete")
     await becomes(tabs, ["Sprint"])
     await becomes(focusedRole, "tab")
@@ -526,6 +521,73 @@ checks["server roadmap: the markers are of every item, and lead to rows still to
     )
   }
 
+checks["hostile data: a long name is read from its start, in a lane and in a cut cell"] =
+  async () => {
+    await open("/edge?layout=board&group=assignee")
+    assert.deepEqual(
+      js(`[...document.querySelectorAll(".dv-lane-head [data-slot=dv-group-line]")].filter((line) => {
+      const head = line.closest(".dv-lane-head").getBoundingClientRect()
+      const name = document.createRange()
+      name.selectNodeContents(line.querySelector("[data-slot=dv-chevron] + span"))
+      const box = name.getBoundingClientRect()
+      return box.left < head.left - 1 || box.right > head.right + 1
+    }).map((line) => line.textContent.slice(0, 20))`),
+      [],
+    )
+    // Cut at its end, in a page written the other way too.
+    await open("/edge")
+    js(`document.documentElement.dir = "rtl"`)
+    assert.deepEqual(
+      js(`[...document.querySelectorAll("[data-slot=table-cell] [data-type]")].filter((cell) => {
+      const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode()
+      if (!text || cell.scrollWidth <= cell.clientWidth) return false
+      const first = document.createRange()
+      first.setStart(text, 0)
+      first.setEnd(text, text.data.codePointAt(0) > 0xffff ? 2 : 1)
+      const at = first.getBoundingClientRect()
+      const box = cell.getBoundingClientRect()
+      return at.left < box.left - 1 || at.right > box.right + 1
+    }).map((cell) => cell.textContent.slice(0, 20))`),
+      [],
+    )
+  }
+
+// Long words, emoji and right-to-left text, wide and narrow: the page never scrolls sideways (a
+// layout that is wider scrolls in its own box).
+for (const direction of ["ltr", "rtl"]) {
+  checks[`hostile data, ${direction}: no layout makes the page wider than the screen`] =
+    async () => {
+      const wider = []
+      for (const width of ["1280", "360"]) {
+        browser("set", "viewport", width, "800")
+        for (const path of [
+          "",
+          "?group=assignee&slice=status",
+          "?layout=board&group=assignee&card=assignee,estimate",
+          "?layout=roadmap&group=assignee",
+          "?layout=chart&chart=column&x=assignee",
+          "?layout=dashboard",
+          "?item=2",
+        ]) {
+          await open(`/edge${path}`)
+          js(`document.documentElement.dir = "${direction}"`)
+          await becomes(() => js("document.getAnimations().length"), 0)
+          const over = js(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+          )
+          if (over > 0) wider.push(`${width} ${path || "table"}: ${over}px`)
+        }
+      }
+      browser("set", "viewport", "1280", "800")
+      assert.deepEqual(wider, [])
+    }
+}
+
+Object.assign(
+  checks,
+  axeChecks({ browser, js, script, becomes, open: (path) => open(path), click }),
+)
+
 for (const scheme of ["light", "dark"]) {
   checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {
     browser("set", "media", scheme)
@@ -555,22 +617,10 @@ for (const scheme of ["light", "dark"]) {
   }
 }
 
-let failed = 0
+let failed = 1
 try {
   browser("set", "viewport", "1280", "800")
-  for (const [name, check] of Object.entries(checks)) {
-    try {
-      browser("errors", "--clear")
-      await check()
-      assert.deepEqual(browser("errors").errors, [], "the page threw")
-      console.log(`  ok    ${name}`)
-    } catch (e) {
-      failed++
-      console.log(
-        `  FAIL  ${name}\n        ${e.message.split("\n").slice(0, 40).join("\n        ")}`,
-      )
-    }
-  }
+  failed = await run(checks)
 } finally {
   browser("close")
   stop()
