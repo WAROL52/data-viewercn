@@ -1,0 +1,2 @@
+/* The package says where its classes are: the app that imports it scans nothing by hand. */
+@source "./";

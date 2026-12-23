@@ -48,6 +48,43 @@ export default function Page() {
         Vite (<code>src/index.css</code>) :
       </p>
       <Code lang="css">@import "./data-viewercn/react/data-viewercn.css";</Code>
+      <h2>Dans un monorepo : un paquet à part</h2>
+      <p>
+        Si l'application est sur une autre base (Base UI, Radix), ou si vous voulez isoler les vues,
+        installez-les dans leur propre paquet, avec son propre shadcn sur UI SDK. Les composants de
+        l'application ne changent pas. Le <Link href="/builder/">builder</Link>, réponse « Paquet
+        isolé », écrit les fichiers ; en voici les points qui comptent.
+      </p>
+      <p>
+        Les alias du paquet portent son nom (<code>@acme/data-views/components/ui</code>), jamais{" "}
+        <code>@/</code> : quand l'application compile les sources du paquet, <code>@/</code> désigne
+        ses composants à elle. La CLI shadcn réécrit les imports de data-viewercn avec ces alias.
+      </p>
+      <p>
+        La feuille du paquet, <code>src/styles.css</code>, dit où sont ses classes, et l'application
+        l'importe après Tailwind :
+      </p>
+      <Code lang="css">{'@import "./data-viewercn/react/data-viewercn.css";\n@source "./";'}</Code>
+      <Code lang="css">@import "@acme/data-views/styles.css";</Code>
+      <p>Avec Next, l'application transpile le paquet :</p>
+      <Code lang="ts">{'transpilePackages: ["@acme/data-views"]'}</Code>
+      <p>
+        Dans un dialogue de l'application, une touche Échap fermerait à la fois le menu ouvert dans
+        la vue et le dialogue. <code>keepsEscape</code> le laisse au menu :
+      </p>
+      <Code lang="tsx">
+        {`<Dialog
+  onOpenChange={(open, details) => {
+    if (!keepsEscape(details)) setOpen(open)
+  }}
+>`}
+      </Code>
+      <p>
+        Cette installation est rejouée à chaque changement : espace pnpm neuf, CLI shadcn,
+        typecheck, <code>next build</code>, serveur Hono sur PostgreSQL et parcours dans un
+        navigateur.
+      </p>
+
       <p>
         Ensuite, <Link href="/utiliser/">affichez une première vue</Link>.
       </p>

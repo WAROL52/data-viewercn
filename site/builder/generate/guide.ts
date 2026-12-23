@@ -11,6 +11,7 @@ import { COMMANDS, type Commands } from "./commands"
 import { toCss } from "./css"
 import { fieldsFile } from "./fields"
 import { chosenFonts, fontPackages, nextFonts } from "./fonts"
+import { isolate } from "./isolated"
 import { itemsFor, PREFIX } from "./items"
 import { serverFiles } from "./server"
 import { viewerFile } from "./viewer"
@@ -305,7 +306,7 @@ function check(state: BuilderState, run: Commands): Step {
 export function guide(state: BuilderState): Step[] {
   const { project } = state
   const run = COMMANDS[project.manager]
-  return [
+  const steps = [
     ...shadcn(state, run),
     ...prisma(project, run),
     install(project, run),
@@ -317,6 +318,7 @@ export function guide(state: BuilderState): Step[] {
     lint(project),
     check(state, run),
   ]
+  return project.placement === "package" ? isolate(steps, project, run) : steps
 }
 
 /** Whole steps as Markdown: to keep, or to hand to someone else. */

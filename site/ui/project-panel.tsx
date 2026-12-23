@@ -63,6 +63,17 @@ export function ProjectPanel({
         />
         <Segmented
           titled
+          label="Où l'installer"
+          name="placement"
+          value={project.placement}
+          options={[
+            ["app", "Dans l'application"],
+            ["package", "Paquet isolé (monorepo)"],
+          ]}
+          onChange={(placement) => set({ placement })}
+        />
+        <Segmented
+          titled
           label="Dossier src/"
           name="srcDir"
           value={project.srcDir ? "src" : "flat"}

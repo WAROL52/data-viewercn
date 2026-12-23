@@ -1,0 +1,23 @@
+{
+  "name": "@acme/data-views",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./issues": "./src/issues.tsx",
+    "./popups": "./src/data-viewercn/react/popups.ts",
+    "./server": "./src/data-viewercn/server/source.ts",
+    "./styles.css": "./src/styles.css",
+    "./components/ui/*": "./src/components/ui/*.tsx",
+    "./lib/*": "./src/lib/*.ts",
+    "./hooks/*": "./src/hooks/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.0"
+  }
+}

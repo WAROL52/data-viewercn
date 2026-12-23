@@ -1,9 +1,22 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import registry from "../../../registry.json"
 import { DEFAULT_PROJECT, type Project } from "../project"
 import { itemsFor, shippedBy } from "./items"
 
 const project = (patch: Partial<Project>): Project => ({ ...DEFAULT_PROJECT, ...patch })
+
+describe("registry.json", () => {
+  // The CLI rewrites "@/…" to the aliases of a project for every type but registry:file: a
+  // component left as one imports, in a package of a monorepo, the components of the application.
+  it("gives its code a type whose imports the CLI rewrites", () => {
+    const aliased = registry.items
+      .flatMap((item) => item.files)
+      .filter((file) => /from "@\//.test(readFileSync(file.path, "utf8")))
+    expect(aliased.length).toBeGreaterThan(0)
+    expect(aliased.filter((file) => file.type === "registry:file")).toEqual([])
+  })
+})
 
 describe("itemsFor", () => {
   it("installs everything with one item when every layout is wanted", () => {

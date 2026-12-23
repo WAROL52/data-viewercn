@@ -107,3 +107,9 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 
 - **D15. `source.query(request, context, { signal })`** : une requête abandonnée par le client ne lit plus rien de la base après la requête en cours (les lectures longues se font par paquets). Prisma ne sait pas annuler la requête SQL déjà partie.
 - **D16. Hôtes éprouvés** : Hono 4 (la version en place dans la plupart des projets) et Hono 5 (la dernière) par les mêmes tests, et un routeur oRPC 1.x, avec un vrai aller-retour (client, `Request`, `Response`) sur les deux bases.
+
+### R5 (2026-12-23)
+
+- **D17.** Le scénario est un script à part (`scripts/install/monorepo.mjs`, `pnpm run test:monorepo`), sa fixture des fichiers réels dans `scripts/install/monorepo/` ; le conteneur Postgres et le pilotage du navigateur sont partagés avec les scripts existants.
+- **D18.** Un fichier du registre qui importe `@/…` est un `registry:component` (ADR 0015).
+- **D19.** La cohabitation avec un dialogue Base UI se règle dans l'application, avec `keepsEscape` fourni par data-viewercn (ADR 0015) ; UI SDK n'est pas touché.

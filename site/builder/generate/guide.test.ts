@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { shadcnCode } from "../preset"
 import { DEFAULT_PROJECT, type Project } from "../project"
@@ -13,6 +14,7 @@ import {
   setValue,
 } from "../state"
 import { guide, guideMarkdown } from "./guide"
+import { itemsFor, shippedBy } from "./items"
 
 const answers = (patch: Partial<Project>) => setProject(INITIAL, { ...DEFAULT_PROJECT, ...patch })
 const all = (state = INITIAL): string =>
@@ -218,5 +220,84 @@ describe("the look chosen in the sidebar", () => {
   it("has no font step while the project keeps its own", () => {
     expect(step(INITIAL, "fonts")).toBeUndefined()
     expect(step(setValue(INITIAL, "font", "light", "Comic Sans MS"), "fonts")).toBeUndefined()
+  })
+})
+
+describe("in a package of a monorepo", () => {
+  const isolated = (patch: Partial<Project> = {}) =>
+    guide(answers({ placement: "package", ...patch }))
+  const step = (id: string, patch?: Partial<Project>) => {
+    const found = isolated(patch).find((s) => s.id === id)
+    if (!found) throw new Error(`no step ${id}`)
+    return found
+  }
+  const fixture = (file: string) =>
+    JSON.parse(readFileSync(`scripts/install/monorepo/packages/data-views/${file}`, "utf8"))
+
+  it("sets the package up as the monorepo test installs it", () => {
+    const written = Object.fromEntries(step("package").blocks.map((b) => [b.file, b.code]))
+    const json = (file: string) => JSON.parse(written[`packages/data-views/${file}`] ?? "null")
+    expect(json("components.json")).toEqual(fixture("components.json"))
+    expect(json("tsconfig.json").compilerOptions.paths).toEqual(
+      fixture("tsconfig.json").compilerOptions.paths,
+    )
+    expect(json("package.json").exports).toEqual(fixture("package.json").exports)
+    // The components.json says UI SDK: the application's shadcn is left alone.
+    expect(isolated({ shadcn: "other" }).map((s) => s.id)).not.toContain("shadcn")
+  })
+
+  it("adds the code and its styles in the package", () => {
+    expect(step("install").blocks[0]?.code).toMatch(/^cd packages\/data-views\npnpm dlx shadcn/)
+    expect(step("styles").blocks.map((b) => [b.file, b.code])).toEqual([
+      [
+        "packages/data-views/src/styles.css",
+        '@import "./data-viewercn/react/data-viewercn.css";\n@source "./";\n',
+      ],
+      ["src/app/globals.css", '@import "@acme/data-views/styles.css";\n'],
+    ])
+    expect(step("lint").blocks[0]?.code).toContain("packages/data-views/src/data-viewercn")
+  })
+
+  it("writes the view in the package, with no alias of the application", () => {
+    for (const prisma of [false, true]) {
+      const files = isolated({ prisma })
+        .flatMap((s) => s.blocks)
+        .filter((b) => b.file?.startsWith("packages/data-views/src/") && b.lang !== "css")
+      expect(files.length).toBeGreaterThan(0)
+      for (const block of files) expect(block.code).not.toMatch(/from "@\//)
+    }
+    const view = step("view")
+    expect(view.blocks[0]?.file).toBe("packages/data-views/src/issues.tsx")
+    expect(view.blocks[0]?.code).toContain('from "./data-viewercn/react/viewer"')
+    expect(view.text.join(" ")).toContain("keepsEscape")
+    expect(step("fields").blocks[0]?.code).toContain('from "../data-viewercn/model/fields"')
+  })
+
+  it("imports by relative path only what the items ship", () => {
+    for (const prisma of [false, true]) {
+      const shipped = shippedBy(itemsFor({ ...DEFAULT_PROJECT, prisma }))
+      const code = isolated({ prisma })
+        .flatMap((s) => s.blocks)
+        .map((b) => b.code)
+        .join("\n")
+      const imported = [...code.matchAll(/from "\.\.?\/data-viewercn\/([\w/-]+)"/g)]
+      expect(imported.length).toBeGreaterThan(0)
+      for (const [, module] of imported) expect(shipped).toContain(module)
+    }
+  })
+
+  it("asks a Vite application to transpile nothing, and its package for no router", () => {
+    const vite = { framework: "vite" } as const
+    expect(step("package", vite).text.join(" ")).not.toContain("transpilePackages")
+    expect(step("install", vite).blocks[0]?.code).not.toContain("add -D next")
+    expect(step("install").blocks[0]?.code).toContain("pnpm add -D next")
+  })
+
+  it("has the server read the source from the package", () => {
+    const blocks = step("fields", { prisma: true }).blocks
+    const all = blocks.map((b) => b.code).join("\n")
+    expect(all).toContain('from "@acme/data-views/server"')
+    expect(all).toContain('from "@acme/data-views/issues"')
+    expect(all).not.toContain("@/data-viewercn")
   })
 })

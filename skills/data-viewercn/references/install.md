@@ -65,6 +65,16 @@ globalIgnores([".next/**", "out/**", "src/data-viewercn/**"])
 2. `pnpm build` (Next): "useSearchParams() should be wrapped in a suspense boundary" means the page lacks `<Suspense>` (see `react-integration.md`).
 3. Run the app and look at the page; see `browser-agent.md`.
 
+## A package of its own, in a monorepo
+
+Use it when the application's shadcn is on Base UI or Radix (leave it alone), or to keep the views apart. Tested end to end by `scripts/install/monorepo.mjs` (Next + Base UI app, `packages/data-views` on UI SDK, Hono + Prisma PostgreSQL server); copy its `package.json`, `components.json` and `tsconfig.json`, or take the builder's "isolated package" answer.
+
+- Aliases carry the package's name (`@acme/data-views/components/ui`, `.../lib/utils`), **never `@/`**: the app compiles the package's sources, where `@/` means the app. The shadcn CLI rewrites data-viewercn's imports to those aliases.
+- `cd packages/data-views`, then `shadcn add` the items. Import between your own files by relative path.
+- `src/styles.css`: `@import "./data-viewercn/react/data-viewercn.css";` then `@source "./";`. The app's global CSS: `@import "@acme/data-views/styles.css";` (Tailwind 4 does not scan a neighbor package otherwise).
+- Next: `transpilePackages: ["@acme/data-views"]`; the package depends on `next` if its view reads the router.
+- A view inside the app's Base UI/Radix dialog: one Escape closes the view's menu **and** the dialog. Use `keepsEscape` from `react/popups`: `onOpenChange={(open, details) => { if (!keepsEscape(details)) setOpen(open) }}`. Radix has no `details`: call `event.preventDefault()` in `onEscapeKeyDown` while a popup of the view is open.
+
 ## Prefer the builder for a first setup
 
 https://warol52.github.io/data-viewercn/builder/ writes the commands and files for the user's exact case (Next or Vite, `src/` or not, Prisma or not, package manager, layouts wanted) and can start from the user's existing theme. When a user has no strong constraints, suggest it, then apply what it prints.

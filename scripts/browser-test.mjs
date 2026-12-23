@@ -2,23 +2,12 @@
 // can't tell, like real focus, real pointers and the colors that are painted (pnpm run test:browser).
 
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { browserSession } from "./browser.mjs"
 import { startPlayground } from "./playground-server.mjs"
 
 const SESSION = "data-viewercn-test"
 
-function browser(...args) {
-  const run = spawnSync("agent-browser", ["--session", SESSION, "--json", ...args], {
-    encoding: "utf8",
-    timeout: 60_000,
-  })
-  if (run.error) throw run.error
-  const reply = JSON.parse(run.stdout)
-  if (!reply.success) throw new Error(`agent-browser ${args.join(" ")}: ${reply.error}`)
-  return reply.data
-}
-
-const js = (code) => browser("eval", code).result
+const { browser, js, until, becomes, run } = browserSession(SESSION)
 const press = (...keys) => {
   for (const key of keys) browser("press", key)
 }
@@ -31,20 +20,6 @@ const labels = (selector) =>
   js(
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.getAttribute("aria-label") ?? e.textContent)`,
   )
-
-/** Waits for the page to reach a value, then returns what it last saw. */
-async function until(read, done) {
-  let value = read()
-  for (let i = 0; i < 40 && !done(value); i++) {
-    await new Promise((r) => setTimeout(r, 100))
-    value = read()
-  }
-  return value
-}
-const becomes = async (read, expected) => {
-  const wanted = JSON.stringify(expected)
-  assert.deepEqual(await until(read, (v) => JSON.stringify(v) === wanted), expected)
-}
 
 /** Text under 4.5:1 and control edges or chart marks under 3:1, as painted (WCAG 1.4.3, 1.4.11). */
 const CONTRAST = `(() => {
@@ -555,22 +530,10 @@ for (const scheme of ["light", "dark"]) {
   }
 }
 
-let failed = 0
+let failed = 1
 try {
   browser("set", "viewport", "1280", "800")
-  for (const [name, check] of Object.entries(checks)) {
-    try {
-      browser("errors", "--clear")
-      await check()
-      assert.deepEqual(browser("errors").errors, [], "the page threw")
-      console.log(`  ok    ${name}`)
-    } catch (e) {
-      failed++
-      console.log(
-        `  FAIL  ${name}\n        ${e.message.split("\n").slice(0, 40).join("\n        ")}`,
-      )
-    }
-  }
+  failed = await run(checks)
 } finally {
   browser("close")
   stop()

@@ -77,6 +77,7 @@ const viewerFiles = [
     "use-menus.ts",
     "use-fill-height.ts",
     "choices.tsx",
+    "popups.ts",
     "use-virtual-rows.ts",
     "use-when-seen.ts",
     "layout-icons.ts",
@@ -205,6 +206,14 @@ for (const { path } of items.flatMap((item) => item.files)) {
   }
 }
 
+/**
+ * The CLI rewrites "@/…" to the aliases of the project for every type of file but registry:file,
+ * which it copies as it is. A package of a monorepo has aliases of its own, so what imports "@/…"
+ * is a component; the rest stays a file, kept to the byte.
+ */
+const typeOf = (path) =>
+  /from "@\//.test(readFileSync(join(root, path), "utf8")) ? "registry:component" : "registry:file"
+
 /** What the CLI says once an item is added. */
 const NOTES = [
   "data-viewercn needs shadcn on UI SDK (shadcn init -b ui-sdk); Base UI (-b base) does not compile.",
@@ -223,7 +232,7 @@ const registry = {
     ...(item.name === "data-viewercn-react" ? { docs: NOTES } : {}),
     files: files.map((f) => ({
       path: f.path,
-      type: "registry:file",
+      type: typeOf(f.path),
       // Without "~/", the CLI puts it under src/ in a project that has one, where "@/" points.
       target: `data-viewercn/${f.folder}/${f.path.split("/").pop()}`,
     })),

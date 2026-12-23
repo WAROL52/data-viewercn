@@ -10,6 +10,8 @@ const choice = <const T extends readonly [string, ...string[]]>(values: T) =>
 const project = z.object({
   framework: choice(["next", "vite"]),
   srcDir: z.boolean().catch(true),
+  /** In the application, or in a package of its own of a monorepo, with its own shadcn. */
+  placement: choice(["app", "package"]),
   prisma: z.boolean().catch(false),
   manager: choice(["pnpm", "npm", "yarn", "bun"]),
   /** What the project has of shadcn: on UI SDK as needed, none yet, or on another base. */

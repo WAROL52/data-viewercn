@@ -156,7 +156,13 @@ try {
       const cible = join(disposition === "src" ? "src" : ".", f.target)
       const installe = await readFile(join(dossier, cible), "utf8").catch(() => null)
       const attendu = await readFile(join(racine, f.path), "utf8")
-      verifier(installe === attendu, `${cible} is installed with the registry content`)
+      // What the CLI transforms loses its header: the directive, without React Server Components,
+      // and a comment above the first import.
+      const nu = (texte) =>
+        f.type === "registry:file"
+          ? texte
+          : texte?.replace(/^\s*("use client"\n+)?(\/\*\*[\s\S]*?\*\/\n)?\s*/, "")
+      verifier(nu(installe) === nu(attendu), `${cible} is installed with the registry content`)
     }
 
     // A stylesheet has nothing for tsc to compile.

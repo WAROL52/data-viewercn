@@ -79,3 +79,18 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 **Décisions** : D15 (signal), D16 (versions d'hôtes). Hono 5 est paru le mois de ces travaux : les deux majeures sont testées, dans des versions qui respectent l'âge minimal de publication de pnpm (aucune exception).
 
 **Limites** : l'annulation ne coupe pas la requête SQL partie (Prisma ne le permet pas) ; aucun serveur n'écoute un port dans ces tests (`app.request`, `handler.handle`) : le trajet réseau est couvert par le scénario R5.
+
+## R5 — monorepo isolé
+
+**Fait** : `scripts/install/monorepo.mjs` et sa fixture (`apps/web` Next 16 + shadcn Base UI, `packages/ui`, `packages/data-views` + shadcn UI SDK + data-viewercn, `apps/server` Hono + Prisma PostgreSQL) ; 13 vérifications navigateur (lignes venues de Postgres par locataire, pagination, filtre, tri, édition refusée puis acceptée, cloisonnement des deux locataires, menus des deux bibliothèques, styles des deux paquets, popups de la vue dans un dialogue Base UI, Échap, saisie dans le panneau) ; job CI « Monorepo » (écrit, non poussé) ; réponse « Paquet isolé » du builder, page « Installer », skill, ADR 0015.
+
+**Défauts trouvés et corrigés** :
+
+- le registre déclarait tout en `registry:file` : dans un paquet avec ses alias, la CLI ne réécrivait rien et la vue aurait importé les composants de l'application ;
+- un Échap fermait à la fois le popup de la vue et le dialogue Base UI de l'application (Base UI demande deux fois pour la même touche) : `keepsEscape`.
+
+**Commandes et résultats** : `pnpm run test:monorepo` → 13/13, « Monorepo test passed » ; `pnpm run test:install` → 250 vérifications, réussi ; `pnpm run test:browser` → 16/16 (le pilotage a été factorisé) ; `pnpm run check` → 1380 tests, 100 % ; `pnpm run test:postgres` → 484, 100 %.
+
+**Signalé (interop, pas de correctif chez eux)** : Base UI 1.10 ne regarde pas `defaultPrevented` ; UI SDK ne l'arrête pas avant lui.
+
+**Limites** : Radix n'a pas été éprouvé (le skill dit quoi faire, sans preuve) ; la fixture écrit ses composants à la main, pas avec le code que le builder génère (un test compare les fichiers de configuration, et vérifie les imports du code généré) ; dans le paquet, `package.json` de départ déclare ce que `shadcn init` installerait pour Base UI.

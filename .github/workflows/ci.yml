@@ -89,3 +89,33 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:install
+
+  monorepo:
+    name: Monorepo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s
+          --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g agent-browser@0.42.0
+      - run: agent-browser install --with-deps
+      - run: pnpm run test:monorepo
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54329/postgres
+          # The runner doesn't let Chrome make its sandbox.
+          AGENT_BROWSER_ARGS: --no-sandbox
