@@ -21,6 +21,11 @@ const labels = (selector) =>
   js(
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.getAttribute("aria-label") ?? e.textContent)`,
   )
+/** Clicks an item of the open menu once it is there: a slow machine opens a menu late. */
+const item = async (name) => {
+  await becomes(() => labels("[role=menuitem]").includes(name), true)
+  click("menuitem", name)
+}
 
 /** Text under 4.5:1 and control edges or chart marks under 3:1, as painted (WCAG 1.4.3, 1.4.11). */
 const CONTRAST = `(() => {
@@ -336,7 +341,7 @@ const checks = {
     await open("/hybrid")
     const tabs = () => labels("[role=tab]")
     click("button", "New view")
-    click("menuitem", "Table")
+    await item("Table")
     await becomes(tabs, ["View 1"])
     // The open tab's "…" sits on the tab, and shows up under the pointer.
     // The one on the tab is for the pointer; the keys have another, after the strip.
@@ -357,7 +362,7 @@ const checks = {
       true,
     )
     browser("click", options)
-    click("menuitem", "Rename")
+    await item("Rename")
     await becomes(() => focused()[1], "Rename")
     press("Control+a")
     browser("keyboard", "type", "Sprint")
@@ -376,7 +381,7 @@ const checks = {
       [24, 24],
     )
     press("Enter")
-    click("menuitem", "Duplicate")
+    await item("Duplicate")
     await becomes(tabs, ["Sprint", "Sprint (copy)"])
     // A drag carries the first tab past the second.
     const [from, to] = js(
@@ -398,7 +403,7 @@ const checks = {
     browser("mouse", "up")
     await becomes(tabs, ["Sprint (copy)", "Sprint"])
     click("button", "Options for Sprint (copy)")
-    click("menuitem", "Delete")
+    await item("Delete")
     click("button", "Delete")
     await becomes(tabs, ["Sprint"])
     await becomes(focusedRole, "tab")

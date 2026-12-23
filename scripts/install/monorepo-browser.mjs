@@ -16,6 +16,17 @@ export async function checkInBrowser({ web, api }) {
     await becomes(() => js(FIRST) !== "", true)
   }
   const click = (role, name) => browser("find", "role", role, "click", "--name", name)
+  /** Clicks an item of the open menu once it is there: a slow machine opens a menu late. */
+  const item = async (name) => {
+    await becomes(
+      () =>
+        js(
+          `[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.trim() === "${name}")`,
+        ),
+      true,
+    )
+    click("menuitem", name)
+  }
   const press = (...keys) => {
     for (const key of keys) browser("press", key)
   }
@@ -100,7 +111,7 @@ export async function checkInBrowser({ web, api }) {
     "the application's own menu works beside the views": async () => {
       await open("/?tenant=acme")
       click("button", "App menu")
-      click("menuitem", "Settings")
+      await item("Settings")
       await becomes(() => js(`document.querySelector("output").textContent`), "settings")
     },
     "both libraries are styled: each package says where its classes are": async () => {
