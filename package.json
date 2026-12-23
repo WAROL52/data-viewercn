@@ -16,6 +16,7 @@
     "registry": "node scripts/build-registry.mjs",
     "test:install": "node scripts/check-install.mjs",
     "test:monorepo": "node scripts/install/monorepo.mjs",
+    "test:latest": "node scripts/latest/run.mjs",
     "playground": "pnpm run playground:dev",
     "playground:dev": "pnpm --filter data-viewercn-playground dev",
     "playground:test": "node scripts/playground-test.mjs",

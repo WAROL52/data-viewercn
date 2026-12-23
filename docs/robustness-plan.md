@@ -123,3 +123,10 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 - **D24.** Les données hostiles ont leur page dans le playground (`/edge`) : la mise en page ne se vérifie qu'en vrai navigateur.
 
 *Écart à la méthode : ces décisions ont été consignées après le code de la tranche, pas avant.*
+
+### R7 (2026-12-23)
+
+- **D25.** Un seul script, `pnpm run test:latest` : une copie des fichiers suivis, les dépendances surveillées remises à `latest`, puis `check`, `test:postgres` et `test:monorepo`, chacun joué même si un autre échoue. Le dépôt n'est jamais modifié. Le workflow hebdomadaire ne fait que l'appeler.
+- **D26.** Surveillé : UI SDK, zod, Prisma, ECharts, React, Next (le plan), et aussi Tailwind, Base UI, TanStack Query, la CLI shadcn, oRPC et Hono 5, qui sont sur le même chemin. Hono 4 reste épinglé : c'est la preuve de la majeure en place.
+- **D27.** Aucune issue ni PR (non autorisé) : le job échoue et écrit dans son résumé les versions résolues et l'étape en échec. L'âge minimal de publication de pnpm reste en vigueur.
+- **D28.** La CLI `prisma` suit la version `latest` de `@prisma/client` : son propre tag `latest` désigne une préversion 8, sans `prisma generate`, qui rendrait le job rouge sans rien apprendre. Le résumé donne la version que porte ce tag.

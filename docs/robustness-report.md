@@ -113,3 +113,15 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 
 **Limites** : axe n'attrape qu'une partie des défauts d'accessibilité, et aucun essai n'a été fait avec un lecteur d'écran ; les bulles des graphiques et le glisser en RTL ne sont pas éprouvés ; les tests jsdom ne voient pas la mise en page. **Changement visible** : le « … » d'un onglet n'est plus un arrêt de tabulation ; un bouton apparaît après les onglets quand il a le focus.
 
+
+## R7 — dérive des dépendances
+
+**Fait** : `pnpm run test:latest` (`scripts/latest/`, partie pure testée), workflow hebdomadaire `.github/workflows/latest.yml` (écrit, non poussé), `docs/update-policy.md`.
+
+**Trouvé** : le tag `latest` de `prisma` désigne 8.0.0-rc.46, sans `prisma generate` ; `check`, `test:postgres` et `test:monorepo` tombent avec. La CLI suit désormais `@prisma/client` (D28). Qui installe `prisma` sans version a ce problème : le skill et le builder disent `prisma@7`.
+
+**Commandes et résultats** : `pnpm run test:latest` → `install`, `check`, `test:postgres`, `test:monorepo` réussis (le premier essai, avec Prisma 8, avait les trois échecs attendus) ; `pnpm run check` vert.
+
+**Décisions** : D25 à D28.
+
+**Limites** : aujourd'hui les versions épinglées sont presque toutes les dernières, le job n'a donc encore vu qu'une vraie dérive (Prisma) ; le workflow n'a jamais tourné chez GitHub ; `test:browser` et `test:install` n'y sont pas rejoués.

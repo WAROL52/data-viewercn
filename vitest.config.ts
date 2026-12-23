@@ -8,6 +8,10 @@ export default defineConfig({
       {
         test: { name: "model", include: ["src/model/**/*.test.ts"], environment: "node" },
       },
+      // What the scripts compute before they run anything.
+      {
+        test: { name: "scripts", include: ["scripts/**/*.test.mjs"], environment: "node" },
+      },
       {
         test: {
           name: "server",

@@ -85,6 +85,7 @@ node scripts/lighthouse.mjs mobile after=site/out   # après un site:build avec 
 pnpm run check           # types, biome, tests et couverture
 pnpm run test:browser    # vrai navigateur, avec agent-browser (npm i -g agent-browser)
 pnpm run test:install    # installe chaque item du registry dans un projet vide
+pnpm run test:latest     # les dernières versions, dans une copie : docs/update-policy.md
 ```
 
 Règles du dépôt : [`CLAUDE.md`](CLAUDE.md). Vocabulaire : [`GLOSSARY.md`](GLOSSARY.md). Décisions : [`docs/adr`](docs/adr) et [`docs/data-viewercn-design.md`](docs/data-viewercn-design.md).

@@ -10,7 +10,7 @@ import { aggregate, runView, type ServerGroup, toRequest } from "../model/engine
 import type { Item } from "../model/fields"
 import { AGG_OPS, CHART_TYPES, defaultState, LAYOUTS, resolveChart } from "../model/state"
 import { db, dialect } from "../test/database"
-import { anything, type Draw, draw, filter, forAll, RUNS, SEED, TRAPS, text } from "../test/fuzz"
+import { anything, type Draw, draw, filter, forAll, RUNS, SEED, TRAPS } from "../test/fuzz"
 import { createPrismaSource, RequestError } from "./source"
 
 const TODAY = "2026-03-10"
