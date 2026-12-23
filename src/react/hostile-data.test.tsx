@@ -131,6 +131,40 @@ test("a board of many cards and a table of many rows render part of them at a ti
   expect(within(grid).getAllByRole("row").length).toBeLessThan(200)
 })
 
+test("a dashboard of many blocks over many items shows each, its tables a part at a time", () => {
+  const many = Array.from({ length: 5000 }, (_, i) => ({
+    id: i,
+    title: `Item ${i}`,
+    status: i % 2 ? "done" : "todo",
+    points: 1,
+  }))
+  const big: DashboardDef = {
+    sections: Array.from({ length: 10 }, (_, n) => ({
+      id: `s${n}`,
+      layout: "thirds",
+      height: "m",
+    })),
+    blocks: Array.from({ length: 30 }, (_, n) => ({
+      id: `b${n}`,
+      kind: n % 3 === 0 ? "table" : "stat",
+      title: `Block ${n}`,
+      section: `s${Math.floor(n / 3)}`,
+      slot: n % 3,
+      view: n % 3 === 0 ? "" : "agg=sum%3Apoints",
+    })),
+  }
+  render(
+    <Harness fields={fields} items={many} adapter={createMemoryUrlAdapter("layout=dashboard")}>
+      <Layouts dashboard={big} onDashboardChange={() => {}} />
+    </Harness>,
+  )
+  expect(screen.getAllByRole("region", { name: /^Block \d+$/ })).toHaveLength(30)
+  expect(screen.getByRole("region", { name: "Block 29" }).textContent).toContain("5,000")
+  const tables = screen.getAllByRole("grid")
+  expect(tables).toHaveLength(10)
+  for (const table of tables) expect(within(table).getAllByRole("row").length).toBeLessThan(200)
+}, 60_000)
+
 test("an empty list says so in each layout", () => {
   show("layout=board", [])
   expect(screen.getByText("No item matches this view.")).toBeTruthy()

@@ -125,3 +125,43 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 **Décisions** : D25 à D28.
 
 **Limites** : aujourd'hui les versions épinglées sont presque toutes les dernières, le job n'a donc encore vu qu'une vraie dérive (Prisma) ; le workflow n'a jamais tourné chez GitHub ; `test:browser` et `test:install` n'y sont pas rejoués.
+
+## R8 — matrice de préparation
+
+État mesuré le 2026-12-23 sur cette branche. **Aucun job CI n'a encore tourné chez GitHub** (rien n'est poussé) : « job » désigne ce qui est écrit dans `.github/workflows/`, les résultats sont ceux de cette machine.
+
+| # | Obstacle | Preuves (fichiers) | Job CI | Résultat local | État |
+|---|---|---|---|---|---|
+| B1 | Adaptateur éprouvé sur SQLite seulement | suites de `src/server/` rejouées par `vitest.postgres.config.ts`, `src/test/database.ts` | PostgreSQL | `test:postgres` : 484 tests, `src/server` à 100 % | Levé (PostgreSQL 18) |
+| B2 | Comportements propres à Postgres | `src/server/types.postgres.test.ts` | PostgreSQL | dans les 484 | Levé, avec limites (listes natives, `Json`, `Citext`, fuseau de session) |
+| B3 | Gros volumes | `src/server/volume.postgres.test.ts` (200 000 lignes, `EXPLAIN`, lignes rapatriées, budget de 10 s par requête, mémoire) | PostgreSQL | dans les 484 | Levé pour les premières pages indexées ; limites en R2 |
+| B4 | Cloisonnement et abus | `src/server/security.test.ts`, `src/server/fuzz.test.ts`, `src/model/fuzz.test.ts` | Types…coverage, PostgreSQL | verts sur les deux bases | Levé, dans la portée du fuzz (R3) |
+| B5 | Hono + oRPC | `src/server/hosts.test.ts`, `site/examples/server-hono.ts`, `server-orpc.ts` | Types…coverage, PostgreSQL | verts | Levé (sans port ouvert ; le trajet réseau est couvert par B6) |
+| B6 | Base UI et UI SDK dans un monorepo | `scripts/install/monorepo.mjs`, `scripts/install/monorepo/`, `monorepo-browser.mjs` | Monorepo | 13/13 | Levé sur la fixture |
+| B7 | Tailwind 4 et CSS d'un paquet voisin | mêmes fichiers (styles vérifiés dans le navigateur), `site/builder/generate/` | Monorepo, Types…coverage | verts | Levé |
+| B8 | Versions | `scripts/latest/`, `docs/update-policy.md` | Latest versions (hebdomadaire, non bloquant) | `test:latest` vert | Levé côté mécanisme ; l'alerte est l'échec du job |
+| B9 | Cas limites et accessibilité | `src/react/server-errors.test.tsx`, `hostile-data.test.tsx`, `scripts/browser-test.mjs`, `browser-axe.mjs`, `playground/app/edge` | Types…coverage, Real browser | 25/25 au navigateur | Levé pour ce qu'axe et ces parcours voient |
+
+**Ajouté en R8** : le test d'un gros dashboard (30 blocs sur 5 000 items, tables rendues par parties), prévu au plan et manquant en R6.
+
+**Commandes, état final** : `pnpm run check` → 1413 tests, 100 % (lignes 5814/5814, branches 5136/5136) ; `test:postgres` → 484 ; `test:browser` → 25/25 ; `test:install` → 250 vérifications ; `test:monorepo` → 13/13 ; `test:latest` (joué en R7) → réussi.
+
+### Limites qui restent
+
+- CI jamais exécutée chez GitHub ; un premier passage peut révéler des écarts (durées, Chrome, réseau).
+- PostgreSQL 18 seulement ; texte ordonné par la collation de la base.
+- `@prisma/adapter-pg` 7.10.1 décale les `timestamptz` si la session n'est pas en UTC (non signalé à Prisma).
+- Un entier lu par une relation et déclaré `z.number()` peut encore donner une 500 sur un filtre hors bornes.
+- Base UI 1.10 ignore `defaultPrevented` (contourné par `keepsEscape`) ; Radix jamais éprouvé.
+- Aucun essai avec un lecteur d'écran ; bulles des graphiques et glisser en RTL non éprouvés.
+
+### Au moment d'installer dans le projet réel
+
+1. Faire passer la CI de cette branche (push et PR, à ta décision).
+2. Suivre le schéma « paquet isolé » : réponse du builder, page « Installer », ADR 0015. Installer `prisma@7`, jamais `prisma` sans version.
+3. Ouvrir la connexion PostgreSQL en UTC ; vérifier la version (éprouvé : 18).
+4. Écrire les `scope` réels et les tester avec deux locataires ; nommer les enums lus par relation (`enums`) ; borner les entiers lus par relation.
+5. Créer les index recommandés (section « Volumes et index ») et regarder les plans sur les vraies données.
+6. Si l'application ouvre des popups de la vue dans ses dialogues Base UI : brancher `keepsEscape`.
+7. Vérifier le thème (variables `--chart-*`, contrastes) et passer axe sur les vraies pages.
+8. Passer `test:latest` avant, pour savoir ce qui a bougé depuis.
