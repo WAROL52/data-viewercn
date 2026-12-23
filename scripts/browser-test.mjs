@@ -402,7 +402,9 @@ const checks = {
     }
     browser("mouse", "up")
     await becomes(tabs, ["Sprint (copy)", "Sprint"])
-    click("button", "Options for Sprint (copy)")
+    // The tabs have just moved: reach the menu by the keyboard, not by where the button was.
+    browser("focus", '[aria-label="Options for Sprint (copy)"]')
+    press("Enter")
     await item("Delete")
     click("button", "Delete")
     await becomes(tabs, ["Sprint"])
