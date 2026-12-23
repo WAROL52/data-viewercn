@@ -203,6 +203,13 @@
     vertical-align: bottom;
   }
 
+  /* A value is written, and cut, in its own direction, and stays where the column puts it. A choice
+     keeps the direction of the page, which places its dot. */
+  [data-slot="table-cell"] :is([data-type="text"], [data-type="number"]) {
+    unicode-bidi: plaintext;
+    text-align: match-parent;
+  }
+
   /* The column names stay while the rows scroll. */
   [data-slot="table"] .dv-head {
     position: sticky;
@@ -510,6 +517,12 @@
     height: 12px;
     border: 2px solid var(--dv-color, var(--muted-foreground));
     border-radius: 50%;
+  }
+
+  /* A group's name, however long and without a space, stays within its line. */
+  [data-slot="dv-group-line"] > [data-slot="dv-chevron"] + span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   /* On its own line, so it never squeezes the name. */

@@ -5,6 +5,7 @@ import { memo, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { DashboardDef } from "../model/dashboard"
 import { DashboardView } from "./dashboard"
+import { PageStatus } from "./page-status"
 import { Sliced, ViewBody } from "./view-body"
 import { useViewer } from "./viewer"
 
@@ -24,7 +25,7 @@ export const Layouts = memo(function Layouts({
       <Refusal />
       <Sliced>
         {state.layout === "dashboard" ? (
-          <DashboardView value={dashboard} onValueChange={onDashboardChange} />
+          <Dashboard value={dashboard} onValueChange={onDashboardChange} />
         ) : (
           <ViewBody />
         )}
@@ -32,6 +33,20 @@ export const Layouts = memo(function Layouts({
     </>
   )
 })
+
+/** Its blocks each say what fails for them; this is for what is asked of the whole view. */
+function Dashboard(props: {
+  value: DashboardDef
+  onValueChange: (dashboard: DashboardDef) => void
+}): ReactNode {
+  const { pages } = useViewer()
+  return (
+    <>
+      {pages?.error ? <PageStatus /> : null}
+      <DashboardView {...props} />
+    </>
+  )
+}
 
 /** Why a change made by a gesture was refused: the server's own words. */
 function Refusal(): ReactNode {

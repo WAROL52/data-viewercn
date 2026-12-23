@@ -3,11 +3,12 @@
 
 import assert from "node:assert/strict"
 import { browserSession } from "./browser.mjs"
+import { axeChecks } from "./browser-axe.mjs"
 import { startPlayground } from "./playground-server.mjs"
 
 const SESSION = "data-viewercn-test"
 
-const { browser, js, until, becomes, run } = browserSession(SESSION)
+const { browser, js, script, until, becomes, run } = browserSession(SESSION)
 const press = (...keys) => {
   for (const key of keys) browser("press", key)
 }
@@ -338,7 +339,8 @@ const checks = {
     click("menuitem", "Table")
     await becomes(tabs, ["View 1"])
     // The open tab's "…" sits on the tab, and shows up under the pointer.
-    const options = '[aria-label="Options for View 1"]'
+    // The one on the tab is for the pointer; the keys have another, after the strip.
+    const options = '[aria-label="Options for View 1"][aria-hidden]'
     const seen = () => js(`getComputedStyle(document.querySelector('${options}')).opacity`)
     browser("mouse", "move", "0", "0")
     press("Escape")
@@ -354,7 +356,7 @@ const checks = {
       })()`),
       true,
     )
-    click("button", "Options for View 1")
+    browser("click", options)
     click("menuitem", "Rename")
     await becomes(() => focused()[1], "Rename")
     press("Control+a")
@@ -362,7 +364,18 @@ const checks = {
     press("Enter")
     await becomes(tabs, ["Sprint"])
     await becomes(focusedRole, "tab")
-    click("button", "Options for Sprint")
+    // From its tab, one Tab: the button shows itself, and opens the same menu.
+    press("Tab")
+    await becomes(() => focused()[1], "Options for Sprint")
+    await becomes(
+      () =>
+        js(`(() => {
+          const box = document.activeElement.getBoundingClientRect()
+          return [Math.round(box.width), Math.round(box.height)]
+        })()`),
+      [24, 24],
+    )
+    press("Enter")
     click("menuitem", "Duplicate")
     await becomes(tabs, ["Sprint", "Sprint (copy)"])
     // A drag carries the first tab past the second.
@@ -500,6 +513,73 @@ checks["server roadmap: the markers are of every item, and lead to rows still to
       marked.includes(js(`document.querySelector(".dv-gantt-row[data-found] button").title`)),
     )
   }
+
+checks["hostile data: a long name is read from its start, in a lane and in a cut cell"] =
+  async () => {
+    await open("/edge?layout=board&group=assignee")
+    assert.deepEqual(
+      js(`[...document.querySelectorAll(".dv-lane-head [data-slot=dv-group-line]")].filter((line) => {
+      const head = line.closest(".dv-lane-head").getBoundingClientRect()
+      const name = document.createRange()
+      name.selectNodeContents(line.querySelector("[data-slot=dv-chevron] + span"))
+      const box = name.getBoundingClientRect()
+      return box.left < head.left - 1 || box.right > head.right + 1
+    }).map((line) => line.textContent.slice(0, 20))`),
+      [],
+    )
+    // Cut at its end, in a page written the other way too.
+    await open("/edge")
+    js(`document.documentElement.dir = "rtl"`)
+    assert.deepEqual(
+      js(`[...document.querySelectorAll("[data-slot=table-cell] [data-type]")].filter((cell) => {
+      const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode()
+      if (!text || cell.scrollWidth <= cell.clientWidth) return false
+      const first = document.createRange()
+      first.setStart(text, 0)
+      first.setEnd(text, text.data.codePointAt(0) > 0xffff ? 2 : 1)
+      const at = first.getBoundingClientRect()
+      const box = cell.getBoundingClientRect()
+      return at.left < box.left - 1 || at.right > box.right + 1
+    }).map((cell) => cell.textContent.slice(0, 20))`),
+      [],
+    )
+  }
+
+// Long words, emoji and right-to-left text, wide and narrow: the page never scrolls sideways (a
+// layout that is wider scrolls in its own box).
+for (const direction of ["ltr", "rtl"]) {
+  checks[`hostile data, ${direction}: no layout makes the page wider than the screen`] =
+    async () => {
+      const wider = []
+      for (const width of ["1280", "360"]) {
+        browser("set", "viewport", width, "800")
+        for (const path of [
+          "",
+          "?group=assignee&slice=status",
+          "?layout=board&group=assignee&card=assignee,estimate",
+          "?layout=roadmap&group=assignee",
+          "?layout=chart&chart=column&x=assignee",
+          "?layout=dashboard",
+          "?item=2",
+        ]) {
+          await open(`/edge${path}`)
+          js(`document.documentElement.dir = "${direction}"`)
+          await becomes(() => js("document.getAnimations().length"), 0)
+          const over = js(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+          )
+          if (over > 0) wider.push(`${width} ${path || "table"}: ${over}px`)
+        }
+      }
+      browser("set", "viewport", "1280", "800")
+      assert.deepEqual(wider, [])
+    }
+}
+
+Object.assign(
+  checks,
+  axeChecks({ browser, js, script, becomes, open: (path) => open(path), click }),
+)
 
 for (const scheme of ["light", "dark"]) {
   checks[`contrast, ${scheme}: text at 4.5:1, control edges and chart marks at 3:1`] = async () => {

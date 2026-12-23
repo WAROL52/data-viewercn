@@ -13,6 +13,7 @@ import {
   sliceValues,
   sortItems,
   toRequest,
+  uniqueItems,
   type ViewRequest,
 } from "./engine"
 import { field } from "./fields"
@@ -232,4 +233,22 @@ test("groupLabel", () => {
   assert.equal(groupLabel(fields, "status", "", "No value"), "No value")
   assert.equal(groupLabel(fields, "status", "todo", "No value"), "To do")
   assert.equal(groupLabel(fields, "title", "x", "No value"), "x")
+})
+
+test("an id is one item: the last value given, at the first place", () => {
+  const fields = { title: field.text() }
+  const twice = [
+    { id: 1, title: "old" },
+    { id: 2, title: "two" },
+    { id: 1, title: "new" },
+  ]
+  const result = runView(twice, fields, defaultState())
+  assert.deepEqual(result.items, [
+    { id: 1, title: "new" },
+    { id: 2, title: "two" },
+  ])
+  assert.equal(result.total, 2)
+  // Without a double, the items are those given, not a copy.
+  const once = twice.slice(1)
+  assert.equal(uniqueItems(once), once)
 })

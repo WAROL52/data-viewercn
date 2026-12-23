@@ -5,7 +5,7 @@ import { createParts } from "@ui-sdk/react/primitive"
 import { EllipsisIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { flushSync } from "react-dom"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { board } from "../core/board/board"
@@ -240,15 +240,23 @@ export function BoardView(): ReactNode {
                               return (
                                 <parts.Card key={id} value={id} onFocus={hold} onPointerDown={hold}>
                                   <strong>{labels[id]}</strong>
-                                  <DropdownMenuTrigger
-                                    controller={menuOf(id)}
-                                    tabIndex={-1}
+                                  {/* For the pointer: an option holds no control. The keys have
+                                      Shift+F10, which the card says. */}
+                                  {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: see above */}
+                                  <span
                                     data-card-menu=""
-                                    aria-label={t("table.actions", { item: id })}
-                                    render={<Button variant="ghost" size="icon-xs" />}
+                                    aria-hidden="true"
+                                    title={t("table.actions", { item: id })}
+                                    className={buttonVariants({
+                                      variant: "ghost",
+                                      size: "icon-xs",
+                                    })}
+                                    onClick={(event) =>
+                                      void menuOf(id).open({ anchor: event.currentTarget })
+                                    }
                                   >
                                     <EllipsisIcon aria-hidden="true" />
-                                  </DropdownMenuTrigger>
+                                  </span>
                                   <span className="dv-card-fields">
                                     {shownFields.map((k) => {
                                       const text = cellText(fields[k], item[k], locale)

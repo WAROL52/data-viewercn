@@ -11,9 +11,12 @@ import { ViewTabs } from "./view-tabs"
 const fields = { title: field.text({ label: "Title" }) }
 const items = [{ id: 1, title: "Login" }]
 
-/** The "…" of the open view: every tab has one, and only this one is a tab stop. */
-const options = () =>
-  document.querySelector('[aria-label^="Options for"][tabindex="0"]') as HTMLElement
+/** The "…" of the open view that the keys and a screen reader have. */
+const options = () => screen.getByRole("button", { name: /^Options for/ })
+
+/** The "…" on a tab, which is for the pointer. */
+const onTab = (name: string) =>
+  document.querySelector(`[aria-hidden="true"][aria-label="Options for ${name}"]`) as HTMLElement
 
 async function setup(search = "") {
   const store = createMemoryViewStore({
@@ -108,19 +111,17 @@ test("deleting asks first, and only a yes deletes", async () => {
   await waitFor(async () => expect(await store.list()).toHaveLength(1))
 })
 
-test("every tab has its own options, and only the open view's are a tab stop", async () => {
+test("the options of the open view are one tab stop, those on the tabs for the pointer", async () => {
   await setup("view=v1&layout=board")
-  const buttons = screen.getAllByRole("button", { name: /^Options for/ })
-  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
-    "Options for Board",
-    "Options for Plan",
-  ])
-  expect(buttons.map((b) => b.getAttribute("tabindex"))).toEqual(["0", "-1"])
+  expect(screen.getAllByRole("button", { name: /^Options for/ })).toEqual([options()])
+  expect(options().getAttribute("aria-label")).toBe("Options for Board")
+  expect(options().closest("[role=tablist]") === null).toBe(true)
+  for (const name of ["Board", "Plan"]) expect(onTab(name).getAttribute("tabindex")).toBe("-1")
 })
 
 test("the options of another tab act on that view, without opening it", async () => {
   const { store, adapter, user } = await setup("view=v1&layout=board&q=bug")
-  const plan = () => user.click(screen.getByRole("button", { name: "Options for Plan" }))
+  const plan = () => user.click(onTab("Plan"))
   await plan()
   expect(screen.queryByRole("menuitem", { name: "Save as new view" }) === null).toBe(true)
   await user.click(screen.getByRole("menuitemcheckbox", { name: "Autosave" }))
@@ -369,7 +370,7 @@ const leaving: [string, (user: User) => Promise<void>, string][] = [
   [
     "a copy of another view",
     async (user) => {
-      await user.click(screen.getByRole("button", { name: "Options for Plan" }))
+      await user.click(onTab("Plan"))
       await user.click(screen.getByRole("menuitem", { name: "Duplicate" }))
     },
     "v3",

@@ -23,6 +23,7 @@ import { formatAggregate } from "../model/table"
 import { ItemDetail } from "./detail"
 import { SearchBox } from "./filter-box"
 import { Choose } from "./menu-row"
+import { PageStatus } from "./page-status"
 import { ViewOptions } from "./toolbar"
 import { Boxed } from "./use-fill-height"
 import { Sliced, ViewBody } from "./view-body"
@@ -35,6 +36,8 @@ function Stat(): ReactNode {
   // A server's numbers on their way: none is better than a wrong one.
   if (pages?.loading && result.aggregate === undefined)
     return <p className="dv-empty">{t("common.loading")}</p>
+  // Nor is the count of the items that are not there.
+  if (pages?.error) return <PageStatus />
   const value =
     result.aggregate === undefined
       ? aggregate(result.items, state.aggregate, fields)

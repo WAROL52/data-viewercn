@@ -94,3 +94,22 @@ Branche `feat/postgres-robustness`, depuis `develop`. Feuille de route : `robust
 **Signalé (interop, pas de correctif chez eux)** : Base UI 1.10 ne regarde pas `defaultPrevented` ; UI SDK ne l'arrête pas avant lui.
 
 **Limites** : Radix n'a pas été éprouvé (le skill dit quoi faire, sans preuve) ; la fixture écrit ses composants à la main, pas avec le code que le builder génère (un test compare les fichiers de configuration, et vérifie les imports du code généré) ; dans le paquet, `package.json` de départ déclare ce que `shadcn init` installerait pour Base UI.
+
+## R6 — cas limites de l'interface et accessibilité
+
+**Fait** : `src/react/server-errors.test.tsx` (erreur puis « Retry » pour table, board, roadmap, chart, blocs stat/table/board/chart et chiffres du dashboard ; requête abandonnée) ; `src/react/hostile-data.test.tsx` (nulls, texte de 5 000 caractères, emoji, droite à gauche, balisage et `javascript:` affichés comme texte, valeurs hors type, ids en double, 5 000 lignes, liste vide) ; test navigateur : axe sur tous les layouts, un item, les menus, les suggestions et les données hostiles, débordement en LTR et RTL à 1280 et 360 px, noms longs lus depuis leur début.
+
+**Défauts trouvés et corrigés** :
+
+- axe : des boutons dans la liste d'onglets, un bouton dans une carte `option`, l'en-tête de la colonne d'actions sans texte, `article` avec `role="group"` ;
+- un bloc « stat » dont le serveur échouait affichait `0` ; l'échec des chiffres d'un dashboard était muet ;
+- un `id` donné deux fois affichait deux lignes, et l'édition visait l'une d'elles ;
+- le nom long d'un couloir du board sortait de sa bande ; en RTL, une valeur latine coupée perdait son début ;
+- `groupItems` recopiait le groupe à chaque item (quadratique).
+
+**Commandes et résultats** : `pnpm run check` → 1407 tests, 100 % (lignes 5814/5814, branches 5136/5136) ; `pnpm run test:browser` → 25/25 ; `pnpm run test:install` → réussi ; `pnpm run test:monorepo` → réussi ; vérification par mutation sur `uniqueItems` (3 tests rouges, puis restauré) ; captures regardées (onglets, board et table en RTL).
+
+**Décisions** : D20 à D24.
+
+**Limites** : axe n'attrape qu'une partie des défauts d'accessibilité, et aucun essai n'a été fait avec un lecteur d'écran ; les bulles des graphiques et le glisser en RTL ne sont pas éprouvés ; les tests jsdom ne voient pas la mise en page. **Changement visible** : le « … » d'un onglet n'est plus un arrêt de tabulation ; un bouton apparaît après les onglets quand il a le focus.
+

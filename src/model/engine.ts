@@ -120,7 +120,10 @@ export function groupItems(items: Item[], fields: Fields, key: string, agg: Aggr
   const buckets = new Map<string, Item[]>()
   for (const item of items) {
     const k = valueKey(def, item[key])
-    buckets.set(k, [...(buckets.get(k) ?? []), item])
+    // Appended, not copied: a group may hold most of the items.
+    const list = buckets.get(k)
+    if (list) list.push(item)
+    else buckets.set(k, [item])
   }
   return orderedKeys(fields, key, buckets.keys()).map((k) => {
     const list = buckets.get(k) as Item[]
@@ -174,13 +177,22 @@ export interface ViewResult {
   slices?: { value: string; count: number }[]
 }
 
+/**
+ * One item for each id: the last value given, at the first place, as the pages of a server are put
+ * together. The same array when no id comes twice.
+ */
+export function uniqueItems(items: Item[]): Item[] {
+  const byId = new Map(items.map((item) => [item.id, item]))
+  return byId.size === items.length ? items : [...byId.values()]
+}
+
 export function runView(
   items: Item[],
   fields: Fields,
   state: ViewState,
   ctx?: MatchContext,
 ): ViewResult {
-  const filtered = filterItems(items, fields, state.q, ctx)
+  const filtered = filterItems(uniqueItems(items), fields, state.q, ctx)
   const sliced = sliceItems(filtered, fields, state.slice, state.sliceValue)
   const sorted = sortItems(sliced, fields, state.sort)
   return {

@@ -61,7 +61,7 @@ const parts = createParts(dashboard, {
   section: "section",
   handle: "button",
   place: "div",
-  block: "article",
+  block: "div",
   grip: "button",
 })
 

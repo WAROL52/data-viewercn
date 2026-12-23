@@ -113,3 +113,13 @@ Workflow planifié (hebdomadaire) qui installe les dernières versions de UI SDK
 - **D17.** Le scénario est un script à part (`scripts/install/monorepo.mjs`, `pnpm run test:monorepo`), sa fixture des fichiers réels dans `scripts/install/monorepo/` ; le conteneur Postgres et le pilotage du navigateur sont partagés avec les scripts existants.
 - **D18.** Un fichier du registre qui importe `@/…` est un `registry:component` (ADR 0015).
 - **D19.** La cohabitation avec un dialogue Base UI se règle dans l'application, avec `keepsEscape` fourni par data-viewercn (ADR 0015) ; UI SDK n'est pas touché.
+
+### R6 (2026-12-23)
+
+- **D20.** Un item par `id` : la dernière valeur, à la première place (`uniqueItems`), dans le moteur et dans le viewer. Ni erreur ni avertissement : les pages d'un serveur le font déjà.
+- **D21.** Une erreur passe avant un nombre : un « stat » en échec n'affiche rien d'autre ; l'échec des chiffres d'un dashboard est dit au-dessus des blocs.
+- **D22.** Axe tourne dans le test navigateur existant (`axe-core` épinglé), règles WCAG 2.1 A/AA et bonnes pratiques ; les deux règles écartées le sont avec leur raison dans `scripts/browser-axe.mjs`.
+- **D23.** Les « … » des onglets et des cartes restent pour le pointeur ; le clavier et les lecteurs d'écran ont un bouton après les onglets et Maj+F10.
+- **D24.** Les données hostiles ont leur page dans le playground (`/edge`) : la mise en page ne se vérifie qu'en vrai navigateur.
+
+*Écart à la méthode : ces décisions ont été consignées après le code de la tranche, pas avant.*

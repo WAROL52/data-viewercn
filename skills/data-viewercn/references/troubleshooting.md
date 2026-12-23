@@ -19,6 +19,8 @@
 | Every user sees all rows | missing/incorrect `scope` | `scope` is mandatory; test with two users |
 | Server cache shows another tenant's data | `queryKey` shared | include project/team id in `queryKey` |
 | Filter looks ignored on the server | `RequestError` 400 (limits) or unknown field | read the `{message}`; fields not in the schema are not filterable |
+| Fewer rows than items given | two items share an `id` | an `id` is one item (the last one given wins); give each its own |
+| A block or a view says "couldn't be loaded" | `load` rejected (network, 4xx, 5xx) | read the request in the network panel; "Retry" asks again |
 | A saved/old link changes behavior | URL schema version | keys are versioned (`v`); do not repurpose keys |
 | Lint/test of the registry in the repo fails | files not listed or extension in an import | `pnpm run registry` and `pnpm run check` in the data-viewercn repo |
 

@@ -4,9 +4,14 @@ import { spawnSync } from "node:child_process"
 
 export function browserSession(session) {
   function browser(...args) {
+    return ask(args)
+  }
+  function ask(args, input) {
     const run = spawnSync("agent-browser", ["--session", session, "--json", ...args], {
       encoding: "utf8",
       timeout: 60_000,
+      maxBuffer: 32 * 1024 * 1024,
+      ...(input === undefined ? {} : { input }),
     })
     if (run.error) throw run.error
     const reply = JSON.parse(run.stdout)
@@ -14,6 +19,8 @@ export function browserSession(session) {
     return reply.data
   }
   const js = (code) => browser("eval", code).result
+  /** A script too long to be an argument, such as a library. */
+  const script = (code) => ask(["eval", "--stdin"], code).result
 
   /** Waits for the page to reach a value, then returns what it last saw. */
   async function until(read, done) {
@@ -48,5 +55,5 @@ export function browserSession(session) {
     return failed
   }
 
-  return { browser, js, until, becomes, run }
+  return { browser, js, script, until, becomes, run }
 }
